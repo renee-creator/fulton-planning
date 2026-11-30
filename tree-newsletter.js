@@ -210,7 +210,7 @@ ${obs.map(o=>`${o.ref}. ${o.room||"No class"}${o.photos.length?", with photo":""
     const byRef=new Map(obs.map(o=>[o.ref,o]));
     const items=(Array.isArray(out?.items)?out.items:[]).slice(0,4).map(i=>({text:nlClean(i?.text),notice:(byRef.get(String(i?.obs))||{}).photos?.[0]||""})).filter(i=>i.text);
     x=newsletters.get(x.id)||x;x.school=(x.school||[]).filter(s=>s.text.trim()).concat(items.map(i=>({text:i.text})));
-    const ph=items.map(i=>i.notice).filter(Boolean);x.schoolOffer=[...new Set(ph)];if(!(x.schoolPhotos||[]).length)x.schoolPhotos=ph.slice(0,2).map(id=>({notice:id,cap:nlCaption(notices.get(id))}));
+    const ph=items.map(i=>i.notice).filter(Boolean);x.schoolOffer=[...new Set([...(x.schoolOffer||[]),...ph])];if(!nlLive(x.schoolPhotos).length)x.schoolPhotos=ph.slice(0,2).map(id=>({notice:id,cap:nlCaption(notices.get(id))}));
     nlSave(x,true);
   }catch(err){toast(assistError(err||"unknown","Nothing was changed."))}
   if(view==="newsletter")renderNewsletter();
@@ -261,6 +261,12 @@ function nlStoryCap(st){const words=(st.pages||[]).map(p=>String(p.lines||"").re
 function nlStoryOffer(x,t){const ss=nlMonthStories(x);if(!ss.length)return"";
   return `<div class="nll">A story from this month</div><div class="nlstories">${ss.map(st=>{const on=(t.photos||[]).some(p=>p.story===st.id);const cv=notices.get(st.coverPhoto||storyPhotoIds(st)[0]);
     return `<button class="nlstory${on?" on":""}" data-nltst="${esc(t.id)}" data-id="${esc(st.id)}" aria-pressed="${on}"><img src="${esc(photoThumb(cv))}" alt="" loading="lazy"><span><b>${esc(stTitle(st))}</b><span class="nlsmall">${on?"In this topic. Tap to take it out.":"Not in the newsletter. Tap to add its cover and a few of its words."}</span></span></button>`}).join("")}</div>`}
+/* A chosen photo always shows in its row, so one tap takes it out, even when a later round of suggestions offers other
+   photos (November 30, 2026). A chosen photo whose observation has since been removed or combined holds no place. */
+const nlLive=L=>(L||[]).filter(p=>p&&(p.story?!!stories.get(p.story):!!(notices.get(p.notice)||{}).photo));
+const nlRowIds=(offer,chosen)=>[...new Set([...(chosen||[]).filter(p=>p&&!p.story).map(p=>p.notice),...(offer||[])])].filter(id=>(notices.get(id)||{}).photo);
+function nlTake(list,id,max,full){const L=nlLive(list);if(L.some(p=>p.notice===id&&!p.story))return L.filter(p=>!(p.notice===id&&!p.story));if(L.length>=max){toast(full);return null}return L.concat([{notice:id,cap:nlCaption(notices.get(id))}])}
+function nlCaps(list,path,label){let n=0;return (list||[]).map((p,j)=>nlLive([p]).length?`<label class="nll">${label} ${++n}<input data-nlf="${path}.${j}.cap" value="${esc(p.cap)}"></label>`:"").join("")}
 function nlThumb(id,on,attr){const n=notices.get(id);if(!n||!n.photo)return"";
   return `<button class="nlph${on?" on":""}" ${attr} aria-pressed="${on}" title="${on?"In the newsletter":"Add to the newsletter"}"><img src="${esc(photoThumb(n))}" alt="" loading="lazy"></button>`}
 
@@ -369,8 +375,8 @@ const nlFarmSites=()=>(nlLib().farmSites)||{};
 function nlMidOffer(x){const r=nlRangeT(nlRange(x)),inq=shareInquiryIds();return [...notices.values()].filter(n=>n&&!n.deleted&&n.photo&&n.photo.id&&(n.at||0)>=r.a&&(n.at||0)<r.b&&!inq.has(n.id)).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,24).map(n=>n.id)}
 function nlMidPhotosHtml(x){const L=x.photos||[],offer=nlMidOffer(x);
   return `<section class="card nlcard"><div class="nlstep">2</div><h3>Photos from the last two weeks</h3><p class="muted nlhint">Up to four, from the last two weeks of observations. Tap a photo to add it or take it out.</p>
-    ${offer.length?`<div class="nlphotos">${offer.map(id=>nlThumb(id,L.some(p=>p.notice===id),`data-nlmph="${id}"`)).join("")}</div>`:`<p class="muted">No observation photos from these dates yet.</p>`}
-    ${L.map((p,j)=>`<label class="nll">Caption for photo ${j+1}<input data-nlf="photos.${j}.cap" value="${esc(p.cap)}"></label>`).join("")}</section>`}
+    ${(r=>r.length?`<div class="nlphotos">${r.map(id=>nlThumb(id,L.some(p=>p.notice===id),`data-nlmph="${id}"`)).join("")}</div>`:`<p class="muted">No observation photos from these dates yet.</p>`)(nlRowIds(offer,L))}
+    ${nlCaps(L,"photos","Caption for photo")}</section>`}
 /* The mid-month note's parts (November 15, 2026). Highlights from the last two weeks, why each book fits now, and Try at
    home with an idea and an article. TREE drafts each part when asked and the director rewrites it. The note and the
    monthly newsletter know what the other said, so the note never repeats the newsletter's topics and the newsletter's
@@ -479,8 +485,8 @@ Return only a JSON object with one key "items", an array of objects with "title"
 function nlMidPartsHtml(x){const L=x.photos||[],offer=nlMidOffer(x),H=x.highlights||[];
   return `<section class="card nlcard"><div class="nlstep">2</div><div class="head-row"><h3>From the last two weeks</h3><button class="btn small ghost" data-nlmhigh="1">${H.length?"Draft new highlights":"Draft highlights for me"}</button></div>
     <p class="muted nlhint">Up to four photos and two to four highlights from observations from ${esc(nlRangeName(nlRange(x)))}. Tap a photo to add it or take it out.</p>
-    ${offer.length?`<div class="nlphotos">${offer.map(id=>nlThumb(id,L.some(p=>p.notice===id),`data-nlmph="${id}"`)).join("")}</div>`:`<p class="muted">No observation photos from these dates yet.</p>`}
-    ${L.map((p,j)=>`<label class="nll">Caption for photo ${j+1}<input data-nlf="photos.${j}.cap" value="${esc(p.cap)}"></label>`).join("")}
+    ${(r=>r.length?`<div class="nlphotos">${r.map(id=>nlThumb(id,L.some(p=>p.notice===id),`data-nlmph="${id}"`)).join("")}</div>`:`<p class="muted">No observation photos from these dates yet.</p>`)(nlRowIds(offer,L))}
+    ${nlCaps(L,"photos","Caption for photo")}
     <div class="nll" style="margin-top:10px">Highlights</div>
     ${x.highlightsDraft?`<p class="nldraft">Drafted by TREE. Rewrite them in your own voice before this goes out.</p>`:""}
     ${H.map((h,j)=>`<div class="nlrow"><textarea class="nlta" rows="2" aria-label="Highlight" data-nlf="highlights.${j}.text">${esc(h.text)}</textarea><button class="btn small ghost" data-nlmhighrm="${j}" aria-label="Remove">×</button></div>`).join("")}
@@ -518,13 +524,13 @@ function nlFarmsHtml(x){const rg=nlRange(x),rn=nlRangeName(rg);let F=null;try{F=
     ${x.farms?nlFoodHtml(x):""}</section>`}
 function nlFoodHtml(x){const fo=nlFoodOffer(x),all=nlMidOffer(x);
   if(x.foodPhotos===undefined&&fo.length){x.foodPhotos=fo.slice(0,2).map(id=>({notice:id,cap:nlCaption(notices.get(id))}));nlSave(x)}
-  const FP=x.foodPhotos||[],on=id=>FP.some(p=>p.notice===id),more=all.filter(id=>!fo.includes(id));
+  const FP=x.foodPhotos||[],on=id=>FP.some(p=>p.notice===id),first=nlRowIds(fo,FP.filter(p=>!all.includes(p.notice)||fo.includes(p.notice))),more=all.filter(id=>!first.includes(id));
   return `<div class="nll" style="margin-top:14px">Photos of food in action</div>
     <p class="muted nlhint">At least two photos of children growing, harvesting, cooking or eating food. Tap a photo to add it or take it out.</p>
     ${FP.length<2?`<div class="nlwarn">${FP.length?"Only one food photo is chosen.":"No food photos are chosen yet."} ${fo.length<2?"TREE found fewer than two in these dates, so choose one from the other photos below.":"Choose at least two."}</div>`:""}
-    ${fo.length?`<div class="nlphotos">${fo.map(id=>nlThumb(id,on(id),`data-nlfph="${id}"`)).join("")}</div>`:""}
+    ${first.length?`<div class="nlphotos">${first.map(id=>nlThumb(id,on(id),`data-nlfph="${id}"`)).join("")}</div>`:""}
     ${more.length?`<details class="nlown"><summary>Other photos from these dates</summary><div class="nlphotos">${more.map(id=>nlThumb(id,on(id),`data-nlfph="${id}"`)).join("")}</div></details>`:""}
-    ${FP.map((p,j)=>`<label class="nll">Caption for food photo ${j+1}<input data-nlf="foodPhotos.${j}.cap" value="${esc(p.cap)}"></label>`).join("")}`}
+    ${nlCaps(FP,"foodPhotos","Caption for food photo")}`}
 async function nlFarmFind(names,auto){if(!sample){if(!auto)toast("TREE's writing help is not available right now.");return}nlFarmBusy=true;renderNewsletter();
   const towns={};try{const fx=nlDoc(nlCur());for(const f of farmMonthData(nlCur(),fx&&nlIsMid(fx)?nlRange(fx):null).farms)towns[f.farm]=f.town||""}catch(e){}
   const prompt=`Find the official website of each of these farms and food producers in Sonoma County and nearby, California. Search the web, and use only addresses you actually found. Give the farm's own site, never a directory, a review site or a social media page. Leave a farm out when you are not sure.
@@ -615,8 +621,8 @@ function renderNewsletter(){
       ${warn.length?`<div class="nlwarn">This topic is about a behavior, and it mentions ${esc(warn.join(", "))}. Leave names out of it so no family can tell who it is about.</div>`:""}
       <label class="nll">Title<input data-nlf="topics.${i}.title" value="${esc(t.title)}"></label>
       <label class="nll">What happened this month<textarea class="nlta" aria-label="What is happening" rows="3" data-nlf="topics.${i}.happening">${esc(t.happening)}</textarea></label>
-      <div class="nlphotos">${(t.offer||[]).map(id=>nlThumb(id,(t.photos||[]).some(p=>p.notice===id),`data-nltph="${t.id}" data-id="${id}"`)).join("")}</div>
-      ${(t.photos||[]).map((p,j)=>`<label class="nll">Caption for photo ${j+1}<input data-nlf="topics.${i}.photos.${j}.cap" value="${esc(p.cap)}"></label>`).join("")}
+      <div class="nlphotos">${nlRowIds(t.offer,t.photos).map(id=>nlThumb(id,(t.photos||[]).some(p=>p.notice===id&&!p.story),`data-nltph="${t.id}" data-id="${id}"`)).join("")}</div>
+      ${nlCaps(t.photos,"topics."+i+".photos","Caption for photo")}
       ${t.behavior?`<p class="muted nlhint">No child photo for a topic about behavior, so no family wonders whether it is about their child.</p>`:nlStoryOffer(x,t)}
       <label class="nll">Why it matters<textarea class="nlta" aria-label="Why it matters" rows="3" data-nlf="topics.${i}.why">${esc(t.why)}</textarea></label>
       <div class="nll">How it grows</div>
@@ -644,8 +650,8 @@ function renderNewsletter(){
     <p class="muted nlhint">Only what spans the school, such as the animals, the garden, staff news, events and policy updates.</p>
     ${(x.school||[]).map((s,j)=>`<div class="nlrow"><textarea class="nlta" rows="2" aria-label="School news" data-nlf="school.${j}.text">${esc(s.text)}</textarea><button class="btn small ghost" data-nlrmschool="${j}" aria-label="Remove">×</button></div>`).join("")}
     <button class="btn small ghost" data-nladdschool="1">Add a line</button>
-    ${(x.schoolOffer||[]).length?`<div class="nlphotos">${x.schoolOffer.map(id=>nlThumb(id,(x.schoolPhotos||[]).some(p=>p.notice===id),`data-nlsph="${id}"`)).join("")}</div>`:""}
-    ${(x.schoolPhotos||[]).map((p,j)=>`<label class="nll">Caption for photo ${j+1}<input data-nlf="schoolPhotos.${j}.cap" value="${esc(p.cap)}"></label>`).join("")}</section>`;
+    ${(r=>r.length?`<p class="muted nlhint">Up to two photos. Tap a photo to add it or take it out.</p><div class="nlphotos">${r.map(id=>nlThumb(id,(x.schoolPhotos||[]).some(p=>p.notice===id),`data-nlsph="${id}"`)).join("")}</div>`:"")(nlRowIds(x.schoolOffer,x.schoolPhotos))}
+    ${nlCaps(x.schoolPhotos,"schoolPhotos","Caption for photo")}</section>`;
 
   }
   if(mid)h+=nlMidPartsHtml(x);
@@ -753,8 +759,7 @@ document.addEventListener("click",async e=>{
   if(d.nlstrong){nlStrengthen(x);return}
   if(d.nlstrongok){const v=String($("#nl-strong")?.value||"").trim();if(!v)return;x.note=v;x.noteDraft=false;nlStrong=null;nlSave(x,true);toast("Your note is updated.");renderNewsletter();return}
   if(d.nlstrongno){nlStrong=null;renderNewsletter();return}
-  if(d.nlfph){const has=(x.foodPhotos||[]).some(p=>p.notice===d.nlfph);
-    if(has)x.foodPhotos=x.foodPhotos.filter(p=>p.notice!==d.nlfph);else{if((x.foodPhotos||[]).length>=4){toast("Four food photos fit best. Take one out first.");return}x.foodPhotos=(x.foodPhotos||[]).concat([{notice:d.nlfph,cap:nlCaption(notices.get(d.nlfph))}])}
+  if(d.nlfph){const L=nlTake(x.foodPhotos,d.nlfph,4,"Four food photos fit best. Take one out first.");if(!L)return;x.foodPhotos=L;
     nlSave(x);renderNewsletter();return}
   if(d.nlmhigh){if((x.highlights||[]).length&&!confirm("Replace these highlights with a new draft?"))return;nlDraftHighlights(x,t);return}
   if(t.hasAttribute("data-nlmhighrm")){x.highlights.splice(+d.nlmhighrm,1);nlSave(x);renderNewsletter();return}
@@ -766,8 +771,7 @@ document.addEventListener("click",async e=>{
   if(d.nlhomeread){nlHomeReading(x,t);return}
   if(d.nlhomeart){const r=(x.homeOffer||[]).find(y=>y.url===d.nlhomeart)||(nlLib().items||[]).find(y=>y.url===d.nlhomeart);if(!r)return;x.homeReading=(x.homeReading||[]).concat([{title:r.title,url:r.url,source:r.source||""}]);nlSave(x,true);renderNewsletter();return}
   if(t.hasAttribute("data-nlhomeartrm")){x.homeReading.splice(+d.nlhomeartrm,1);nlSave(x,true);renderNewsletter();return}
-  if(d.nlmph){const has=(x.photos||[]).some(p=>p.notice===d.nlmph);
-    if(has)x.photos=x.photos.filter(p=>p.notice!==d.nlmph);else{if((x.photos||[]).length>=4){toast("Four photos fit the note best. Take one out first.");return}x.photos=(x.photos||[]).concat([{notice:d.nlmph,cap:nlCaption(notices.get(d.nlmph))}])}
+  if(d.nlmph){const L=nlTake(x.photos,d.nlmph,4,"Four photos fit the note best. Take one out first.");if(!L)return;x.photos=L;
     nlSave(x);renderNewsletter();return}
   if(d.nlbookadd){const v=$("#nlbk")?.value;const b=v&&(libData.books||[]).find(y=>y.path===v);if(!b){toast("Choose a book first.");return}x.books=(x.books||[]).concat([nlBookFrom(b)]);nlPick.bk="";nlSave(x,true);renderNewsletter();return}
   if(t.hasAttribute("data-nlbookrm")){x.books.splice(+d.nlbookrm,1);nlSave(x,true);renderNewsletter();return}
@@ -796,11 +800,9 @@ document.addEventListener("click",async e=>{
   if(d.nltst){const tp=x.topics.find(y=>y.id===d.nltst);const st=stories.get(d.id);if(!tp||!st||tp.behavior)return;const on=(tp.photos||[]).some(p=>p.story===st.id);
     if(on)tp.photos=tp.photos.filter(p=>p.story!==st.id);else{if((tp.photos||[]).length>=2){toast("Two photos fit a topic best. Take one out first.");return}tp.photos=(tp.photos||[]).concat([{notice:st.coverPhoto||storyPhotoIds(st)[0],cap:nlStoryCap(st),story:st.id}])}
     nlSave(x);renderNewsletter();return}
-  if(d.nltph){const tp=x.topics.find(y=>y.id===d.nltph);if(!tp)return;const has=(tp.photos||[]).some(p=>p.notice===d.id);
-    if(has)tp.photos=tp.photos.filter(p=>p.notice!==d.id);else{if((tp.photos||[]).length>=2){toast("Two photos fit a topic best. Take one out first.");return}tp.photos=(tp.photos||[]).concat([{notice:d.id,cap:nlCaption(notices.get(d.id))}])}
+  if(d.nltph){const tp=x.topics.find(y=>y.id===d.nltph);if(!tp)return;const L=nlTake(tp.photos,d.id,2,"Two photos fit a topic best. Take one out first.");if(!L)return;tp.photos=L;if(!(tp.offer||[]).includes(d.id))tp.offer=(tp.offer||[]).concat([d.id]);
     nlSave(x);renderNewsletter();return}
-  if(d.nlsph){const has=(x.schoolPhotos||[]).some(p=>p.notice===d.nlsph);
-    if(has)x.schoolPhotos=x.schoolPhotos.filter(p=>p.notice!==d.nlsph);else{if((x.schoolPhotos||[]).length>=2){toast("Two photos fit this part best. Take one out first.");return}x.schoolPhotos=(x.schoolPhotos||[]).concat([{notice:d.nlsph,cap:nlCaption(notices.get(d.nlsph))}])}
+  if(d.nlsph){const L=nlTake(x.schoolPhotos,d.nlsph,2,"Two photos fit this part best. Take one out first.");if(!L)return;x.schoolPhotos=L;if(!(x.schoolOffer||[]).includes(d.nlsph))x.schoolOffer=(x.schoolOffer||[]).concat([d.nlsph]);
     nlSave(x);renderNewsletter();return}
   if(d.nltipdraft){const tp=x.topics.find(y=>y.id===d.nltipdraft);if(!tp)return;if((tp.tips||[]).length&&!confirm("Replace these tips with a new draft?"))return;nlDraftTips(x,tp,t);return}
   if(d.nltipadd){const tp=x.topics.find(y=>y.id===d.nltipadd);if(!tp)return;tp.tips=(tp.tips||[]).concat([{lead:"",text:""}]);nlSave(x);renderNewsletter();return}
