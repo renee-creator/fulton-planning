@@ -237,6 +237,7 @@ module.exports = function createPantry(o) {
       ahead: ahead.map(a => Object.assign({}, a, { needs: a.needs.map(e => ({ item: e.item.id, name: e.item.name, store: e.item.store, dishes: e.dishes })) })),
       feedLast: last ? { fulfilled: last.fulfilled, foods: feedFoods(last), left: L.left && L.left.week === mondayOf(today) ? L.left.names || [] : [] } : null,
       people: { shoppers: shoppers(), directors: directors() },
+      whole: whole(c, L, today),
     };
     if (canSetStores(role)) { out.rules = c.rules || []; out.shopperEmail = c.shopperEmail || ''; out.starting = !!c.starting; }
     if (role === 'director') out.shopperAccounts = accounts.list.filter(a => a.shopper).map(a => ({ name: a.name, hasCode: !!a.code }));
@@ -250,6 +251,47 @@ module.exports = function createPantry(o) {
   async function keepPhoto(data, tag) {
     const buf = Buffer.from(String(data).replace(/^data:image\/\w+;base64,/, ''), 'base64'); if (!buf.length) throw new Error('empty'); if (buf.length > 6e6) { const e = new Error('big'); e.big = true; throw e; }
     const id = 'kt-' + tag + '-' + Date.now().toString(36) + '.jpg'; await keepOriginal(id, buf, 'image/jpeg', 'Kitchen TREE photo'); return id;
+  }
+
+  /* Everything to buy, in one view, the same for the screen, the print and the email to the shopper. Each store with
+     what is on its list by group, then what joins when the list closes (the weekly items and the menu's), then what
+     still needs a store, and what is ordered online and never goes on the trip. */
+  const WHY_WORDS = { low: 'Running low', out: 'We are out', weekly: 'Every week', menu: "For next week's menu", request: 'Asked for', task: 'For a task' };
+  function whole(c, L, today) {
+    const on = !!(L.trip && !L.trip.done), closed = L.closed.week === mondayOf(today);
+    const itemOf = l => l.item && c.items.find(i => i.id === l.item);
+    const groupId = (l, it) => { const g = it ? it.group : l.group; return c.groups.some(x => x.id === g) ? g : c.groups[c.groups.length - 1].id; };
+    const row = l => { const it = itemOf(l); return { id: l.id, name: l.name, group: groupId(l, it), amount: l.amount || (it && it.amount) || '', why: WHY_WORDS[l.why] || '', by: l.by && l.by !== 'TREE' ? l.by : '', note: l.note || '', got: l.state === 'got', late: !!l.late, sensory: l.section === 'sensory' }; };
+    const live = L.lines.filter(active);
+    const shop = live.filter(l => l.store && !isDirect(c, l.store) && (l.stage === 'trip' || l.stage === 'collect'));
+    // what joins at the close, shown ahead of time
+    const joining = [];
+    if (!on && !closed) {
+      const has = id => live.some(l => l.item === id && l.state !== 'got' && l.state !== 'ordered') || joining.some(j => j.item === id);
+      for (const it of c.items) if (it.weekly && it.store && !isDirect(c, it.store) && !has(it.id)) joining.push({ item: it.id, store: it.store, name: it.name, group: groupId({}, it), amount: it.amount || '', why: 'Every week' });
+      for (const e of menuNeeds(c, L, shopMonday(today, 0)).needs) if (e.item.store && !isDirect(c, e.item.store) && !has(e.item.id)) joining.push({ item: e.item.id, store: e.item.store, name: e.item.name, group: groupId({}, e.item), amount: e.item.amount || '', why: 'For ' + e.dishes.join(', ') });
+    }
+    const byGroup = rows => c.groups.map(g => ({ name: g.name, rows: rows.filter(r => r.group === g.id).sort((a, b) => a.name.localeCompare(b.name)) })).filter(g => g.rows.length);
+    const stores = c.stores.filter(s => !s.direct).map(s => {
+      const mine = shop.filter(l => l.store === s.id).map(row), join = joining.filter(j => j.store === s.id);
+      return { id: s.id, name: s.name, count: mine.filter(r => !r.got && !r.late).length, groups: byGroup(mine.filter(r => !r.late)), late: mine.filter(r => r.late), joining: byGroup(join), joinCount: join.length };
+    }).filter(s => s.groups.length || s.late.length || s.joinCount);
+    const noStore = live.filter(l => !l.store).map(row);
+    const online = live.filter(l => l.stage === 'delivery' || l.stage === 'reorder').map(l => Object.assign(row(l), { where: l.stage === 'delivery' ? 'Costco delivery' : ((storeOf(c, l.store) || {}).name || l.from || 'Ordered direct'), ordered: l.state === 'ordered' }));
+    return { on, closed, week: (mw => ({ from: addDays(mw, 1), to: addDays(mw, 7) }))(on && L.trip.menuWeek ? L.trip.menuWeek : shopMonday(today, 0)), stores, noStore, online, toBuy: stores.reduce((t, s) => t + s.count, 0), inCart: shop.filter(l => l.state === 'got').length, joinCount: joining.length };
+  }
+  // the list as plain words, for the email to the shopper
+  function wholeText(w) {
+    const out = [];
+    const line = r => '  [ ] ' + r.name + [r.amount, r.note].filter(Boolean).map(x => ', ' + x).join('');
+    for (const s of w.stores) {
+      if (!s.groups.length && !s.joinCount) continue;
+      out.push(s.name.toUpperCase() + ', ' + (s.count + s.joinCount) + ' item' + (s.count + s.joinCount === 1 ? '' : 's'));
+      for (const g of s.groups) { const rows = g.rows.filter(r => !r.got); if (rows.length) { out.push(g.name); rows.forEach(r => out.push(line(r))); } }
+      for (const g of s.joining) { out.push(g.name + ', joining when the list closes'); g.rows.forEach(r => out.push(line(r))); }
+      out.push('');
+    }
+    return out.join('\n').trim();
   }
 
   /* ---------- requests ---------- */
@@ -330,6 +372,15 @@ module.exports = function createPantry(o) {
       saveCfg(c); saveList(L); done(); return; }
 
     // the director closes a part by hand, such as when the clock time has not come yet
+    // the whole list, emailed to the shopper when the director or the kitchen asks
+    if (P === 'sendlist') { if (!canSetStores(role)) return no();
+      if (!c.shopperEmail) { err(req, res, 400, "Add the shopper's email in Settings first."); return; }
+      const w = whole(c, L, dayOf(Date.now())), n = w.toBuy + w.joinCount, text = wholeText(w);
+      if (!n || !text) { err(req, res, 400, 'Nothing is on the list to send yet.'); return; }
+      const who = shoppers()[0] || '';
+      try { await mailText(c.shopperEmail, "This week's shopping list, " + n + ' item' + (n === 1 ? '' : 's'), `Hello${who ? ' ' + who : ''},\n\nHere is this week's shopping list, ${n} item${n === 1 ? '' : 's'}.\n\n${text}\n\nYou can also check items off in Kitchen TREE as you shop.\nhttps://renee-creator.github.io/fulton-planning/kitchen.html?go=list\n\nThank you,\nFulton Community School`); }
+      catch (e) { log('Kitchen TREE could not email the list', e.message); err(req, res, 502, 'The email could not be sent. Try again.'); return; }
+      log('Kitchen TREE emailed the whole list', n, 'items, asked by', me); json(req, res, 200, Object.assign(boot(me), { sent: true })); return; }
     if (P === 'close') { if (role !== 'director') return no('The director closes the list by hand.');
       // the director skips delivery for a week, and the delivery list goes to the shopper
       if (b.which === 'skipdelivery') { for (const x of L.lines) if (x.stage === 'delivery' && x.state !== 'ordered') { x.stage = L.trip && !L.trip.done ? 'trip' : 'collect'; x.state = ''; } saveList(L); done(); return; }

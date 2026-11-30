@@ -78,6 +78,13 @@ nav button i{display:block;font-style:normal;font-size:12px;font-weight:700;colo
 img.ph{display:block;max-width:100%;max-height:220px;border-radius:10px;border:1px solid var(--line);margin-top:6px}
 footer{margin-top:26px;display:flex;gap:18px;flex-wrap:wrap;font-size:14px}
 footer a{color:var(--moss)}
+.wl .row{padding:7px 0}.wl-g{font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:12px 0 2px}.wl-g:first-child{margin-top:0}
+.wl-store{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:18px 0 6px;font-size:18px}.wl-store span{font-size:14px;font-weight:400;color:var(--muted)}
+#print{display:none}
+@media print{html,body{background:#fff!important}body>*{display:none!important}body>#print{display:block!important;color:#000;font:12pt/1.4 system-ui,sans-serif;padding:0;margin:0}
+  #print h1{font-size:20pt;margin:0 0 2pt}#print .sub{font-size:11pt;margin:0 0 12pt}#print h2{font-size:15pt;margin:14pt 0 4pt;padding-bottom:3pt;border-bottom:1.5pt solid #000;break-after:avoid}
+  #print h3{font-size:10pt;letter-spacing:.05em;text-transform:uppercase;margin:9pt 0 3pt;break-after:avoid}#print .g{break-inside:avoid}#print .i{display:flex;gap:8pt;align-items:flex-start;padding:2.5pt 0}
+  #print .bx{flex:none;width:11pt;height:11pt;border:1.2pt solid #000;margin-top:2.5pt}#print .i small{font-size:10pt;color:#333}#print .ft{margin-top:16pt;font-size:9.5pt;color:#333}}
 html{text-wrap:pretty}h1,h2,h3,h4,h5,summary,button{text-wrap:balance}</style>
 </head>
 <body>
@@ -113,6 +120,7 @@ const stamp=t=>new Date(t).toLocaleDateString("en-US",{month:"long",day:"numeric
 let B=null, busy=false;
 let tab=qs.get("go")||LS.get("kt-tab")||"week";
 let U={q:"",sec:"all",store:"",edit:"",ask:false,askFor:null,move:"",task:"",taskDone:"",photo:"",open:{},tick:{}};
+if(qs.get("go")==="delivery")U.open.delivery=true;
 
 async function api(path,body){
   if(!Auth.token&&path!=="/login")throw {code:"session",message:"Sign in to keep going."};
@@ -222,6 +230,32 @@ function aheadHtml(a,i){
   return h.join("")}
 const aheadTitle=a=>`${esc(dayDate(a.from))} to ${esc(dayDate(a.to))}`;
 
+/* ---------- Everything to buy ---------- */
+// The whole list on one screen, drawn from what the server gathered, the same words the print and the email use.
+const wlBits=r=>[r.why,r.by?"from "+r.by:"",r.amount,r.note].filter(Boolean).map(esc).join(", ");
+const wlRow=r=>`<div class="row ${r.got?"got":""}"><div class="n"><b>${esc(r.name)}${r.sensory?' <span class="tag">Sensory</span>':""}</b><small>${r.got?"In the cart":wlBits(r)}</small></div></div>`;
+const wlGroups=gs=>gs.map(g=>`<div class="wl-g">${esc(g.name)}</div>${g.rows.map(wlRow).join("")}`).join("");
+const shopperName=()=>{const p=(B.people&&B.people.shoppers)||[];return p.length===1?p[0]:"the shopper"};
+const plural=(n,w)=>n+" "+w+(n===1?"":"s");
+function wholeHtml(){const W=B.whole;if(!W)return"";const h=[];
+  const total=W.toBuy+W.joinCount;
+  h.push(`<h2>Everything to buy</h2><div class="cnt">${total?`<b>${plural(total,"item")} at ${plural(W.stores.length,"store")}.</b>`:"Nothing is on the list yet."}${W.inCart?` ${W.inCart} already in the&nbsp;cart.`:""}${W.joinCount?` ${W.joinCount} of them join when the list closes ${DAYS[B.times.close.day]} at&nbsp;${clock(B.times.close.at)}.`:""}</div>`);
+  if(total)h.push(`<div class="acts" style="margin:8px 0"><button class="btn" type="button" data-wlprint="1">Print the list</button>${canSet()?(B.shopperEmail?`<button class="btn" type="button" data-wlsend="1">Send to ${esc(shopperName())}</button>`:""):""}</div>${canSet()&&!B.shopperEmail?`<div class="cnt">Add the shopper's email in Settings to send the list by&nbsp;email.</div>`:""}`);
+  for(const s of W.stores){
+    h.push(`<h3 class="wl-store">${esc(s.name)}<span>${plural(s.count+s.joinCount,"item")}</span></h3><div class="card wl">${wlGroups(s.groups)}
+      ${s.joinCount?`<div class="wl-g" style="color:var(--ink)">Joining when the list closes</div>${s.joining.map(g=>g.rows.map(wlRow).join("")).join("")}`:""}
+      ${s.late.length?`<div class="wl-g">Added after the list closed, for next week</div>${s.late.map(wlRow).join("")}`:""}</div>`)}
+  if(W.noStore.length)h.push(`<h3 class="wl-store">Needs a store<span>${plural(W.noStore.length,"item")}</span></h3><div class="card wl warn">${W.noStore.map(wlRow).join("")}<div class="cnt" style="margin-top:6px">${canSet()?"Choose a store for each one just below, and it joins that store's&nbsp;list.":"The kitchen chooses a store for each&nbsp;one."}</div></div>`);
+  if(W.online.length)h.push(`<h3 class="wl-store">Ordered online, never on the trip<span>${plural(W.online.length,"item")}</span></h3><div class="card wl">${W.online.map(r=>`<div class="row"><div class="n"><b>${esc(r.name)}</b><small>${esc([r.where,r.ordered?"Ordered":"",r.amount].filter(Boolean).join(", "))}</small></div></div>`).join("")}</div>`);
+  return h.join("")}
+function printList(){const W=B.whole;if(!W)return;let el=document.getElementById("print");if(!el){el=document.createElement("div");el.id="print";document.body.appendChild(el)}
+  const item=r=>`<div class="i"><span class="bx"></span><span>${esc(r.name)}${[r.amount,r.note].filter(Boolean).length?` <small>${esc([r.amount,r.note].filter(Boolean).join(", "))}</small>`:""}</span></div>`;
+  const grp=(g,tail)=>{const rows=g.rows.filter(r=>!r.got);return rows.length?`<div class="g"><h3>${esc(g.name)}${tail||""}</h3>${rows.map(item).join("")}</div>`:""};
+  el.innerHTML=`<h1>Shopping list</h1><div class="sub">For ${esc(dayDate(W.week.from))} to ${esc(dayDate(W.week.to))}</div>`+
+    W.stores.filter(s=>s.count+s.joinCount).map(s=>`<h2>${esc(s.name)}, ${plural(s.count+s.joinCount,"item")}</h2>${s.groups.map(g=>grp(g)).join("")}${s.joining.map(g=>grp(g,", joining when the list closes")).join("")}`).join("")+
+    `<div class="ft">Fulton Community School, printed ${esc(new Date().toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}))}</div>`;
+  window.print()}
+
 /* ---------- This week ---------- */
 function weekHtml(){
   const T=B.times,now=Date.now(),h=[];
@@ -237,23 +271,22 @@ function weekHtml(){
   // the Costco delivery, the director's part
   const del=stage("delivery");
   const delSum=del.reduce((t,l)=>t+((itemOf(l)||{}).price||0),0),delUnk=del.filter(l=>!((itemOf(l)||{}).price)).length;
-  if(B.role==="director"&&del.length)h.push(`<h2>Costco delivery to order</h2><div class="cnt">Mark each one after you place the order. Anything Costco does not have goes onto the shopper's Costco list.</div>
+  const later=[];
+  if(B.role==="director"&&del.length)later.push(fold("delivery",`Costco delivery to order, ${plural(del.filter(l=>l.state!=="ordered").length,"item")}`,`<div class="cnt">Mark each one after you place the order. Anything Costco does not have goes onto the shopper's Costco list.</div>
     <div class="card ${delSum>=250?"mark":"warn"}"><b>About $${delSum.toFixed(2)} so far</b><div class="cnt">${delSum>=250?"Over $250.00, so there is no surcharge.":"Under $250.00, Costco adds a $25.00 surcharge. Add $"+(250-delSum).toFixed(2)+" more to remove it."}${delUnk?" "+delUnk+" item"+(delUnk===1?" has":"s have")+" no price yet.":""} Prices are from one look at the site and will drift.</div>
       <div class="acts"><button class="btn quiet" type="button" data-close="skipdelivery">Skip delivery this week, send it all to the shopper</button></div></div>${tickBar(del.filter(l=>l.state!=="ordered"),"ordered")}<div class="card">${del.map(l=>`<div class="row">${l.state==="ordered"?"":tickBox(l)}<div class="n">${lineInfo(l)}${(itemOf(l)||{}).price?`<small>About $${itemOf(l).price.toFixed(2)}</small>`:""}${l.state==="ordered"?`<small><b>Ordered</b></small>`:""}</div>
-      ${l.state==="ordered"?"":`<button class="btn" type="button" data-line="${l.id}" data-do="ordered">Ordered</button><button class="btn quiet" type="button" data-line="${l.id}" data-do="na">Not available</button>`}</div>`).join("")}</div>`);
-  // lines with no store yet
+      ${l.state==="ordered"?"":`<button class="btn" type="button" data-line="${l.id}" data-do="ordered">Ordered</button><button class="btn quiet" type="button" data-line="${l.id}" data-do="na">Not available</button>`}</div>`).join("")}</div>`));
+  // the whole list comes first, then the lines with no store yet
+  h.push(wholeHtml());
   const pick=B.lines.filter(l=>!l.store&&l.stage!=="done");
-  if(pick.length)h.push(`<h2>Pick a store</h2><div class="card">${pick.map(l=>`<div class="row" style="align-items:flex-start"><div class="n">${lineInfo(l)}</div>${canSet()?`<div style="width:46%"><select data-pickstore="${l.id}" aria-label="Store for ${esc(l.name)}" style="margin:0">${storeOpts("","Store")}</select><select data-pickgroup="${l.id}" aria-label="Group for ${esc(l.name)}" style="margin-top:6px">${groupOpts(groupOf(l))}</select><button class="btn" type="button" data-place="${l.id}" style="margin-top:6px;width:100%">Place it</button></div>`:`<span class="cnt">Waiting for a store</span>`}</div>`).join("")}</div>${canSet()?`<div class="cnt" style="margin-top:6px">The store and group you choose are kept for this item from now on.</div>`:""}`);
+  if(pick.length)h.push(`<h2>Choose a store</h2><div class="card">${pick.map(l=>`<div class="row" style="align-items:flex-start"><div class="n">${lineInfo(l)}</div>${canSet()?`<div style="width:46%"><select data-pickstore="${l.id}" aria-label="Store for ${esc(l.name)}" style="margin:0">${storeOpts("","Store")}</select><select data-pickgroup="${l.id}" aria-label="Group for ${esc(l.name)}" style="margin-top:6px">${groupOpts(groupOf(l))}</select><button class="btn" type="button" data-place="${l.id}" style="margin-top:6px;width:100%">Place it</button></div>`:`<span class="cnt">Waiting for a store</span>`}</div>`).join("")}</div>${canSet()?`<div class="cnt" style="margin-top:6px">The store and group you choose are kept for this item from now on.</div>`:""}`);
   // ordered direct
   const re=stage("reorder");
-  if(re.length)h.push(`<h2>To reorder</h2><div class="cnt">These are ordered online or straight from the farm or maker. They never go on the shopping trip.</div>${canSet()?tickBar(re,"reordered"):""}<div class="card">${re.map(l=>`<div class="row">${canSet()?tickBox(l):""}<div class="n">${lineInfo(l)}${l.from?`<small>${esc(l.from)}</small>`:""}</div>${canSet()?`<button class="btn" type="button" data-line="${l.id}" data-do="reordered">Reordered</button>`:""}</div>`).join("")}</div>`);
-  // by store
-  const open=B.lines.filter(l=>l.store&&!isDirect(l.store)&&l.stage!=="done"&&l.stage!=="reorder");
-  const by=B.stores.filter(s=>!s.direct).map(s=>({s,n:open.filter(l=>l.store===s.id).length})).filter(x=>x.n);
-  h.push(`<h2>On the list</h2>${by.length?`<div class="card">${by.map(x=>`<div class="row"><div class="n"><b>${esc(x.s.name)}</b></div><button class="link" type="button" data-gostore="${esc(x.s.id)}">${x.n} item${x.n===1?"":"s"}</button></div>`).join("")}</div>`:`<div class="cnt">Nothing is on the list yet.</div>`}`);
+  if(re.length)later.push(fold("reorder",`To reorder, ${plural(re.length,"item")}`,`<div class="cnt">These are ordered online or straight from the farm or maker. They never go on the shopping trip.</div>${canSet()?tickBar(re,"reordered"):""}<div class="card">${re.map(l=>`<div class="row">${canSet()?tickBox(l):""}<div class="n">${lineInfo(l)}${l.from?`<small>${esc(l.from)}</small>`:""}</div>${canSet()?`<button class="btn" type="button" data-line="${l.id}" data-do="reordered">Reordered</button>`:""}</div>`).join("")}</div>`));
   // what FEED is not bringing for the coming shopping week waits for the kitchen
   const A0=B.ahead[0],wait=A0.fresh.filter(f=>f.status==="none"||f.status==="noorder");
-  if(canSet()&&wait.length)h.push(`<h2>${A0.feed?"Not on the FEED order":"Fresh ingredients waiting on the FEED order"}</h2><div class="cnt">For ${aheadTitle(A0)}. Send each one to a store for the shopper, or mark it once it is on the FEED order or on hand.</div><div class="card">${wait.map(f=>freshRow(A0,f,true)).join("")}</div>`);
+  if(canSet()&&wait.length)later.push(fold("feedwait",`${A0.feed?"Not on the FEED order":"Fresh ingredients waiting on the FEED order"}, ${plural(wait.length,"item")}`,`<div class="cnt">For ${aheadTitle(A0)}. Send each one to a store for the shopper, or mark it once it is on the FEED order or on hand.</div><div class="card">${wait.map(f=>freshRow(A0,f,true)).join("")}</div>`));
+  if(later.length)h.push(`<h2>Waiting for you</h2>${later.join("")}`);
   if(canSet()&&B.feedLast&&B.feedLast.foods.length)h.push(fold("left",`Left from FEED, delivered ${esc(stamp(B.feedLast.fulfilled+"T12:00:00"))}`,`<div class="cnt">Tap what is still on hand. It counts as covered for the coming week, and clears itself after that.</div><div class="chips">${B.feedLast.foods.map(f=>`<button class="chip ${B.feedLast.left.includes(f)?"on":""}" type="button" data-left="${esc(f)}" aria-pressed="${B.feedLast.left.includes(f)}">${esc(f)}</button>`).join("")}</div>`));
   h.push(fold("menu",`The coming shopping week, ${aheadTitle(A0)}`,aheadHtml(A0,0)));
   if(B.role==="director")h.push(fold("closenow","Close a part now",`<div class="cnt">The list closes by itself at the times in Settings. Use these only to close early.</div><div class="acts">${T.costcoDelivery?`<button class="btn quiet" type="button" data-close="costco">Close the Costco part now</button>`:""}<button class="btn quiet" type="button" data-close="week">Close the full list now</button></div>`));
@@ -418,6 +451,8 @@ document.addEventListener("click",async ev=>{
   if(t.id==="signout"){signedOut("");return}
   if(d.tab){go(d.tab);return}
   if(d.gostore){U.store=d.gostore;go("list");return}
+  if(d.wlprint){printList();return}
+  if(d.wlsend){if(confirm("Email this list to "+shopperName()+" now?"))send("sendlist",{},"The list is on its way to "+shopperName()+".");return}
   if(d.ask!=null){U.ask=d.ask==="1";U.askFor=U.ask?{section:"other"}:null;render();if(U.ask)setTimeout(()=>{const e=$("#a-name");if(e){e.focus();e.scrollIntoView({block:"center"})}},30);return}
   if(d.asksec){U.askFor=Object.assign(U.askFor||{},{name:val("a-name"),note:val("a-note"),section:d.asksec});render();return}
   if(d.asksend){const name=val("a-name");if(!name){say("Type what is needed.","bad");return}const f=U.askFor||{};
