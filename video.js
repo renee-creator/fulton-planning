@@ -386,8 +386,8 @@ Rules
 
   /* ---------- Send a clip from inside TREE ----------
      An educator picks a clip from the phone's photo library in TREE, and it comes to this server in pieces, with no Google
-     sign-in or Drive sharing on the phone. The server makes a smaller copy of the first three minutes, about 480 pixels
-     tall, keeps that copy in the TREE Drive through the mailbox script, lets signed-in school accounts watch it, and then
+     sign-in or Drive sharing on the phone. The server makes a smaller copy of the first three minutes, as sharp as
+     fits, keeps that copy in the TREE Drive through the mailbox script, lets signed-in school accounts watch it, and then
      reads it into a draft observation the same way as a clip from the Video folder or the TREE address. The full clip
      never leaves the phone's library and is deleted from this server as soon as the smaller copy is made. */
   const UP_PIECE = 3 * 1024 * 1024;          // raw bytes in one piece, about 4 MB once written as text
@@ -396,10 +396,26 @@ Rules
   const SMALL_MAX = 30 * 1024 * 1024;        // the largest copy the mailbox script is sent in one request
   setInterval(() => { for (const [id, u] of uploads) if (Date.now() - u.at > 60 * 60e3) { try { fs.unlinkSync(u.file); } catch (e) {} uploads.delete(id); } }, 10 * 60e3).unref();
   function firstName(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
+  /* The copy kept is the sharpest one that still fits in one request to the mailbox script (November 30, 2026). A short
+     clip keeps full HD, a clip up to about two minutes keeps 720 lines, and a longer one stays at 480 lines with all the
+     data the limit allows. Before this every clip was 480 lines at a low rate, which looked soft on the staff room
+     screen. A copy that still comes out too large is made once more the old, smallest way. */
+  const COPY_BUDGET_KBIT = 24 * 8192, COPY_AUDIO_K = 96;
+  function copyPlan(secs) {
+    const t = Math.max(5, Math.min(Number(secs) > 0 ? Number(secs) : LIMIT_S, LIMIT_S));
+    const v = Math.floor(COPY_BUDGET_KBIT / t) - COPY_AUDIO_K;
+    if (v >= 3500) return { height: 1080, rate: Math.min(v, 6000) };
+    if (v >= 1600) return { height: 720, rate: Math.min(v, 3500) };
+    return { height: 480, rate: Math.max(700, Math.min(v, 1600)) };
+  }
+  async function encodeCopy(src, out, plan, audio) {
+    return ffmpeg(['-hide_banner', '-y', '-i', src, '-t', String(LIMIT_S), '-vf', `scale=-2:min(${plan.height}\\,ih)`, '-c:v', 'libx264', '-preset', 'veryfast',
+      '-b:v', plan.rate + 'k', '-maxrate', Math.round(plan.rate * 1.15) + 'k', '-bufsize', plan.rate * 2 + 'k', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', audio.rate + 'k', '-ac', String(audio.channels), '-movflags', '+faststart', out], 20 * 60e3);
+  }
   async function smallCopy(src) {
-    const out = src + '.mp4';
-    const r = await ffmpeg(['-hide_banner', '-y', '-i', src, '-t', String(LIMIT_S), '-vf', 'scale=-2:min(480\\,ih)', '-c:v', 'libx264', '-preset', 'veryfast',
-      '-b:v', '700k', '-maxrate', '900k', '-bufsize', '1400k', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '64k', '-ac', '1', '-movflags', '+faststart', out], 15 * 60e3);
+    const out = src + '.mp4', plan = copyPlan(await duration(src));
+    let r = await encodeCopy(src, out, plan, { rate: COPY_AUDIO_K, channels: 2 });
+    if (r.code === 0 && fs.existsSync(out) && fs.statSync(out).size > SMALL_MAX) { log('A clip copy at ' + plan.height + ' lines came out too large, so it is made smaller'); r = await encodeCopy(src, out, { height: 480, rate: 700 }, { rate: 64, channels: 1 }); }
     if (r.code !== 0 || !fs.existsSync(out)) throw new Error('The smaller copy could not be made. ' + r.err.slice(-200));
     return out;
   }
@@ -513,5 +529,5 @@ Rules
   }
   const statusLine = () => { const s = status(); return [s.on && s.key, !s.on ? 'Video clips are off. The director turns them on in Settings.' : !s.key ? 'Video clips are on, but GEMINI_API_KEY is not set on Render, so clips wait.' : `Video clips are on, read with ${s.model}${s.ffmpeg ? '' : ', without ffmpeg for stills'}.`]; };
 
-  return { handle, upload, fromKaymbu, run, kick, on, status, statusLine, parseAnswer, noticedLines, narrate, readLines, joinDrafts, fileFor, minSeconds, LIMIT_S };
+  return { handle, upload, fromKaymbu, run, kick, on, status, statusLine, parseAnswer, noticedLines, narrate, readLines, joinDrafts, fileFor, minSeconds, LIMIT_S, copyPlan };
 };
