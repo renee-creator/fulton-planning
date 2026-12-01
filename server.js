@@ -754,6 +754,26 @@ ONCE.push(['oldTestCopies1031', () => {
   for (const [id, r] of store.recs.participation) { const d = r.doc; if (r.deleted || !d || d.kind !== 'undo' || Array.isArray(d.keys)) continue; r.deleted = true; noteChange('participation', id); scheduleSave('participation', id); n++; }
   log('Old whole-record test copies let go,', n);
 }]);
+/* A draft whose observation is already kept is let go. The draft and the observation share an id when the draft was
+   finished on any device, a photo kept in an observation is the same photo the draft holds, and a draft with no photo
+   whose words are the kept observation's words is the same observation. Changes waiting on a kept observation, which
+   name it in editOf, are left alone. Called for one observation as it is kept, and once for all when the records load. */
+function draftsOfKept(noticeId) {
+  const words = d => String((d && d.noticed) || '').replace(/\s+/g, ' ').trim();
+  const kept = noticeId ? [store.recs.notices.get(noticeId)].filter(r => r && !r.deleted && r.doc).map(r => r.doc) : [...store.recs.notices.values()].filter(r => r && !r.deleted && r.doc).map(r => r.doc);
+  if (!kept.length) return 0;
+  const ids = new Set(kept.map(n => n.id)), photos = new Map(), said = new Map();
+  for (const n of kept) { if (n.photo && n.photo.id) photos.set(String(n.photo.id), nameKey(n.by)); const w = words(n); if (w.length >= 20 && !(n.photo && n.photo.id)) said.set(nameKey(n.by) + '|' + w, true); }
+  let n = 0;
+  for (const [id, r] of store.recs.drafts) { const d = r && !r.deleted && r.doc; if (!d || !d.form || d.editOf) continue;
+    const f = d.form, by = nameKey(d.by), rest = [...(f.siblings || []), ...(d.queue || [])];
+    const same = ids.has(f.id) || (f.photo && f.photo.id && photos.get(String(f.photo.id)) === by) || (!(f.photo && f.photo.id) && !rest.length && said.has(by + '|' + words(f)));
+    // a stack of photos still being written keeps its draft until the last one is kept
+    if (!same || rest.some(x => x && !ids.has(x.id) && !(x.photo && x.photo.id && photos.get(String(x.photo.id)) === by))) continue;
+    r.deleted = true; r.local = true; noteChange('drafts', id); scheduleSave('drafts', id); n++; }
+  if (n) log('Drafts of observations already kept were let go,', n);
+  return n;
+}
 // Ellie's photos from October 30 were kept, but the observations she was writing never left her phone. Each photo waits
 // for her as a draft, under Your drafts on Observations, so she can write it again.
 ONCE.push(['ellieDrafts1030', () => {
@@ -1077,7 +1097,7 @@ async function doLoadGraph() {
   noteMissing(missing);
   if (drdpSha) { try { DRDP_DESC = JSON.parse(small.get(drdpSha)); } catch (e) { DRDP_DESC = null; } }
   if (!store.recheckSet) { store.recheckSet = true; setTimeout(() => recheckRecords().catch(e => log('Could not read the records again', e.message)), 15 * 60000); }
-  store.ready = true; store.error = ''; store.loadedAt = Date.now(); settleSoon();
+  store.ready = true; store.error = ''; store.loadedAt = Date.now(); settleSoon(); try { draftsOfKept(); } catch (e) { log('Kept drafts could not be checked', e.message); }
   try { linkPlansToObservations(); } catch (e) { log('Plans could not be linked to their observations', e.message); }
   try { settleFormer(); } catch (e) { log('Former educators could not be settled', e.message); }
   try { ensureDirectorSignIns(); } catch (e) { log('The director sign-in could not be made', e.message); }
@@ -1131,7 +1151,7 @@ async function doLoad() {
       noteMissing(missing); }
     await loadDrdp();
     if (!store.recheckSet) { store.recheckSet = true; setTimeout(() => recheckRecords().catch(e => log('Could not read the records again', e.message)), 75000); }
-    store.ready = true; store.error = ''; store.loadedAt = Date.now(); settleSoon();
+    store.ready = true; store.error = ''; store.loadedAt = Date.now(); settleSoon(); try { draftsOfKept(); } catch (e) { log('Kept drafts could not be checked', e.message); }
     // a former educator comes off the lists as soon as the records are read, as the GraphQL path does
     try { settleFormer(); } catch (e) { log('Former educators could not be settled', e.message); }
     try { ensureDirectorSignIns(); } catch (e) { log('The director sign-in could not be made', e.message); }
@@ -3709,6 +3729,14 @@ async function handle(req, res) {
     const recent = (op === 'set' || op === 'update') && cur && !cur.deleted ? recentOf(fpath, cur) : null;
     const wordsBefore = kind === 'notices' ? { noticed: cur && !cur.deleted && cur.doc ? String(cur.doc.noticed || '') : '', wonder: cur && !cur.deleted && cur.doc ? String(cur.doc.wonder || '') : '' } : null;
     const planBefore = kind === 'plans' && cur && !cur.deleted && cur.doc ? { status: cur.doc.status, feedback: cur.doc.feedback || '' } : null;
+    // a draft of an observation that is already kept is let go, however late it arrives. A phone that keeps an observation
+    // while its last draft save is still on the way, or a second device that still holds the form, would otherwise put the
+    // draft back under Your drafts (December 1, 2026)
+    if (kind === 'drafts' && (op === 'set' || op === 'create') && body.data && body.data.form && !body.data.editOf) {
+      const nid = String(body.data.form.id || ''), k0 = nid && store.recs.notices.get(nid);
+      if (k0 && !k0.deleted) { if (cur && !cur.deleted) { cur.deleted = true; cur.local = true; noteChange('drafts', id); scheduleSave('drafts', id); }
+        log('A draft of an observation already kept was let go for', me.name, id); json(req, res, 200, { ok: true, rev, doc: null, kept: true, ...sidNow() }); return; }
+    }
     if (op === 'create') {   // start a record only if nobody else has, and hand back whichever exists
       if (cur && !cur.deleted) { json(req, res, 200, { ok: true, rev, doc: forViewer(kind, cur.doc, isDirector(me.name), isOffice(me.name)), existed: true, ...sidNow() }); return; }
       if (!body.data || typeof body.data !== 'object') { err(req, res, 400, 'Missing data'); return; }
@@ -3729,6 +3757,8 @@ async function handle(req, res) {
     if (kind === 'settings' && (id === 'educators' || id === 'main') && onceDone('educatorList')) syncEducators();
     // turning Video clips on reads the clips that waited while it was off
     if (kind === 'settings' && id === 'program') videoClips.kick();
+    // an observation that is kept takes its own draft out of the records, whichever device wrote the draft
+    if (kind === 'notices' && (op === 'create' || op === 'set')) draftsOfKept(id);
     // an observation's words, new or changed, are checked against the threads a little later
     // a proofread fixes spelling and punctuation only, so the thread suggestion is not asked again for it
     if (kind === 'notices' && op !== 'delete' && !kitchenOnly) { const p0 = body.patch || body.data || {}; if (op !== 'update' || (('noticed' in p0 || 'wonder' in p0 || 'group' in p0 || 'threadNo' in p0) && !('proofread' in p0))) queueThreadSuggest(id);
