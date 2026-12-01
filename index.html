@@ -5341,7 +5341,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="a58208f91ff5";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="7b7cae325e94";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -11230,6 +11230,10 @@ const setupLabel=n=>isInvitation(n)?(n.provocation?"Invitation, provocation":"In
    confidence is kept with a check waiting, and nothing is tagged on a guess. The mediums are the director's list in Settings. */
 const isSample=n=>!!(n&&n.sample);
 const sampleLabel=n=>isSample(n)?"Work sample"+(n.sample.medium?", "+String(n.sample.medium).toLowerCase():"")+(n.sample.check?", to check":""):"";
+// the Idea bank card for a sample's medium, when one is written, so the sample opens what we know about its material
+function sampleCardLink(n){try{const m=wsKey(n&&n.sample&&n.sample.medium).replace(/s$/,"");if(!m||typeof ibCards!=="function")return"";if(typeof ib!=="undefined"&&!ib){if(typeof ibLoad==="function")ibLoad();return""}
+  const cs=ibCards(),t=c=>wsKey(c.title).replace(/s$/,"");const c=cs.find(c=>t(c)===m)||cs.find(c=>t(c).startsWith(m)||m.startsWith(t(c))&&t(c).length>4);
+  return c?`<button class="linkbtn" type="button" data-ibopen="${esc(c.id)}">Idea bank, ${esc(c.title)}</button>`:""}catch(e){return""}}
 const wsSt={busy:false,total:0,done:0,kept:0,check:0,failed:0};
 const WS_PROMPT=(names,media,file)=>`This is a scan or photo of one child's work from an early childhood program. An educator usually writes the child's first name and the date on the page, often small, in a corner.
 Read only what is written on the page. Never guess a name from the picture itself.
@@ -11442,7 +11446,7 @@ function noticeCard(n){
     ${(n.children||[]).length?`<div class="cnt">${n.children.map(id=>{const c=children.get(id);return c?`<button class="linkbtn" data-kid="${esc(id)}">${esc(c.first)}</button>`:""}).filter(Boolean).join(", ")}</div>`:""}
     ${momentDrdpHtml(n)}${noticeAttachHtml(n)}
     ${waitingToSend(n.id)?`<div class="cnt draftline">${DRAFT_NOTE}</div>`:""}
-    <div class="actions"><button class="linkbtn" data-nwedit="${esc(n.id)}">Change</button>${clipPlayerHtml(n)?"":clipBtn(n)}${n.photo?`<button class="linkbtn" data-slidefrom="${esc(n.id)}">Make a slide</button>`:""}<button class="linkbtn" data-nwdrdp="${esc(n.id)}">DRDP</button>
+    <div class="actions"><button class="linkbtn" data-nwedit="${esc(n.id)}">Change</button>${isSample(n)?sampleCardLink(n):""}${clipPlayerHtml(n)?"":clipBtn(n)}${n.photo?`<button class="linkbtn" data-slidefrom="${esc(n.id)}">Make a slide</button>`:""}<button class="linkbtn" data-nwdrdp="${esc(n.id)}">DRDP</button>
       ${moreMenu(`${VIEW_AS?"":`<button class="linkbtn" data-nwplan="${esc(n.id)}">Start a plan</button>`}${planResOk()?`<button class="linkbtn" data-nattopen="${esc(n.id)}">Attach from our libraries</button>`:""}${printBtns("moment",n.id,"Print PDF")}${n.photo?`<button class="linkbtn" data-storyfrom="${esc(n.id)}">Make a story</button>`:""}<span id="nwi-${n.id}"><button class="linkbtn" data-nwinq="${esc(n.id)}">Team inquiry</button></span><button class="linkbtn" data-nwcomb="${esc(n.id)}">Combine with another</button>${canRemoveObs(n)?`<span id="nwd-${n.id}"><button class="linkbtn" data-nwdel="${esc(n.id)}">Remove</button></span>`:""}`)}</div></article>`;
 }
 /* --- The Moments page. The same moments, read four ways, printed, and summarized.
