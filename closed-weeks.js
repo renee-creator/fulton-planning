@@ -41,7 +41,7 @@ module.exports = function closedWeeksKeeper(o) {
       // a feed that answers with nothing at all is a feed that could not be read, so the list kept before stays
       if (!events.length) { if (!at) kept(); return; }
       days = closedDays(events, menus());
-      const list = closedWeeks(days, from, to); weeks = new Set(list); at = Date.now();
+      const list = closedWeeks(days, from, to); weeks = new Set(list); if (!at) log('Closed weeks read,', days.size, 'closed days,', list.length ? 'weeks of ' + list.join(', ') : 'no whole week closed'); at = Date.now();
       const near = [...days].filter(d => d >= from && d <= to).sort();
       const was = settingDoc('closedweeks') || {};
       if (JSON.stringify(was.weeks || []) !== JSON.stringify(list) || JSON.stringify(was.days || []) !== JSON.stringify(near)) { setSetting('closedweeks', { weeks: list, days: near }); log('Closed weeks kept,', list.length ? list.join(', ') : 'none'); }

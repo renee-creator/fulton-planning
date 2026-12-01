@@ -558,7 +558,8 @@ const readable = require('./readable.js')({ drive: photosDrive, store, log, note
 const closedWeeks = require('./closed-weeks.js')({ calendarEvents: (f, t) => calendar.events(f, t), menus: () => [...store.recs.menus.values()].filter(r => r && !r.deleted && r.doc).map(r => r.doc),
   today: () => laDayOf(Date.now()), settingDoc: id => settingDoc(id), setSetting: (id, d) => setSetting(id, d), log });
 const closedTick = () => { if (store.ready && calendar.ready) closedWeeks.refresh().catch(e => log('Closed weeks could not be read', e.message)); };
-setTimeout(closedTick, 90e3).unref(); setInterval(closedTick, 60 * 60e3).unref();
+// read soon after a start and twice more while the calendar feeds finish loading, then each hour
+for (const t of [90e3, 5 * 60e3, 15 * 60e3]) setTimeout(closedTick, t).unref(); setInterval(closedTick, 60 * 60e3).unref();
 const reminders = require('./reminders.js')({ closed: closedWeeks, store, accounts, accountFor, isFormer: n => isFormerEducator(n), saveAccounts: n => saveAccounts(n), isDirector, isKitchen, log, noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id) });
 const signupSync = require('./signup-sync.js')({ oneLists: () => oneLists(), store, log, readFeed: l => readSignupFeed(l, true), noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id) });
 // a family's sign-in code goes out through the school's Google Workspace mailbox script, set as FAMILY_MAIL_URL and FAMILY_MAIL_KEY
