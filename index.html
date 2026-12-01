@@ -1022,7 +1022,7 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
     const t0=Date.now(); let tries=0, loading=false;
     while(Date.now()-t0<150000){
       try{ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);const r=await fetch(SERVER+"/health",{cache:"no-store",signal:ac.signal}).finally(()=>clearTimeout(tm)); if(r.ok){ const j=await r.json(); if(j.ready) return true; if(j.error){ gateMsg(j.error,true); return false; } loading=true; } }catch(e){}
-      tries++; gateMsg(tries<2? "Connecting…" : (loading? "Opening the school's records. This takes a moment after TREE is updated." : "Still connecting. Check this device's internet connection."));
+      tries++; gateMsg(tries<2? "Connecting…" : (loading? "Opening the school's records. This takes a moment after TREE is updated." : (navigator.onLine===false?"This device is offline. Check its internet connection.":"TREE is slow to answer. Still trying.")));
       await new Promise(r=>setTimeout(r, tries<3?2000:4000));
     }
     gateMsg("The server could not be reached. Try again in a minute.",true); return false;
@@ -1042,7 +1042,8 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
         try{ if(!(await wake())) throw {message:""};
           if(setting){ const j=await api("/login",{name:setting,start:startCode,newCode:nv.value.trim(),again:ag.value.trim()}); done(j); return; }
           if(!n.value.trim()&&!c.value){ throw {message:"Type your first name."}; }
-          let j=await api("/login",{name:n.value.trim(),passcode:c.value});
+          // a sign-in the server did not answer is tried again quietly for about twenty seconds before anything is said
+          let j=null; for(let t=0;;t++){ try{ j=await api("/login",{name:n.value.trim(),passcode:c.value}); break; }catch(err){ if(!err||err.code!=="unavailable"||t>=3) throw (err&&err.code==="unavailable"?{message:navigator.onLine===false?"This device is offline. Check its internet connection.":"TREE is busy. Try again in a minute."}:err); await new Promise(r=>setTimeout(r,[3000,6000,9000][t])); } }
                     if(j.setup){ setting=j.name; startCode=c.value; n.value=j.name; s1.hidden=true; s2.hidden=false; document.getElementById("gate-hello").textContent="Welcome, "+j.name+"."; b.disabled=false; b.textContent="Save my passcode"; setTimeout(()=>nv.focus(),50); return; }
           done(j); }
         catch(err){ if(err.message) gateMsg(err.message,true); b.disabled=false; b.textContent=setting?"Save my passcode":"Sign in"; (setting?nv:c).select(); } };
@@ -5341,7 +5342,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="dde75ba50ad5";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="721e0dc5ee94";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -11234,7 +11235,24 @@ const sampleLabel=n=>isSample(n)?"Work sample"+(n.sample.medium?", "+String(n.sa
 function sampleCardLink(n){try{const m=wsKey(n&&n.sample&&n.sample.medium).replace(/s$/,"");if(!m||typeof ibCards!=="function")return"";if(typeof ib!=="undefined"&&!ib){if(typeof ibLoad==="function")ibLoad();return""}
   const cs=ibCards(),t=c=>wsKey(c.title).replace(/s$/,"");const c=cs.find(c=>t(c)===m)||cs.find(c=>t(c).startsWith(m)||m.startsWith(t(c))&&t(c).length>4);
   return c?`<button class="linkbtn" type="button" data-ibopen="${esc(c.id)}">Idea bank, ${esc(c.title)}</button>`:""}catch(e){return""}}
-const wsSt={busy:false,total:0,done:0,kept:0,check:0,failed:0};
+const wsSt={busy:false,total:0,done:0,kept:0,check:0,failed:0,held:0,waiting:0};
+/* With no connection a sample cannot be stored or read, so it is held on this device, in the same place plan drafts are
+   held, and TREE sends and reads it by itself once the device is back online (December 1, 2026). */
+const WS_HOLD="ws-hold:";
+const wsRange=()=>IDBKeyRange.bound(WS_HOLD,WS_HOLD+"\uffff");
+async function wsHold(meta,blob){const ok=await draftTx("readwrite",st=>st.put({key:WS_HOLD+uid(),name:String(meta.name||"").slice(0,120),lastModified:meta.lastModified||Date.now(),blob,by:meta.by||whoAmI(),at:Date.now()}));if(ok)wsSt.waiting++;return !!ok}
+async function wsHeld(){try{const all=await draftTx("readonly",st=>st.getAll(wsRange()));return Array.isArray(all)?all.filter(x=>x&&x.blob):[]}catch(e){return []}}
+async function wsCount(){wsSt.waiting=(await wsHeld()).length;if(wsSt.waiting&&view==="moments"&&!noticeForm)renderMain()}
+async function wsFlush(){if(wsSt.busy||!navigator.onLine||!db||!me()||VIEW_AS||typeof kidsAt!=="function")return;const held=await wsHeld();wsSt.waiting=held.length;if(!held.length)return;
+  Object.assign(wsSt,{busy:true,total:held.length,done:0,kept:0,check:0,failed:0,held:0});if(view==="moments"&&!noticeForm)renderMain();
+  const names=wsNames();
+  for(const x of held){let r="failed";try{r=await wsOne({name:x.name,lastModified:x.lastModified,by:x.by,again:true},x.blob,names)}catch(e){r="failed"}
+    if(r==="kept"||r==="check"){await draftTx("readwrite",st=>st.delete(x.key));wsSt.waiting=Math.max(0,wsSt.waiting-1);wsSt[r]++}else{wsSt.failed++;wsSt.done++;break}
+    wsSt.done++;if(view==="moments"&&!noticeForm)renderMain()}
+  wsSt.busy=false;renderMain();
+  if(wsSt.kept||wsSt.check)toast([wsSt.kept?`${wsSt.kept} held work sample${wsSt.kept===1?"":"s"} kept with the child and date.`:"",wsSt.check?`${wsSt.check} to check.`:""].filter(Boolean).join(" "))}
+window.addEventListener("online",()=>setTimeout(()=>wsFlush().catch(()=>{}),2000));
+setTimeout(()=>wsCount().then(()=>wsFlush()).catch(()=>{}),15000);
 const WS_PROMPT=(names,media,file)=>`This is a scan or photo of one child's work from an early childhood program. An educator usually writes the child's first name and the date on the page, often small, in a corner.
 Read only what is written on the page. Never guess a name from the picture itself.
 The children on our list are ${names.join(", ")}.
@@ -11248,10 +11266,13 @@ function wsNames(){const kids=kidsAt(),n=new Map();for(const c of kids){const k=
 function wsDay(s,file){const t=iso(new Date());const ok=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(parseIso(d).getTime())&&d<=t&&d>=addDays(t,-730);
   if(ok(String(s||"")))return {day:s,read:true};
   const lm=file&&file.lastModified?iso(new Date(file.lastModified)):"";return {day:ok(lm)?lm:t,read:false}}
-async function wsOne(file,names){
-  const blob=await shrinkImage(file);let w=0,h=0;try{const bmp=await createImageBitmap(blob);w=bmp.width;h=bmp.height}catch(e){return "failed"}
+async function wsOne(file,blob,names){
+  let w=0,h=0;try{const bmp=await createImageBitmap(blob);w=bmp.width;h=bmp.height}catch(e){return "failed"}
   const n=Object.assign(newNotice(),{classroom:"",children:[],sample:{medium:""}});n.photo={id:"",w,h,status:"reading"};nBlobs.set(n.id,blob);nPreview.set(n.id,URL.createObjectURL(blob));
-  const r=await storeMomentPhoto(n);if(r!=="ok"||!(n.photo.id||n.photo.data)){nBlobs.delete(n.id);return "failed"}
+  const r=await storeMomentPhoto(n);
+  // the connection dropped, so the sample waits on this device
+  if(r==="offline"||(r!=="ok"&&!navigator.onLine)){nBlobs.delete(n.id);if(file.again)return "failed";return (await wsHold(file,blob))?"held":"failed"}
+  if(r!=="ok"||!(n.photo.id||n.photo.data)){nBlobs.delete(n.id);return "failed"}
   let out=null;if(sample){try{out=await askRead(WS_PROMPT(names.map(x=>x.label),SAMPLE_MEDIA,String(file.name||"").slice(0,80)),{images:[blob],purpose:"work-sample",maxSide:1600,quick:true})}catch(e){out=null}}
   const pick=names.filter(x=>wsKey(x.label)===wsKey(out&&out.child));const kid=pick.length===1?pick[0].c:null;
   const d=wsDay(out&&out.date,file);const med=SAMPLE_MEDIA.find(m=>m.toLowerCase()===String((out&&out.medium)||"").trim().toLowerCase())||"";
@@ -11260,7 +11281,7 @@ async function wsOne(file,names){
   const grp=GROUPS.find(g=>g.name&&new RegExp("(^|[^a-z])"+g.name.toLowerCase().replace(/[^a-z ]/g,"")+"([^a-z]|$)").test(String(file.name||"").toLowerCase().replace(/[_-]+/g," ")));
   if(grp&&(!kid||!grp.room||grp.room===kid.classroom)){n.smallGroup=grp.name;if(!n.classroom&&grp.room)n.classroom=grp.room}
   if(!kid||!d.read||!(out&&out.sure)){n.sample.check=true;if(written)n.sample.written=written}
-  n.by=whoAmI();n.at=d.day===iso(new Date())?Date.now():parseIso(d.day).getTime()+12*36e5;n.week=mondayOf(new Date(n.at));
+  n.by=file.by||whoAmI();n.at=d.day===iso(new Date())?Date.now():parseIso(d.day).getTime()+12*36e5;n.week=mondayOf(new Date(n.at));
   n.photo={id:n.photo.id||"",w:n.photo.w,h:n.photo.h,...(n.photo.thumb?{thumb:n.photo.thumb}:{}),...(n.photo.data?{data:n.photo.data}:{}),...(n.photo.pending?{pending:true}:{})};
   saveNotice(n);return n.sample.check?"check":"kept"}
 async function addWorkSamples(files){
@@ -11268,17 +11289,18 @@ async function addWorkSamples(files){
   if(!list.length){toast("Choose a scan or a photo of the work.");return}
   if(VIEW_AS){toast("Nothing is saved while you see TREE as "+VIEW_AS.name+".");return}
   if(!me()){needName();return}
-  if(!navigator.onLine){toast("Work samples need a connection. Try again when you are online.");return}
   if(wsSt.busy){toast("The last work samples are still being read.");return}
-  Object.assign(wsSt,{busy:true,total:list.length,done:0,kept:0,check:0,failed:0});renderMain();
+  Object.assign(wsSt,{busy:true,total:list.length,done:0,kept:0,check:0,failed:0,held:0});renderMain();
   const names=wsNames();let i=0;
-  const work=async()=>{while(i<list.length){const f=list[i++];let r="failed";try{r=await wsOne(f,names)}catch(e){r="failed"}wsSt[r]++;wsSt.done++;if(view==="moments"&&!noticeForm)renderMain()}};
+  const work=async()=>{while(i<list.length){const f=list[i++];let r="failed";
+    try{const blob=await shrinkImage(f);r=navigator.onLine?await wsOne(f,blob,names):((await wsHold(f,blob))?"held":"failed")}catch(e){r="failed"}
+    wsSt[r]++;wsSt.done++;if(view==="moments"&&!noticeForm)renderMain()}};
   await Promise.all([work(),work()]);wsSt.busy=false;renderMain();
-  toast([wsSt.kept?`${wsSt.kept} work sample${wsSt.kept===1?"":"s"} kept with the child and date.`:"",wsSt.check?`${wsSt.check} to check.`:"",wsSt.failed?`${wsSt.failed} could not be kept. Try ${wsSt.failed===1?"it":"them"} again.`:""].filter(Boolean).join(" "))}
+  toast([wsSt.kept?`${wsSt.kept} work sample${wsSt.kept===1?"":"s"} kept with the child and date.`:"",wsSt.check?`${wsSt.check} to check.`:"",wsSt.held?`${wsSt.held} held on this device. TREE sends ${wsSt.held===1?"it":"them"} once it is online.`:"",wsSt.failed?`${wsSt.failed} could not be kept. Try ${wsSt.failed===1?"it":"them"} again.`:""].filter(Boolean).join(" "))}
 // the samples waiting for a child or a date, the educator's own first, every one for the director
 function wsWaiting(){const m=(me()||"").toLowerCase();return [...notices.values()].filter(n=>n&&isSample(n)&&n.sample.check&&(isDirector()||(n.by||"").toLowerCase()===m)).sort((a,b)=>(b.at||0)-(a.at||0))}
-function wsStripHtml(){const w=wsWaiting();if(!wsSt.busy&&!w.length)return"";
-  return `<section class="card" style="margin-top:10px">${wsSt.busy?`<div class="cnt"><b>Reading work samples, ${wsSt.done} of ${wsSt.total}.</b> You can keep working while TREE reads&nbsp;them.</div>`:""}
+function wsStripHtml(){const w=wsWaiting();if(!wsSt.busy&&!w.length&&!wsSt.waiting)return"";
+  return `<section class="card" style="margin-top:10px">${wsSt.waiting&&!wsSt.busy?`<div class="cnt"><b>${wsSt.waiting} work sample${wsSt.waiting===1?"":"s"} waiting to send.</b> ${wsSt.waiting===1?"It is":"They are"} held on this device and go by themselves once it is&nbsp;online.</div>`:""}${wsSt.busy?`<div class="cnt"><b>Reading work samples, ${wsSt.done} of ${wsSt.total}.</b> You can keep working while TREE reads&nbsp;them.</div>`:""}
     ${w.length?`<div class="secthead"><h3 style="font-size:17px">Work samples to check</h3><span class="cnt">${w.length}</span></div><div class="cnt" style="margin-bottom:8px">TREE could not read the child or the date on these with confidence. Open each one, choose the child and the day, and keep&nbsp;it.</div>
       <div class="kmgrid">${w.slice(0,24).map(n=>`<button type="button" class="kmph" data-nwedit="${esc(n.id)}" title="${esc(n.sample.written?"Written on the page, "+n.sample.written:"Open to check")}"><img src="${esc(photoThumb(n))}" alt="A work sample to check" loading="lazy"></button>`).join("")}</div>`:""}</section>`}
 document.addEventListener("change",e=>{const t=e.target;if(!t)return;

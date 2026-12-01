@@ -46,5 +46,18 @@ test('Work samples are read, tagged and kept, and an unsure one waits', async t 
   await s.p.evaluate(() => goView('moments')); await s.p.waitForTimeout(500);
   const main = await s.p.textContent('#main'); assert.match(main, /Work sample, charcoal/); assert.ok(!/to check/.test(main));
   assert.deepStrictEqual((await s.p.evaluate(() => [...notices.values()].filter(n => n.sample).map(n => setupLabel(n)))).sort(), ['Work sample, charcoal', 'Work sample, oil pastel']);
-  assert.deepStrictEqual(s.errors, []); await s.close();
+  assert.deepStrictEqual(s.errors, []);
+
+  // with no connection the samples are held on the device, and go by themselves once it is back online
+  const before = await s.p.evaluate(() => [...notices.values()].filter(n => n.sample).length);
+  await s.p.context().setOffline(true); await s.p.waitForFunction(() => navigator.onLine === false);
+  await s.p.setInputFiles('#ws-files', [{ name: 'wren-sample_11-19.jpg', mimeType: 'image/jpeg', buffer: PHOTO }]);
+  await s.p.waitForFunction(() => wsSt.waiting === 1 && !wsSt.busy, null, { timeout: 20000 });
+  assert.strictEqual(await s.p.evaluate(() => [...notices.values()].filter(n => n.sample).length), before, 'nothing is kept while offline');
+  assert.match(await s.p.textContent('#main'), /1 work sample waiting to send/);
+  await s.p.context().setOffline(false);
+  await s.p.waitForFunction(n => [...notices.values()].filter(x => x.sample).length === n + 1 && wsSt.waiting === 0 && !wsSt.busy, before, { timeout: 60000 });
+  assert.strictEqual(await s.p.evaluate(() => wsHeld().then(a => a.length)), 0, 'the held copy leaves the device once it is kept');
+  assert.ok(!/waiting to send/.test(await s.p.textContent('#main')));
+  await s.close();
 });

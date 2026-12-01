@@ -135,7 +135,7 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
     const t0=Date.now(); let tries=0, loading=false;
     while(Date.now()-t0<150000){
       try{ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);const r=await fetch(SERVER+"/health",{cache:"no-store",signal:ac.signal}).finally(()=>clearTimeout(tm)); if(r.ok){ const j=await r.json(); if(j.ready) return true; if(j.error){ gateMsg(j.error,true); return false; } loading=true; } }catch(e){}
-      tries++; gateMsg(tries<2? "Connecting…" : (loading? "Opening the school's records. This takes a moment after TREE is updated." : "Still connecting. Check this device's internet connection."));
+      tries++; gateMsg(tries<2? "Connecting…" : (loading? "Opening the school's records. This takes a moment after TREE is updated." : (navigator.onLine===false?"This device is offline. Check its internet connection.":"TREE is slow to answer. Still trying.")));
       await new Promise(r=>setTimeout(r, tries<3?2000:4000));
     }
     gateMsg("The server could not be reached. Try again in a minute.",true); return false;
@@ -155,7 +155,8 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
         try{ if(!(await wake())) throw {message:""};
           if(setting){ const j=await api("/login",{name:setting,start:startCode,newCode:nv.value.trim(),again:ag.value.trim()}); done(j); return; }
           if(!n.value.trim()&&!c.value){ throw {message:"Type your first name."}; }
-          let j=await api("/login",{name:n.value.trim(),passcode:c.value});
+          // a sign-in the server did not answer is tried again quietly for about twenty seconds before anything is said
+          let j=null; for(let t=0;;t++){ try{ j=await api("/login",{name:n.value.trim(),passcode:c.value}); break; }catch(err){ if(!err||err.code!=="unavailable"||t>=3) throw (err&&err.code==="unavailable"?{message:navigator.onLine===false?"This device is offline. Check its internet connection.":"TREE is busy. Try again in a minute."}:err); await new Promise(r=>setTimeout(r,[3000,6000,9000][t])); } }
                     if(j.setup){ setting=j.name; startCode=c.value; n.value=j.name; s1.hidden=true; s2.hidden=false; document.getElementById("gate-hello").textContent="Welcome, "+j.name+"."; b.disabled=false; b.textContent="Save my passcode"; setTimeout(()=>nv.focus(),50); return; }
           done(j); }
         catch(err){ if(err.message) gateMsg(err.message,true); b.disabled=false; b.textContent=setting?"Save my passcode":"Sign in"; (setting?nv:c).select(); } };
