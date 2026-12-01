@@ -12,7 +12,8 @@
 
    Before a Moment comes in, the screener looks at it. Nothing is deleted. A Moment the screener holds back is set aside
    with the reason, for the director to look over in Settings and bring back with Put it back. The screener sets aside
-     a photo with no words and no children tagged,
+     a video with no words and no children tagged (a photo like that comes in since December 1, 2026, as an
+     invitation, a Work sample or an observation to tag),
      a photo taken before the school year,
      a photo too dark or too blurred to read,
      a photo nearly the same as another in its post, keeping the clearest,
@@ -94,7 +95,9 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
     log('Signed in to Kaymbu as the TREE login');
   }
   // a request that signs in first when Kaymbu has forgotten TREE, and once more when the session ran out
+  let apiStandIn = null;
   async function api(method, path, body) {
+    if (apiStandIn) return apiStandIn(method, path, body);
     if (!cookies.size) await login();
     let r = await request(method, path, body);
     if (r.status === 401 || r.status === 403 || (r.status === 200 && r.json === null)) { await login(); r = await request(method, path, body); }
@@ -172,7 +175,7 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
   }
   const apart = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; };
   const DARK = 28, BLUR = 80, SAME = 6;
-  const SCREEN_PROMPT = 'This photo was published by an educator at our preschool, with these words: "{words}". No child is tagged in it. Say whether it belongs in the school\'s documentation of children\'s learning. Keep it when it shows children at play or work, children\'s own work such as drawing, writing, building or art, words an educator wrote down as children said them, materials or a space set up for children, the garden, the animals or nature at school. Set it aside when it is mainly a sign, a menu, a flyer, a calendar, a sign-up sheet, a screenshot, a document for adults, or a picture from outside school with no children\'s learning in it. Answer only with JSON, {"keep": true or false, "children": true or false, "why": "a short plain reason, no colons or dashes"}. "children" is true when any child, or any part of a child such as a hand, is in the photo. Adults do not count.';
+  const SCREEN_PROMPT = 'This photo was published by an educator at our preschool, with these words: "{words}". No child is tagged in it. Say whether it belongs in the school\'s documentation of children\'s learning. Keep it when it shows children at play or work, children\'s own work such as drawing, writing, building or art, words an educator wrote down as children said them, materials or a space set up for children, the garden, the animals or nature at school. Set it aside when it is mainly a sign, a menu, a flyer, a calendar, a sign-up sheet, a screenshot, a document for adults, or a picture from outside school with no children\'s learning in it. Answer only with JSON, {"keep": true or false, "children": true or false, "work": true or false, "why": "a short plain reason, no colons or dashes"}. "children" is true when any child, or any part of a child such as a hand, is in the photo. Adults do not count. "work" is true only when no child is in the photo and it is mainly one piece of a child\'s own finished work, such as a drawing, a painting, a collage, writing or a clay piece, photographed by itself. Materials or a space laid out for children to use are not "work".';
   // the first whole JSON object in a reader's answer. The reader sometimes adds a line after it, with braces of its own,
   // so the answer is read up to the brace that closes the first one, not the last brace in the text (November 21, 2026)
   function firstJson(t) {
@@ -192,8 +195,38 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
       if (r.status !== 200) return null;
       const j = JSON.parse(r.text); const t = (j.content || []).map(x => x.text || '').join('');
       const a = firstJson(t);
-      return typeof a.keep === 'boolean' ? { keep: a.keep, children: typeof a.children === 'boolean' ? a.children : null, why: String(a.why || '').replace(/[:—–]/g, ',').slice(0, 160) } : null;
+      return typeof a.keep === 'boolean' ? { keep: a.keep, children: typeof a.children === 'boolean' ? a.children : null, work: a.work === true && a.children === false, why: String(a.why || '').replace(/[:—–]/g, ',').slice(0, 160) } : null;
     } catch (e) { log('A Kaymbu photo could not be screened', e.message); return null; }
+  }
+  /* A child's finished work with no child in the photo comes in as a Work sample (December 1, 2026). The name and the date
+     written on the page and the likely medium are read once from the full photo, the way Add work samples reads a scan.
+     A name that clearly matches one child tags that child. Anything unsure waits to be checked. */
+  const SAMPLE_MEDIA0 = ['Pencil', 'Colored pencil', 'Crayon', 'Oil pastel', 'Chalk pastel', 'Chalk', 'Charcoal', 'Watercolor', 'Tempera paint', 'Ink or pen', 'Marker', 'Collage', 'Clay', 'Mixed media'];
+  const mediaList = () => { const v = ((store.recs.settings.get('program') || {}).doc || {}).sampleMedia; return Array.isArray(v) && v.length ? v.map(String).filter(Boolean) : SAMPLE_MEDIA0; };
+  const nameKey1 = x => String(x || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+  function sampleNames() {
+    const kids = [...store.recs.children].filter(([, r]) => r && !r.deleted && r.doc && r.doc.first && (r.doc.status || 'active') !== 'withdrawn').map(([id, r]) => Object.assign({ id }, r.doc));
+    const n = new Map(); for (const c of kids) n.set(nameKey1(c.first), (n.get(nameKey1(c.first)) || 0) + 1);
+    return kids.filter(c => nameKey1(c.first)).map(c => ({ id: c.id, room: c.classroom || '', label: n.get(nameKey1(c.first)) > 1 && c.last ? c.first + ' ' + String(c.last).trim().charAt(0) + '.' : c.first }));
+  }
+  const SAMPLE_PROMPT = (names, media) => `This is a photo of one child's work from an early childhood program. An educator usually writes the child's first name and the date on the page, often small, in a corner.
+Read only what is written on the page. Never guess a name from the picture itself.
+The children on our list are ${names.join(', ')}.
+The mediums we use are ${media.join(', ')}.
+Return JSON {"written": the name exactly as written on the page or "", "child": the one name from our list that the written name clearly is, spelled as in the list, or "" when none clearly matches or more than one could, "date": the date written on the page as YYYY-MM-DD or "" when none is written (a two digit year such as 26 is 2026), "medium": the one medium from our list this was most likely made with, or "" when you cannot tell, "sure": true only when the name and the date are both clearly legible}.`;
+  async function readSample(buf) {
+    const names = sampleNames(), media = mediaList(); const blank = { kid: null, day: '', medium: '', written: '', sure: false };
+    if (!askClaude || !buf) return blank;
+    try {
+      let img = buf; if (sharp) { try { img = await sharp(buf, { failOn: 'none' }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer(); } catch (e) { img = buf; } }
+      const r = await askClaude([{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.toString('base64') } }, { type: 'text', text: SAMPLE_PROMPT(names.map(x => x.label), media) }], false, { max_tokens: 300 });
+      if (r.status !== 200) return blank;
+      const a = firstJson((JSON.parse(r.text).content || []).map(x => x.text || '').join(''));
+      const pick = names.filter(x => nameKey1(x.label) === nameKey1(a.child));
+      const today = laDay(Date.now()), d = String(a.date || '');
+      return { kid: pick.length === 1 ? pick[0] : null, day: /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d)) && d <= today && Date.parse(d) > Date.now() - 730 * 864e5 ? d : '',
+        medium: media.find(m => m.toLowerCase() === String(a.medium || '').trim().toLowerCase()) || '', written: String(a.written || '').trim().slice(0, 40), sure: a.sure === true };
+    } catch (e) { log('A Kaymbu work sample could not be read', e.message); return blank; }
   }
   const REASON = { nowords: 'No words and no children tagged', before: 'Taken before the school year', dark: 'Too dark to see', blurry: 'Too blurred to see', similar: 'Nearly the same as another photo in its post', notlearning: 'Not documentation of children\'s learning', nophoto: 'Kaymbu would not send the photo' };
 
@@ -264,13 +297,13 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
     const put = (t, reason, why) => { out.aside++; out.reasons[reason] = (out.reasons[reason] || 0) + 1; if (!o.count) aside(t.m, reason, why, reason === 'similar' ? leftOut() : null); t.out = true; };
     // the rules that need no photo. A Moment the director put back skips the screener.
     for (const t of todo) {
-      if (o.chosen) { t.words = t.own || batchWords; if (o.lookKids && !t.words && !t.kids.ids.length && !t.kids.unmatched.length) t.noWords = true; continue; }
+      if (o.chosen) { t.words = t.own || batchWords; if (o.seen != null) t.seen = o.seen; if (o.lookKids && !t.words && !t.kids.ids.length && !t.kids.unmatched.length) t.noWords = true; continue; }
       const words0 = t.own || batchWords;
       t.words = words0;
       if (capturedAt(t.m) < start - 864e5) { put(t, 'before', 'Taken on ' + new Date(capturedAt(t.m)).toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'long', day: 'numeric', year: 'numeric' }) + ', before the school year'); continue; }
       /* A photo with no words and no children tagged is looked at once by the quick lane. With no children in it, it is the
          setup educators laid out, kept as an invitation. With children in it, it is set aside as before (November 19, 2026). */
-      if (!words0 && !t.kids.ids.length && !t.kids.unmatched.length) { if (askClaude) t.noWords = true; else put(t, 'nowords'); continue; }
+      if (!words0 && !t.kids.ids.length && !t.kids.unmatched.length) { if (t.m.video || !(t.m.pictureSource || t.m.pictureThumb)) put(t, 'nowords'); else t.noWords = true; continue; }
     }
     // light, sharpness and near repeats, read from Kaymbu's small copies
     const photos = todo.filter(t => !t.out && !t.m.video && t.m.pictureThumb);
@@ -291,13 +324,13 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
       out.asked++;
       if (o.count) continue;
       const a = await readByQuick(t.m, t.look && t.look.thumb, t.own);
-      if (!a) { out.unread++; if (t.noWords) put(t, 'nowords'); continue; }
+      // one that could not be read still comes in, to be tagged by a person
+      if (!a) { out.unread++; continue; }
       t.seen = a.children;
       if (!a.keep && !o.chosen) put(t, 'notlearning', a.why || REASON.notlearning);
+      else if (a.work) t.sample = true;
       else if (a.children === false) t.invite = true;
-      else if (t.noWords) put(t, 'nowords');
     }
-    for (const t of todo) if (t.noWords && !t.out && !t.invite && !o.count) put(t, 'nowords');
     if (o.count) { for (const t of todo) if (!t.out) { if (t.m.video) out.videos++; else out.kept++; } return out; }
     // kept. Videos go to Video clips, photos and words become observations.
     const room0 = list.map(roomOf).find(Boolean) || '';
@@ -316,7 +349,7 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
         const by = kaymbu.groupLead(sg, room2) || (o.back && room2 ? room2 + ' class team' : '');
         const at = capturedAt(m), day = laDay(at);
         const mark = { v: 3, pull: 1, ...(o.back ? { back: 1 } : {}), key: t.key, kid: m._id, kids: [m._id], ...(m.batchId ? { batch: m.batchId } : {}), mail: 'kb:' + batchKey, src: mediaUrl(m.pictureSource || m.pictureThumb), dated: 'captured',
-          subject: '', keptAt: o.back ? at : Date.now(), check: !t.invite && (!t.kids.ids.length || t.kids.unmatched.length > 0), ...(t.seen != null ? { kidsLook: { at: Date.now(), children: t.seen } } : {}), ...(t.invite ? { checkedBy: 'TREE', checkedAt: Date.now() } : {}), ...(t.kids.unmatched.length ? { unmatched: t.kids.unmatched } : {}), ...((m.isPrivate || m.internal) ? { internal: 1 } : {}) };
+          subject: '', keptAt: o.back ? at : Date.now(), check: !t.invite && !t.sample && (!t.kids.ids.length || t.kids.unmatched.length > 0), ...(t.seen != null ? { kidsLook: { at: Date.now(), children: t.seen } } : {}), ...(t.invite || t.sample ? { checkedBy: 'TREE', checkedAt: Date.now() } : {}), ...(t.kids.unmatched.length ? { unmatched: t.kids.unmatched } : {}), ...((m.isPrivate || m.internal) ? { internal: 1 } : {}) };
         if (m.video) {
           const d = m.videoSource || m.videoLowRendition ? m : ((await api('POST', '/api/moments/moment/' + m._id, {})) || {}).moment || m;
           const url = mediaUrl(d.videoLowRendition || d.videoSource);
@@ -324,7 +357,7 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
           await video.fromKaymbu({ url, name: [room2, 'Kaymbu video', day].filter(Boolean).join(' ') + '.mp4', room: room2, by, at, children: t.kids.ids, kaymbu: Object.assign({}, mark, { words: t.words || '' }) });
           out.videos++; h.byKey.set(t.key, ''); continue;
         }
-        let photo = null;
+        let photo = null, p0 = null;
         if (m.pictureSource || m.pictureThumb) {
           const display = mediaUrl(m.pictureSource || String(m.pictureThumb).replace(/_thumb(\.\w+)$/i, '_display$1'));
           let p = await kaymbu.bestPhoto(display);
@@ -340,16 +373,22 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
             log('Kaymbu would not send the photo of a Moment, so it is set aside', 'try ' + tries);
             continue;
           }
-          photo = { id: await kaymbu.keepPhoto(p.buf, by), w: p.w, h: p.h };
+          p0 = p; photo = { id: await kaymbu.keepPhoto(p.buf, by), w: p.w, h: p.h };
           if (t.look && t.look.thumb && t.look.thumb.length < 600 * 1024) { try { const d2 = kaymbu.size(t.look.thumb); if (d2) photo.thumb = await kaymbu.keepPhoto(t.look.thumb, by, 'thumb'); } catch (e) {} }
           mark.src = p.url;
         } else if (!t.words) continue;
         const noticed = t.words || '';
+        // a work sample's name, date and medium, read from the photo Kaymbu sent
+        let sample = null, at2 = at, kidsNow = t.invite ? [] : t.kids.ids.slice(), roomNow = room2;
+        if (t.sample && p0) { const rd = await readSample(p0.buf);
+          sample = { medium: rd.medium }; if (rd.kid) { kidsNow = [rd.kid.id]; if (!roomNow) roomNow = rd.kid.room; }
+          if (rd.day && rd.day !== day) at2 = laMidnight(rd.day) + 12 * 36e5;
+          if (!rd.kid || !rd.sure) { sample.check = true; if (rd.written) sample.written = rd.written; } }
         if (!group) group = (noticed.length >= 12 ? kaymbu.postGroup(noticed, room2, day) : '') || ('kb' + crypto.createHash('sha1').update(batchKey).digest('hex').slice(0, 13));
         // the record is named from the photo's own name, so two servers running at once during an update write one record, never two (November 19, 2026)
         const id = 'n' + at.toString(36) + crypto.createHash('sha1').update(String(t.key)).digest('hex').slice(0, 6);
         if (store.recs.notices.has(id) && !store.recs.notices.get(id).deleted) { h.byKey.set(t.key, id); h.byKid.add(m._id); out.merged++; continue; }
-        const doc = { id, noticed, wonder: '', classroom: room2, ...(sg ? { smallGroup: sg } : {}), ...(photo ? { group } : {}), by, at, week: mondayOf(day), projectId: '', threadId: '', children: t.invite ? [] : t.kids.ids.slice(), ...(t.invite ? { invitation: true } : {}), ...(photo ? { photo } : {}), kaymbu: mark, updatedByName: by };
+        const doc = { id, noticed, wonder: '', classroom: roomNow, ...(sg ? { smallGroup: sg } : {}), ...(photo ? { group } : {}), by, at: at2, week: mondayOf(laDay(at2)), projectId: '', threadId: '', children: kidsNow, ...(t.invite ? { invitation: true } : {}), ...(sample ? { sample } : {}), ...(photo ? { photo } : {}), kaymbu: mark, updatedByName: by };
         store.recs.notices.set(id, { doc, path: `notices/${id}.json`, local: true }); noteChange('notices', id); scheduleSave('notices', id);
         h.byKey.set(t.key, id); h.byKid.add(m._id);
         // a Moment whose photo came on a later try leaves the Set aside list
@@ -770,9 +809,13 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
     if (made) log(`Kept ${made} Kaymbu photos with no children in them as invitations`);
     return made;
   }
-  async function asideInviteTick(max = 15) {
-    if (!configured() || !askClaude || !store.ready || busy || bringing || !quietHours()) return 0;
-    const ids = []; for (const [id, r] of store.recs.kaymbu) { const d = r && !r.deleted && r.doc; if (d && d.kid && d.status === 'aside' && d.reason === 'nowords' && !d.video && !d.kidsLook) ids.push(id); }
+  /* Every photo set aside for having no words and no children tagged is brought into TREE (December 1, 2026). One never
+     looked at is looked at once, and comes in as an invitation, a Work sample or an observation to tag. One already
+     looked at had children in it, so it comes in as an observation to tag with no second look. Each is tried three
+     times at most. Videos stay set aside, and so does anything the director chose to leave out. */
+  async function asideInviteTick(max = 30, force) {
+    if ((!force && (!configured() || !quietHours())) || !store.ready || busy || bringing) return 0;
+    const ids = []; for (const [id, r] of store.recs.kaymbu) { const d = r && !r.deleted && r.doc; if (d && d.kid && d.status === 'aside' && d.reason === 'nowords' && !d.video && (d.inTries || 0) < 3) ids.push(id); }
     if (!ids.length) return 0;
     busy = 'invite'; let made = 0;
     try {
@@ -780,20 +823,20 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
         const d = store.recs.kaymbu.get(id).doc;
         try {
           const j = await api('POST', '/api/moments/moment/' + d.kid, {}); const m = j && j.moment;
-          if (!m) { saveAside(Object.assign({}, d, { kidsLook: Date.now() })); continue; }
+          if (!m) { saveAside(Object.assign({}, d, { kidsLook: d.kidsLook || Date.now(), inTries: 3 })); continue; }
           if (Array.isArray(m.students)) m.studentInfo = Object.fromEntries(m.students.map(s => [s._id, s]));
           m.classroomName = m.classroomName || (m.classroom && m.classroom.name) || d.kaymbuClass;
           const hold = holding(); hold.aside.delete(d.kid);
-          const out = await takePost([m], { hold, chosen: true, lookKids: true });
+          const looked = !!d.kidsLook || !askClaude;
+          const out = await takePost([m], looked ? { hold, chosen: true, back: true, ...(d.kidsLook ? { seen: true } : {}) } : { hold, chosen: true, lookKids: true, back: true });
           const now = (store.recs.kaymbu.get(id) || {}).doc || d;
-          if (out.kept) { saveAside(Object.assign({}, now, { status: 'back', backAt: Date.now(), kidsLook: Date.now(), invitation: true })); made++; }
-          // an answer that could not be read is tried again on the next round, three times in all, before it is left set aside
-          else if (out.unread && (now.kidsTries || 0) + 1 < 3) saveAside(Object.assign({}, now, { status: 'aside', kidsTries: (now.kidsTries || 0) + 1 }));
-          else saveAside(Object.assign({}, now, { status: 'aside', kidsLook: Date.now() }));
-        } catch (e) { log('A set aside Kaymbu photo could not be looked at for children', e.message); }
+          if (out.kept || out.merged) { saveAside(Object.assign({}, now, { status: 'back', backAt: Date.now(), kidsLook: now.kidsLook || Date.now() })); made++; }
+          // one Kaymbu would not send is tried again on a later round, three times in all, before it is left set aside
+          else saveAside(Object.assign({}, now, { status: 'aside', reason: 'nowords', why: REASON.nowords, inTries: (d.inTries || 0) + 1 }));
+        } catch (e) { saveAside(Object.assign({}, (store.recs.kaymbu.get(id) || {}).doc || d, { inTries: (d.inTries || 0) + 1 })); log('A set aside Kaymbu photo could not be brought in', e.message); }
       }
     } finally { busy = ''; }
-    if (made) log(`Brought ${made} set aside Kaymbu photos into TREE as invitations`);
+    if (made) log(`Brought ${made} set aside Kaymbu photos with no words into TREE, ${Math.max(0, ids.length - Math.min(ids.length, max))} still to go`);
     return made;
   }
 
@@ -866,5 +909,5 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
 
   return { start, hourly, startEstimate, estimate, startBookCount, bookCount, startBring, pauseBring, bringTick, bringMoment, bookDoc, earlyPlan, earlyView, earlyStart, earlyPause, earlyNext, earlyMark, approve, pause, lookbackTick, putBack, bringAll, acceptClass, view, statusLine, configured,
     // for the tests
-    inviteSweep, asideInviteTick, keyOf, matchChildren, takePost, posts, tallyBook, bookSummary, packAcc, unpackAcc, leaveNearCopies, kaymbuIds, enrolledKids, holding, quietHours, laMidnight, _setCookies: c => { cookies = new Map(c); } };
+    inviteSweep, asideInviteTick, keyOf, matchChildren, takePost, posts, tallyBook, bookSummary, packAcc, unpackAcc, leaveNearCopies, kaymbuIds, enrolledKids, holding, quietHours, laMidnight, _setCookies: c => { cookies = new Map(c); }, _setApi: f => { apiStandIn = f; }, readSample };
 };

@@ -267,14 +267,63 @@ test('a photo with no children in it comes in as an invitation', async () => {
   assert.deepStrictEqual([r.kept, r2.kept], [1, 1], 'words or none, a photo with no children is kept');
   for (const v of x.store.recs.notices.values()) { const n = v.doc; assert.strictEqual(n.invitation, true); assert.deepStrictEqual(n.children, []); assert.strictEqual(n.kaymbu.check, false); assert.strictEqual(n.kaymbu.kidsLook.children, false); assert.ok(!n.provocation); }
 });
-test('a photo with children in it and no words is still set aside, and one with words waits to be tagged', async () => {
+// December 1, 2026. A photo with no words and no children tagged comes in, whatever is in it.
+test('a photo with children in it and no words comes in to be tagged, and so does one with words', async () => {
   const x = setup(null, says({ keep: true, children: true, why: 'Children digging' }));
   x.photos.set('j1-aaaa_bbbb_thumb.jpg', await img(6)); x.photos.set('j2-aaaa_bbbb_thumb.jpg', await img(7));
   const r = await x.pull.takePost([mom('j1', {})], {});
-  assert.deepStrictEqual(r.reasons, { nowords: 1 });
+  assert.deepStrictEqual([r.kept, r.reasons], [1, {}]); assert.strictEqual(x.store.recs.kaymbu.size, 0, 'nothing is set aside');
   const r2 = await x.pull.takePost([mom('j2', { caption: 'Digging' })], {});
   assert.strictEqual(r2.kept, 1);
-  const n = [...x.store.recs.notices.values()][0].doc; assert.ok(!n.invitation); assert.strictEqual(n.kaymbu.check, true); assert.strictEqual(n.kaymbu.kidsLook.children, true);
+  for (const v of x.store.recs.notices.values()) { const n = v.doc; assert.ok(!n.invitation && !n.sample); assert.strictEqual(n.kaymbu.check, true); assert.strictEqual(n.kaymbu.kidsLook.children, true); }
+  // one the reader could not answer for still comes in, and a video with no words is still set aside
+  const y = setup(null, async () => ({ status: 500, text: '' }));
+  y.photos.set('j3-aaaa_bbbb_thumb.jpg', await img(11));
+  const r3 = await y.pull.takePost([mom('j3', {})], {});
+  assert.deepStrictEqual([r3.kept, r3.unread], [1, 1]);
+  const r4 = await y.pull.takePost([mom('j4', { video: true, type: 'video' })], {});
+  assert.deepStrictEqual(r4.reasons, { nowords: 1 });
+});
+test('a child\'s finished work with no child in the photo comes in as a Work sample', async () => {
+  const asked = [];
+  const ask = async content => { const text = content.find(c => c.type === 'text').text; asked.push(text);
+    const o = /one child's work/.test(text) ? (asked.filter(t => /one child's work/.test(t)).length === 1 ? { written: 'Wren', child: 'Wren', date: '2026-10-20', medium: 'oil pastel', sure: true } : { written: 'Pp', child: '', date: '', medium: 'Pencil', sure: false })
+      : { keep: true, children: false, work: true, why: 'A drawing' };
+    return { status: 200, text: JSON.stringify({ content: [{ text: JSON.stringify(o) }] }) }; };
+  const x = setup(null, ask);
+  x.photos.set('s1-aaaa_bbbb_thumb.jpg', await img(12)); x.photos.set('s2-aaaa_bbbb_thumb.jpg', await img(13));
+  const r = await x.pull.takePost([mom('s1', {})], {}); const r2 = await x.pull.takePost([mom('s2', { classroomName: 'South' })], {});
+  assert.deepStrictEqual([r.kept, r2.kept], [1, 1]);
+  const [a, b] = [...x.store.recs.notices.values()].map(v => v.doc);
+  assert.deepStrictEqual(a.sample, { medium: 'Oil pastel' }); assert.deepStrictEqual(a.children, ['c1']); assert.ok(!a.invitation); assert.strictEqual(a.kaymbu.check, false);
+  assert.strictEqual(x.kaymbu.laDay(a.at), '2026-10-20', 'the date written on the page is the day of the sample');
+  assert.deepStrictEqual(b.sample, { medium: 'Pencil', check: true, written: 'Pp' }); assert.deepStrictEqual(b.children, []); assert.strictEqual(b.classroom, 'South');
+  assert.ok(asked.some(t => /Wren, Pip B\., Pip C\./.test(t)), 'two children with one first name are told apart by a last initial');
+  // a setup is still an invitation
+  const y = setup(null, says({ keep: true, children: false, work: false, why: 'Materials set out' }));
+  y.photos.set('s3-aaaa_bbbb_thumb.jpg', await img(14)); await y.pull.takePost([mom('s3', {})], {});
+  const n = [...y.store.recs.notices.values()][0].doc; assert.strictEqual(n.invitation, true); assert.ok(!n.sample);
+});
+test('photos set aside for having no words are brought into TREE', async () => {
+  let reads = 0;
+  const x = setup(null, async () => { reads++; return { status: 200, text: JSON.stringify({ content: [{ text: '{"keep":true,"children":false,"work":false,"why":"A tray of shells"}' }] }) }; });
+  for (const id of ['b1', 'b2', 'b4']) x.photos.set(id + '-aaaa_bbbb_thumb.jpg', await img(15 + id.charCodeAt(1)));
+  const put = (id, o) => x.store.recs.kaymbu.set('a' + id, { doc: Object.assign({ id: 'a' + id, kid: id, key: id + '-aaaa_bbbb.jpg', reason: 'nowords', why: 'No words and no children tagged', room: 'North', kaymbuClass: 'North', status: 'aside' }, o) });
+  put('b1', { kidsLook: 1763600000000 });      // looked at before, children in it
+  put('b2', {});                               // never looked at
+  put('b3', { status: 'accepted' });           // the director chose to leave it out
+  put('b4', { video: true });                  // a video stays set aside
+  put('b5', {});                               // Kaymbu no longer has it
+  x.pull._setApi(async (m, p) => { const id = p.split('/').pop(); return id === 'b5' ? {} : { moment: mom(id, {}) }; });
+  assert.strictEqual(await x.pull.asideInviteTick(30, true), 2);
+  const st = id => x.store.recs.kaymbu.get('a' + id).doc.status;
+  assert.deepStrictEqual(['b1', 'b2', 'b3', 'b4', 'b5'].map(st), ['back', 'back', 'accepted', 'aside', 'aside']);
+  const ns = [...x.store.recs.notices.values()].map(v => v.doc); assert.strictEqual(ns.length, 2);
+  const one = ns.find(n => n.kaymbu.kid === 'b1'), two = ns.find(n => n.kaymbu.kid === 'b2');
+  assert.strictEqual(one.kaymbu.check, true); assert.strictEqual(one.kaymbu.kidsLook.children, true); assert.ok(!one.invitation, 'one already looked at comes in to be tagged');
+  assert.strictEqual(two.invitation, true); assert.strictEqual(reads, 1, 'only the one never looked at is read');
+  assert.ok(ns.every(n => n.by === 'North class team' && n.kaymbu.back === 1));
+  assert.strictEqual(await x.pull.asideInviteTick(30, true), 0, 'nothing is brought in twice');
 });
 test('photos waiting to be tagged are looked at once, and one with no children becomes an invitation', async () => {
   const x = setup(null, says({ children: false }));

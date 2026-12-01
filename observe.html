@@ -66,6 +66,9 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;padding:6px 0}
 #status.bad{color:var(--clay);font-weight:700}
 .wait{border:1px solid var(--line);border-left:4px solid var(--moss);border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 10px;color:var(--muted)}
 .wait.bad{border-left-color:var(--clay);color:var(--ink)}
+.manybtns{display:grid;gap:8px;margin:10px 0 8px}
+.pick{font:inherit;font-weight:600;padding:12px 10px;border-radius:10px;border:1px solid var(--line);background:#fff;color:inherit;min-height:48px}
+.stackline{font-size:.9rem;font-weight:600;margin:0 0 8px}
 .drafts{margin-top:22px;border-top:1px solid var(--line);padding-top:6px}
 .drow{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px;margin-top:8px;cursor:pointer;min-height:56px;text-decoration:none;color:inherit}
 .drow img{width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none;border:1px solid var(--line)}
@@ -252,6 +255,10 @@ function photoHtml(){
   const n=F.n,src=photoAddr(n);
   const cam=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
   const vid=`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="12.5" height="11" rx="2"/><path d="M15.5 10.5 21 7.5v9l-5.5-3z"/></svg>`;
+  if(many&&many.busy)return `<div class="wait"><b>${esc(many.busy)}</b></div>`;
+  if(many)return `<div class="wait" id="f-many"><b>${many.files.length} photos chosen</b>
+    <div class="manybtns"><button class="pick" type="button" id="f-each">Each is its own observation</button><button class="pick" type="button" id="f-one">All are one moment</button></div>
+    <button class="link" type="button" id="f-manyno">Choose again</button></div>`;
   if(clip)return `<div class="wait"><b>${esc(clip.msg)}</b><div class="bar"><i style="width:${clip.pct||0}%"></i></div></div>`;
   if(n.photo){
     const strip=F.sibs.filter(s=>s.photo).map(s=>photoAddr(s)).filter(Boolean);
@@ -259,12 +266,13 @@ function photoHtml(){
       ${strip.length?`<div class="strip">${strip.map(u=>`<img src="${esc(u)}" alt="Another photo of the same moment">`).join("")}</div>`:""}
       ${n.clip&&n.clip.name?`<div class="cnt" style="margin-top:6px">From the clip ${esc(n.clip.name)}</div>`:""}
       <div class="plinks">${F.sibs.length?"":`<label class="link">Change the photo<input type="file" id="f-photo" accept="image/*" hidden></label><button class="link" type="button" id="f-nophoto">Remove the photo</button>`}</div>`}
-  return `<div class="photobtns"><label class="pbtn">${cam}<span>Take or add a photo</span><input type="file" id="f-photo" accept="image/*" hidden></label>
+  return `<div class="photobtns"><label class="pbtn">${cam}<span>Take or add photos</span><input type="file" id="f-photo" accept="image/*" multiple hidden></label>
     ${BOOT.clips?`<label class="pbtn">${vid}<span>Send a clip</span><input type="file" id="f-clip" accept="video/*" hidden></label>`:""}</div>`;
 }
 function renderForm(){
   if(!F||!BOOT)return;const n=F.n,rooms=roomsChosen(n);
-  $("#form").innerHTML=`<div id="f-photoarea">${photoHtml()}</div>
+  const st=F.extra&&F.extra.stack;
+  $("#form").innerHTML=`${st&&st.n>1?`<div class="stackline" id="f-stack">Photo ${+st.i||1} of ${+st.n}</div>`:""}<div id="f-photoarea">${photoHtml()}</div>
     <label class="fld">What I noticed<textarea id="f-noticed" rows="3" placeholder="What happened, and what children did or said">${esc(n.noticed)}</textarea></label>
     <label class="fld">What I wonder<textarea id="f-wonder" rows="2" placeholder="I wonder, educator notes or relevant context">${esc(n.wonder)}</textarea></label>
     <div class="grp" role="group" aria-label="Class"><div class="t">Class</div><div class="ticks">${BOOT.classrooms.map(r=>`<label class="tick ${rooms.includes(r)?"on":""}"><input type="checkbox" data-room="${esc(r)}" ${rooms.includes(r)?"checked":""}><span>${esc(r)}</span></label>`).join("")}</div></div>
@@ -312,6 +320,82 @@ async function addPhoto(file){
   await idb.set(K("blob",n.id),made.blob);
   if(previews.has(n.id))URL.revokeObjectURL(previews.get(n.id));previews.set(n.id,URL.createObjectURL(made.blob));
   renderForm();draftSoon(200);storePhoto(n).then(ok=>{if(ok)draftSoon(200)});
+}
+/* Several photos chosen together (December 1, 2026). Each becomes its own observation, the first open to write and the
+   others waiting under Drafts as a stack, or all stay on one observation as photos of the same moment. Every photo is
+   saved on this phone the moment it is chosen and sent when there is signal, the way a single photo is. */
+const MANY_MAX=20;
+let many=null;
+const newId=()=>"n"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function chooseMany(files){
+  const list=[...(files||[])].filter(f=>(f.type||"").startsWith("image/")||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name||""));
+  if(!list.length)return;
+  if(list.length===1||F.n.photo){addPhoto(list[0]);return}
+  sync();many={files:list.slice(0,MANY_MAX),over:list.length>MANY_MAX};part("#f-photoarea",photoHtml());
+  if(many.over)say("The first "+MANY_MAX+" photos are taken. Add the others after these.","",true);
+}
+// one chosen photo made ready. Its blob is kept on this phone under the observation's id.
+async function readyPhoto(file,id){
+  let made;try{made=await shrink(file,2200,.9)}catch(e){return null}
+  await idb.set(K("blob",id),made.blob);
+  if(previews.has(id))URL.revokeObjectURL(previews.get(id));previews.set(id,URL.createObjectURL(made.blob));
+  return {photo:{id:"",w:made.w,h:made.h,pending:true,seq:1},cap:await photoCaption(file)};
+}
+// a draft that is not the open one, saved on this phone and then in TREE
+async function saveDraftDoc(doc){
+  doc.updatedAt=Date.now();await idb.set(K("draft",doc.id),{doc});
+  const send=jclone(doc);for(const x of [send.form,...(send.form.siblings||[])])if(x.photo)delete x.photo.seq;
+  try{await api("/api/write",{op:"set",kind:"drafts",id:doc.id,data:send,dev:TAB})}catch(e){}
+}
+async function manyEach(){
+  if(!many||many.busy)return;const files=many.files;many={files,busy:"Getting "+files.length+" photos ready"};part("#f-photoarea",photoHtml());
+  sync();const lead=F.n,stack="s"+lead.id,docs=[];let bad=0,first=true;
+  for(const f of files){
+    const id=first?lead.id:newId();const r=await readyPhoto(f,id);if(!r){bad++;continue}
+    if(first){first=false;lead.photo=r.photo;F.photoSeq=1;if(r.cap&&!String(lead.noticed||"").trim())lead.noticed=r.cap;continue}
+    const form={id,noticed:r.cap||"",wonder:"",classroom:lead.classroom||"",...(lead.classrooms?{classrooms:[...lead.classrooms]}:{}),...(lead.smallGroup?{smallGroup:lead.smallGroup,smallGroups:[...(lead.smallGroups||[lead.smallGroup])]}:{}),by:me(),at:Date.now(),week:mondayOf(new Date()),projectId:"",threadId:"",photo:r.photo};
+    docs.push({id:"d"+id,by:me(),startedAt:Date.now()+docs.length+1,updatedAt:Date.now(),form,queue:[]});
+  }
+  const n=docs.length+(lead.photo?1:0);
+  many=null;
+  if(!lead.photo){renderForm();say("Those photos could not be opened here. Try others.","bad");return}
+  if(n>1){F.extra=Object.assign({},F.extra,{stack:{id:stack,i:1,n}});docs.forEach((d,i)=>{d.stack={id:stack,i:i+2,n}})}
+  for(const d of docs)await idb.set(K("draft",d.id),{doc:d});
+  renderForm();await draftNow();renderDrafts();
+  say(n>1?n+" photos added. Write this one. The others wait under Drafts."+(bad?" "+bad+" could not be opened.":""):"Photo added.","good",true);
+  storePhoto(lead).then(ok=>{if(ok)draftSoon(200)});
+  sendWaitingPhotos();
+}
+async function manyOne(){
+  if(!many||many.busy)return;const files=many.files;many={files,busy:"Getting "+files.length+" photos ready"};part("#f-photoarea",photoHtml());
+  sync();const lead=F.n,g="g"+lead.id;let bad=0;const sibs=[];
+  for(const f of files){
+    const mine=!lead.photo;const id=mine?lead.id:newId();const r=await readyPhoto(f,id);if(!r){bad++;continue}
+    if(mine){lead.photo=r.photo;F.photoSeq=1;if(r.cap&&!String(lead.noticed||"").trim())lead.noticed=r.cap;continue}
+    sibs.push({id,noticed:"",wonder:"",classroom:lead.classroom||"",by:me(),at:Date.now(),week:mondayOf(new Date()),projectId:"",threadId:"",children:[],group:g,photo:r.photo});
+  }
+  many=null;
+  if(!lead.photo){renderForm();say("Those photos could not be opened here. Try others.","bad");return}
+  if(sibs.length){lead.group=g;F.sibs=sibs}
+  renderForm();await draftNow();
+  say((sibs.length+1)+" photos added to this observation."+(bad?" "+bad+" could not be opened.":""),"good",true);
+  for(const x of all())storePhoto(x).then(ok=>{if(ok)draftSoon(200)});
+}
+// photos of drafts that are not open are sent as soon as there is signal, and each draft then goes to TREE with its photo
+let sendingWaiting=false;
+async function sendWaitingPhotos(){
+  if(sendingWaiting||!BOOT||!Auth.token||navigator.onLine===false)return;sendingWaiting=true;
+  try{for(const k of await idb.keys()){if(!String(k).startsWith(K("draft","")))continue;const v=await idb.get(k);const d=v&&v.doc;
+    if(!d||!d.form||!d.stack||(F&&F.draftId===d.id))continue;
+    const f=d.form;if(f.photo&&!f.photo.id){if(!(await idb.get(K("blob",f.id))))continue;const ok=await storePhoto(f);if(!ok)continue;
+      const now=await idb.get(k);if(!now||!now.doc||(F&&F.draftId===d.id))continue;now.doc.form.photo=Object.assign({},now.doc.form.photo,{id:f.photo.id},f.photo.thumb?{thumb:f.photo.thumb}:{});delete now.doc.form.photo.pending;now.doc.sentOnce=1;await saveDraftDoc(now.doc)}
+    else if(!d.sentOnce){d.sentOnce=1;await saveDraftDoc(d)}}
+  }catch(e){}finally{sendingWaiting=false}
+}
+// the next photo of a stack opens by itself once one is kept
+async function nextOfStack(st){
+  if(!st||!st.id)return false;const list=(await draftList()).filter(d=>d.stack&&d.stack.id===st.id).sort((a,b)=>(a.stack.i||0)-(b.stack.i||0));
+  if(!list.length)return false;await openDoc(list[0]);return true;
 }
 async function noPhoto(){sync();const n=F.n;delete n.photo;await idb.del(K("blob",n.id));if(previews.has(n.id)){URL.revokeObjectURL(previews.get(n.id));previews.delete(n.id)}renderForm();draftSoon(200)}
 // the photo is sent as soon as it is chosen. Its id is made from the observation's, so a photo sent twice is kept once.
@@ -390,7 +474,7 @@ async function renderDrafts(){
   const row=d=>{const f=d.form,many=(d.queue||[]).length>0;const src=photoAddr(f);
     const words=String(f.noticed||"").trim()||String(f.wonder||"").trim()||(f.photo?"A photo, no words yet":"No words yet");
     const when=new Date(d.updatedAt||d.startedAt||Date.now()).toLocaleDateString(undefined,{month:"short",day:"numeric"});
-    const inner=`${src?`<img src="${esc(src)}" alt="" loading="lazy">`:""}<span><b>${esc(words)}</b><small>${esc(when)}${d.fromClip?", from a clip":""}${many?", several photos, finish it in TREE":""}</small></span>`;
+    const inner=`${src?`<img src="${esc(src)}" alt="" loading="lazy">`:""}<span><b>${esc(words)}</b><small>${esc(when)}${d.fromClip?", from a clip":""}${d.stack&&d.stack.n>1?", photo "+(+d.stack.i||1)+" of "+(+d.stack.n):""}${many?", several photos, finish it in TREE":""}</small></span>`;
     return many?`<a class="drow" href="tree.html">${inner}</a>`:`<button class="drow" type="button" data-draft="${esc(d.id)}">${inner}</button>`};
   el.innerHTML=`<details class="drafts" id="draftfold" ${draftsOpen?"open":""}><summary>Drafts, ${list.length}</summary>${list.map(row).join("")}</details>`;
 }
@@ -416,8 +500,9 @@ async function keep(){
   await idb.set(K("out",n.id),entry);
   if(F.draftId)await idb.del(K("draft",F.draftId));
   if(BOOT&&F.draftId)BOOT.drafts=(BOOT.drafts||[]).filter(d=>d.id!==F.draftId);
-  newForm();renderAll();window.scrollTo(0,0);
-  say(navigator.onLine===false?"Saved on this phone. It will send when you are connected.":"Kept.","good");
+  const st=F.extra&&F.extra.stack;
+  newForm();const more=await nextOfStack(st);if(!more){renderAll();window.scrollTo(0,0)}
+  say((navigator.onLine===false?"Saved on this phone. It will send when you are connected.":"Kept.")+(more?" The next photo is open.":""),"good");
   pump();
 }
 /* An observation kept here waits on this phone until the server says it is written to the records. Its photo goes
@@ -496,6 +581,9 @@ document.addEventListener("click",e=>{
   if(t.id==="g-set"){setCode();return}
   if(t.id==="f-keep"){keep();return}
   if(t.id==="f-nophoto"){noPhoto();return}
+  if(t.id==="f-each"){manyEach();return}
+  if(t.id==="f-one"){manyOne();return}
+  if(t.id==="f-manyno"){many=null;part("#f-photoarea",photoHtml());return}
   if(t.id==="f-rm"){removeAsk=true;part("#f-remove",removeHtml());return}
   if(t.id==="f-rmno"){removeAsk=false;part("#f-remove",removeHtml());return}
   if(t.id==="f-rmyes"){(async()=>{clearTimeout(draftT);const id=F.draftId,nid=F.n.id;for(const x of all()){await idb.del(K("blob",x.id))}newForm();renderAll();say("Removed.");if(id)await dropDraft(id);void nid;renderDrafts()})();return}
@@ -509,7 +597,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",e=>{
   const t=e.target;
-  if(t.id==="f-photo"){const f=t.files&&t.files[0];t.value="";addPhoto(f);return}
+  if(t.id==="f-photo"){const fs=[...(t.files||[])];t.value="";if(fs.length>1)chooseMany(fs);else addPhoto(fs[0]);return}
   if(t.id==="f-clip"){const f=t.files&&t.files[0];t.value="";sendClip(f);return}
   if(!F)return;
   if(t.dataset.room){sync();const on=new Set(roomsChosen(F.n));t.checked?on.add(t.dataset.room):on.delete(t.dataset.room);const a=BOOT.classrooms.filter(r=>on.has(r));
@@ -520,15 +608,15 @@ document.addEventListener("change",e=>{
 document.addEventListener("input",e=>{const t=e.target;if(t.tagName==="TEXTAREA"){grow(t);if(t.id==="f-noticed"||t.id==="f-wonder"){sync();draftSoon()}}});
 document.addEventListener("toggle",e=>{const d=e.target;if(!d||!d.dataset)return;if(d.dataset.fold){d.open?otherOpen.add(d.dataset.fold):otherOpen.delete(d.dataset.fold)}if(d.id==="draftfold")draftsOpen=d.open},true);
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target&&(e.target.id==="g-code"||e.target.id==="g-name")){e.preventDefault();signIn()}if(e.key==="Enter"&&e.target&&e.target.id==="g-again"){e.preventDefault();setCode()}});
-window.addEventListener("online",()=>{pump();if(BOOT)refresh().catch(()=>{})});
+window.addEventListener("online",()=>{pump();sendWaitingPhotos();if(BOOT)refresh().catch(()=>{})});
 window.addEventListener("offline",()=>renderWaiting());
 document.addEventListener("visibilitychange",()=>{if(document.hidden){if(draftT)draftNow()}else if(BOOT){pump();refresh().catch(()=>{})}});
 window.addEventListener("pagehide",()=>{if(draftT)draftNow()});
 let looked=0;
-setInterval(async()=>{if(!BOOT||document.hidden)return;if((await waitingList()).length)pump();if(clipLook>Date.now()&&Date.now()-looked>40000){looked=Date.now();refresh().catch(()=>{})}},10000);
+setInterval(async()=>{if(!BOOT||document.hidden)return;if((await waitingList()).length)pump();sendWaitingPhotos();if(clipLook>Date.now()&&Date.now()-looked>40000){looked=Date.now();refresh().catch(()=>{})}},10000);
 // the page itself is kept on the phone, so Observe TREE still opens without signal
 if("serviceWorker" in navigator&&!local)navigator.serviceWorker.register("sw.js").catch(()=>{});
-window.OBSERVE_TEST={pump,waitingList,draftList,state:()=>({F,BOOT})};
+window.OBSERVE_TEST={pump,waitingList,draftList,sendWaitingPhotos,state:()=>({F,BOOT})};
 start();
 })();
 </script>

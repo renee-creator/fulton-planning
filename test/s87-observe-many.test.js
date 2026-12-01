@@ -1,0 +1,68 @@
+'use strict';
+// December 1, 2026. Several photos chosen at once in Observe TREE. Each becomes its own observation, the first open to
+// write and the others waiting under Drafts as a stack, or all stay on one observation as photos of one moment.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs'), path = require('path');
+const { start, browser } = require('./fixture.js');
+const PHOTO = fs.readFileSync(path.join(__dirname, '..', 'post_photo.jpg'));
+const three = ['a.jpg', 'b.jpg', 'c.jpg'].map(name => ({ name, mimeType: 'image/jpeg', buffer: PHOTO }));
+
+test('Several photos at once in Observe TREE', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const fx = await start({ more: put => {
+    put('settings/program.json', { id: 'program', classrooms: ['West', 'North', 'South'], groups: [] });
+    put('children/c1.json', { first: 'Lark', last: 'Oneill', classroom: 'West', status: 'active' }); } });
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const records = kind => { const d = path.join(fx.dir, kind); if (!fs.existsSync(d)) return []; return fs.readdirSync(d).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'))); };
+  const until = async (fn, ms) => { for (const t0 = Date.now(); Date.now() - t0 < (ms || 30000);) { const v = await fn(); if (v) return v; await new Promise(r => setTimeout(r, 400)); } return null; };
+  const open = async name => {
+    const j = await fx.login(name, '1357');
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage();
+    const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.addInitScript(([tk, n]) => { localStorage.setItem('fp-token', tk); localStorage.setItem('fp-name', n); }, [j.token, j.name]);
+    await p.goto(`http://localhost:${fx.web}/observe.html?server=${fx.api}`); await p.waitForSelector('#f-noticed');
+    return { p, errors, close: () => ctx.close() };
+  };
+
+  await t.test('each photo becomes its own observation, written one after another', async () => {
+    const s = await open('Ann');
+    assert.ok(await s.p.locator('#f-photo').evaluate(el => el.multiple), 'several photos can be chosen');
+    await s.p.setInputFiles('#f-photo', three);
+    await s.p.waitForSelector('#f-each'); assert.match(await s.p.textContent('#f-many'), /3 photos chosen/);
+    await s.p.click('#f-each');
+    await s.p.waitForSelector('#f-stack'); assert.strictEqual((await s.p.textContent('#f-stack')).trim(), 'Photo 1 of 3');
+    // the two others wait as drafts, on the phone and then in TREE with their photos
+    assert.ok(await until(() => { const ds = records('drafts').filter(d => d.stack && !d.deleted); return ds.length === 3 && ds.every(d => d.form.photo && d.form.photo.id); }), 'three drafts reach TREE with their photos');
+    assert.match(await s.p.textContent('#drafts'), /Drafts, 2/); assert.match(await s.p.textContent('#drafts'), /photo 2 of 3/);
+    await s.p.fill('#f-noticed', 'Lark stacked the round blocks first.'); await s.p.click('#f-keep');
+    await s.p.waitForFunction(() => { const el = document.querySelector('#f-stack'); return el && el.textContent.trim() === 'Photo 2 of 3'; });
+    await s.p.fill('#f-noticed', 'Then she tried the square ones.'); await s.p.click('#f-keep');
+    await s.p.waitForFunction(() => { const el = document.querySelector('#f-stack'); return el && el.textContent.trim() === 'Photo 3 of 3'; });
+    await s.p.fill('#f-noticed', 'The tower fell and she laughed.'); await s.p.click('#f-keep');
+    await s.p.waitForFunction(() => !document.querySelector('#f-stack'));
+    const kept = await until(() => { const ns = records('notices').filter(n => !n.deleted && n.by === 'Ann'); return ns.length === 3 && ns.every(n => n.photo && n.photo.id) && ns; });
+    assert.ok(kept, 'three observations are kept, each with its photo');
+    assert.strictEqual(new Set(kept.map(n => n.photo.id)).size, 3); assert.ok(kept.every(n => !n.group));
+    assert.ok(await until(() => records('drafts').filter(d => d.stack && !d.deleted).length === 0), 'the drafts are let go');
+    assert.deepStrictEqual(s.errors, []); await s.close();
+  });
+
+  await t.test('all the photos stay on one observation as one moment', async () => {
+    const s = await open('Ann');
+    await s.p.setInputFiles('#f-photo', three); await s.p.click('#f-one');
+    await s.p.waitForSelector('.strip img'); assert.strictEqual(await s.p.locator('.strip img').count(), 2);
+    await s.p.fill('#f-noticed', 'Three looks at the same water table.'); await s.p.click('#f-keep');
+    const kept = await until(() => { const ns = records('notices').filter(n => !n.deleted && n.noticed === 'Three looks at the same water table.'); return ns.length === 3 && ns.every(n => n.photo && n.photo.id) && ns; });
+    assert.ok(kept, 'three records share the words'); assert.strictEqual(new Set(kept.map(n => n.group)).size, 1); assert.ok(kept[0].group);
+    assert.deepStrictEqual(s.errors, []); await s.close();
+  });
+
+  await t.test('one photo is added the way it always was', async () => {
+    const s = await open('Ann');
+    await s.p.setInputFiles('#f-photo', [three[0]]); await s.p.waitForSelector('figure.photo img');
+    assert.strictEqual(await s.p.locator('#f-each').count(), 0); assert.strictEqual(await s.p.locator('#f-stack').count(), 0);
+    assert.deepStrictEqual(s.errors, []); await s.close();
+  });
+});
