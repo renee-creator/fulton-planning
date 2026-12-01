@@ -554,7 +554,12 @@ const store = { ready: false, partial: false, error: '', branch: 'main', recs: {
 // photos kept in the school's Google Drive, through the TREE mailbox's Apps Script, when DRIVE_PHOTOS_URL is set on Render
 const photosDrive = require('./photos-drive.js')({ store, log, gh, repo: RECORDS_REPO, readPhoto: sha => readPhoto(sha), cacheFile: (id, b) => cacheFile(id, b) });
 const readable = require('./readable.js')({ drive: photosDrive, store, log, noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id) });
-const reminders = require('./reminders.js')({ store, accounts, accountFor, isFormer: n => isFormerEducator(n), saveAccounts: n => saveAccounts(n), isDirector, isKitchen, log, noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id) });
+// the weeks the school is closed, read from the calendar and the menus each hour, so nothing asks for a closed week's work
+const closedWeeks = require('./closed-weeks.js')({ calendarEvents: (f, t) => calendar.events(f, t), menus: () => [...store.recs.menus.values()].filter(r => r && !r.deleted && r.doc).map(r => r.doc),
+  today: () => laDayOf(Date.now()), settingDoc: id => settingDoc(id), setSetting: (id, d) => setSetting(id, d), log });
+const closedTick = () => { if (store.ready && calendar.ready) closedWeeks.refresh().catch(e => log('Closed weeks could not be read', e.message)); };
+setTimeout(closedTick, 90e3).unref(); setInterval(closedTick, 60 * 60e3).unref();
+const reminders = require('./reminders.js')({ closed: closedWeeks, store, accounts, accountFor, isFormer: n => isFormerEducator(n), saveAccounts: n => saveAccounts(n), isDirector, isKitchen, log, noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id) });
 const signupSync = require('./signup-sync.js')({ oneLists: () => oneLists(), store, log, readFeed: l => readSignupFeed(l, true), noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id) });
 // a family's sign-in code goes out through the school's Google Workspace mailbox script, set as FAMILY_MAIL_URL and FAMILY_MAIL_KEY
 async function mailCode(to, code) {
@@ -2623,6 +2628,8 @@ function cycleHealth() {
   const hasWords = p => Object.values(p.fields || {}).some(v => String(v || '').trim());
   const remarks = plans.filter(p => AFTER_KEY[p.type] && p.weekOf < mon && p.weekOf >= addDay(mon, -21) && hasWords(p) && !String((p.fields || {})[AFTER_KEY[p.type][0]] || '').trim()).map(p => ({ id: p.id, label: label(p), by: p.educator || '', week: p.weekOf }));
   const drafts = plans.filter(p => (p.status || 'draft') === 'draft' && !p.byDirector && p.weekOf <= mon && p.weekOf >= since && hasWords(p)).map(p => ({ id: p.id, label: label(p), by: p.educator || '', week: p.weekOf }));
+  // a closed week asks for no Wonder and no plan
+  if (closedWeeks.week(mon)) { noWonder.length = 0; noPlan.length = 0; }
   return { week: mon, noWonder: { count: noWonder.length, names: noWonder }, threadsNoPlan: { count: noPlan.length, threads: noPlan }, remarksDue: { count: remarks.length, plans: remarks }, draftsNotSent: { count: drafts.length, plans: drafts } };
 }
 // counted once a minute at most, since every open of TREE asks for it

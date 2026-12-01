@@ -1021,6 +1021,11 @@ const undo={};
 const OPEN_AT=(()=>{try{const o=new URLSearchParams(location.search).get("open");return o==="conferences"||o==="calendar"?o:""}catch(e){return ""}})();
 let view=OPEN_AT||LS.get("fps.view","today"), threads=new Map(), scans=new Map(), tRoom=LS.get("fps.troom","All"), tRange=LS.get("fps.trange","8"), tSearch="", scanBusy=false, storyBusy={};
 
+/* The weeks the school is closed, kept by the server from the calendar and the menus (November 30, 2026). A closed week
+   asks for no plan, Wonder or Final remarks, and work due the week after waits through it. */
+let CLOSED_WEEKS=new Set();
+const weekClosed=m=>CLOSED_WEEKS.has(m);
+function weekBeforeOpen(m){let w=addDays(m,-7);for(let i=0;i<8&&weekClosed(w);i++)w=addDays(w,-7);return w}
 function mondayOf(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());const day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);return iso(x)}
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function parseIso(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)}
@@ -1161,6 +1166,7 @@ async function boot(){
     db.collection("projects").onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v){m.set(d.id,v);projBase.set(d.id,JSON.stringify(v))}});projects=m;if((view==="projects"||view==="threads"||view==="plans"||view==="moments")&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
     db.collection("newsletters").onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(!v||nlDeleted.has(d.id))return;const loc=newsletters.get(d.id);m.set(d.id,(loc&&(nlTimers[d.id]||((loc.updatedAt||0)>=(v.updatedAt||0)&&Date.now()-(loc.updatedAt||0)<60000)))?loc:v)});for(const [id,loc] of newsletters)if(!m.has(id)&&!nlDeleted.has(id)&&(nlTimers[id]||Date.now()-(loc.updatedAt||0)<30000))m.set(id,loc);newsletters=m;if(view==="newsletter"&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
     db.collection("grant").onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v)m.set(d.id,Object.assign({id:d.id},v))});grantRecs=m;grantLoaded=true;if(view==="grant"&&!gBusy&&!document.activeElement?.closest?.("#main textarea,#main input"))renderGrant()},()=>{});
+    db.doc("settings/closedweeks").onSnapshot(snap=>{const v=snap.exists?snap.data():null;CLOSED_WEEKS=new Set((v&&Array.isArray(v.weeks))?v.weeks:[]);if(view==="today"&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
     db.doc("settings/weekly").onSnapshot(snap=>{weeklyRec=snap.exists?snap.data():null;setTimeout(()=>weeklyReads().catch(()=>{}),20000);if(view==="today"&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{weeklyRec=null});
     db.doc("settings/staples").onSnapshot(snap=>{const v=snap.exists?snap.data():null;kStaples=v&&Array.isArray(v.list)?v.list:null;kStapleNote=v&&typeof v.note==="string"?v.note:null;if(view==="settings"&&isDirector()&&!document.activeElement?.closest?.("#staples-card"))renderSettings()},()=>{});
     db.doc("settings/saves").onSnapshot(snap=>{savesInfo=snap.exists?snap.data():null;if(view==="today"&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
@@ -1312,7 +1318,7 @@ const SEND_NEED={individual:["area","dates","observation","intent","materials","
 const sendable=p=>!!(p&&SEND_NEED[p.type]&&p.id!=="example"&&!p.blank);
 function planMissing(p){if(!sendable(p))return [];const F=FORMS[p.type];return SEND_NEED[p.type].filter(k=>!String((p.fields||{})[k]||"").trim()).map(k=>({k,label:(F.fields.find(f=>f.k===k)||{}).label||k}))}
 const AFTER_KEY={individual:"remarks",smallgroup:"reflection"};
-function needsRemarks(p){const k=AFTER_KEY[p.type];return !!k&&p.id!=="example"&&!p.blank&&p.weekOf<mondayOf(new Date())&&!String(p.fields?.[k]||"").trim()&&!isEmptyPlan(p)}
+function needsRemarks(p){const k=AFTER_KEY[p.type];return !!k&&p.id!=="example"&&!p.blank&&p.weekOf<mondayOf(new Date())&&!weekClosed(p.weekOf)&&!String(p.fields?.[k]||"").trim()&&!isEmptyPlan(p)}
 // Final remarks wait on Today for the last three weeks, and older ones drop from the lists. The plan itself still says
 // its remarks are unwritten, and All plans still finds it (November 14, 2026, the director's choice, as on October 31).
 const remarksWait=p=>needsRemarks(p)&&p.weekOf>=addDays(mondayOf(new Date()),-21);
@@ -1623,7 +1629,7 @@ function teamReadiness(p,src){
   return {expected:names.size,written:[...names.keys()].filter(k=>have.has(k)).length,missing};
 }
 // last week's reflections in this class, the final remarks and After the week the educators wrote, which the Classroom plan builds on
-function lastWeekAfters(p){if(!p.classroom)return [];const last=addDays(p.weekOf,-7);
+function lastWeekAfters(p){if(!p.classroom)return [];const last=weekBeforeOpen(p.weekOf);
   return [...plans.values()].filter(x=>x.id!=="example"&&(x.type==="individual"||x.type==="smallgroup")&&x.weekOf===last&&x.classroom===p.classroom&&planAfter(x)&&!(x.dupOf&&plans.has(x.dupOf))).sort((a,b)=>(a.educator||"").localeCompare(b.educator||""))}
 function lastWeekAftersText(p){const xs=lastWeekAfters(p);if(!xs.length)return "";
   return "\n\nLast week's reflections from the educators in this class.\n"+xs.map(x=>{const g=isGroupPlan(x)?(x.type==="smallgroup"?x.group:(x.groups||[]).join(" and ")):"";return `${x.educator||"An educator"}${g?", "+g+" group":x.where?", "+x.where:""}. ${x.type==="smallgroup"?"After the week":"Final remarks"}. ${planAfter(x).slice(0,700)}`}).join("\n")}
@@ -5154,9 +5160,9 @@ function todayWaiting(){
   if(!dir){for(const p of all.filter(p=>p.status==="reviewed"&&p.reviewedAt&&p.reviewedAt>Date.now()-14*864e5&&isMine(p,m)&&(p.reviewSeenAt||0)<p.reviewedAt).slice(0,4))
     out.push({dot:"moss",t:`The director reviewed your ${FORMS[p.type].short} plan`,s:"Week of "+fmtDate(p.weekOf),act:`data-open="${p.id}"`,b:"Open"})}
   // the Individual plan comes first on Monday, so the team can write the Classroom plan from it
-  const mg=myGroups();if(!dir&&mg.length&&!all.some(p=>p.weekOf===planWeekNow()&&(p.type==="individual"||p.type==="smallgroup")&&isMine(p,m)))
+  const mg=myGroups();if(!dir&&!weekClosed(wk)&&mg.length&&!all.some(p=>p.weekOf===planWeekNow()&&(p.type==="individual"||p.type==="smallgroup")&&isMine(p,m)))
     out.push({dot:"mari",t:"Your Individual plan for this week",s:"Monday is the day for Individual plans, so the team can write the Classroom plan from them.",act:`data-newind="${esc(mg[0].name)}" data-room="${esc(mg[0].room)}"`,b:"Start it"});
-  for(const p of all.filter(p=>p.weekOf===wk&&p.status==="draft"&&m&&(p.educator||"").toLowerCase()===m.toLowerCase()).slice(0,3))
+  if(!weekClosed(wk))for(const p of all.filter(p=>p.weekOf===wk&&p.status==="draft"&&m&&(p.educator||"").toLowerCase()===m.toLowerCase()).slice(0,3))
     out.push({dot:"mari",t:`Finish your ${FORMS[p.type].short} plan`,s:planTitle(p),act:`data-open="${p.id}"`,b:"Open"});
   // observations started and not kept yet wait as drafts
   {const k=typeof draftsList==="function"?draftsList().filter(draftIsMine).length:0;
@@ -5787,6 +5793,8 @@ ${d.map(x=>JSON.stringify(x)).join("\n")}`;
 async function weeklyReads(){
   if(weeklyBusy||weeklyRec===undefined||!isDirector()||VIEW_AS||!sample||!db||!navigator.onLine)return;
   const wk=mondayOf(new Date());const r=weeklyRec||{};
+  // the week after a closed week has nothing new to read
+  if(weekClosed(addDays(wk,-7))&&r.week!==wk)return;
   if(r.week===wk&&(r.done||Date.now()-(r.startedAt||0)<(r.failed?60*60e3:15*60e3)))return;
   if(scanBusy||lensBusy||mBusy)return;
   // only one device runs the reading, so two open copies of TREE never read the same parts twice

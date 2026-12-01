@@ -13,6 +13,8 @@ module.exports = function reminders(o) {
   const { store, accounts, accountFor, saveAccounts, isDirector, isKitchen, log, noteChange, scheduleSave } = o;
   // an educator who has left Fulton hears nothing more
   const leftFulton = n => !!(o.isFormer && o.isFormer(n));
+  // the weeks and days the school is closed. A closed week asks for nothing, and work due the week after waits through it
+  const closed = o.closed || { week: () => false, day: () => false, weekBefore: m => { const d = new Date(m + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 7); return d.toISOString().slice(0, 10); } };
   const TZ = 'America/Los_Angeles';
   const TYPES = { remarks: 'Final remarks', plan: 'This week\'s plan', classroom: 'Classroom plan', obs: 'Observations', conf: 'Conferences', confform: 'Conference forms', summary: 'Monday summary', review: 'Plans to review, for the director', reviewed: 'The director reviewed a plan' };
   // every box an educator writes before a plan is sent to the director, except Final remarks
@@ -171,13 +173,13 @@ module.exports = function reminders(o) {
   // what one educator has open now, each with where tapping it should lead
   function openFor(e, when, S) {
     const { week } = when; const start = S.start || week; const off = new Set(personOf(S, e.name).off || []); const on = t => S.types[t] && !off.has(t);
-    const out = []; const ps = plansAll(); const every = planEvery(S, e.name);
+    const out = []; if (closed.week(week)) return out; const ps = plansAll(); const every = planEvery(S, e.name);
     // a garden plan belongs to the Garden group, so it never counts as an educator's plan for their class
     const mine = ps.filter(p => (p.type === 'individual' || p.type === 'smallgroup') && p.focus !== 'garden' && nameIn(p.educator, e.name));
     if (every === 'weekly') {
-      const last = addDays(week, -7);
+      const last = closed.weekBefore(week);
       if (on('remarks') && last >= start) for (const p of mine.filter(p => p.weekOf === last && nonEmpty(p) && !filled(p.fields && p.fields[AFTER[p.type]])))
-        out.push({ t: 'remarks', text: p.type === 'smallgroup' ? 'After the week on last week\'s Small Group plan' : 'Final remarks on last week\'s plan', plan: p.id });
+        out.push({ t: 'remarks', text: p.type === 'smallgroup' ? `After the week on ${last === addDays(week, -7) ? 'last week\'s' : 'your last'} Small Group plan` : `Final remarks on ${last === addDays(week, -7) ? 'last week\'s' : 'your last'} plan`, plan: p.id });
       if (on('plan') && week >= start) {
         const now = mine.filter(p => p.weekOf === week && nonEmpty(p));
         if (!now.length) out.push({ t: 'plan', text: 'This week\'s Individual or Small Group plan' });
@@ -249,12 +251,12 @@ module.exports = function reminders(o) {
   async function tick() {
     if (busy || !store.ready || !accounts.loaded || !keys()) return; busy = true;
     try {
-      ensureStart(); const when = nowLA(); if (when.dow < 1 || when.dow > 5) return; const R = runs();
+      ensureStart(); const when = nowLA(); if (when.dow < 1 || when.dow > 5 || closed.day(when.day)) return; const R = runs();
       if (when.mins >= 8 * 60 && when.mins < 11 * 60 && R.morning !== when.day) { markRun('morning', when.day); await sendRound('morning', when); }
       if (when.dow === 1 && when.mins >= 16 * 60 && when.mins < 19 * 60 && R.evening !== when.day) { markRun('evening', when.day); await sendRound('evening', when); }
     } catch (e) { log('Reminder round failed,', e.message); } finally { busy = false; }
   }
-  setInterval(tick, 60e3); setTimeout(tick, 20e3);
+  setInterval(tick, 60e3).unref(); setTimeout(tick, 20e3).unref();
 
   // ---------- when the director reviews a plan or leaves a note ----------
   // the educator hears a few minutes after the director stops typing, once, so a note written over several minutes is one message
