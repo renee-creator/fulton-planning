@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const LINE = /^- \[(.+?)\]\((https?:\/\/[^)\s]+)\),\s*(.+?)(?<!\bSt)\.\s+(.*?)\s*\*([^*]+?)\.\*\s*$/;
+  const LINE = /^- \[(.+?)\]\((https?:\/\/[^)\s]+)\),\s*((?:\bSt\.|(?!\bSt\.)[^.]|\.(?!\s))+?)\.\s+(.*?)\s*\*([^*]+?)\.\*\s*$/;
   const tagOf = t => { const m = String(t).trim().match(/^([^(]+?)\s*(?:\((.+)\))?$/); return m ? { tag: m[1].trim(), note: (m[2] || '').trim() } : { tag: String(t).trim(), note: '' }; };
   // under a place, indented lines add to it, each a label and its words, such as "  - **What to look for.** ...", and
   // one photo line, "  - **Photo.** <image address> | <credit> | <its page>". A part named About this list holds the

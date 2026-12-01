@@ -2550,7 +2550,7 @@ document.addEventListener("change",e=>{const t=e.target;if(t&&t.dataset&&t.datas
    shows them, and then each photo page that is that evidence carries the Learning seen here band. A sentence written for
    the educator, such as one saying what the documentation does not show, never prints. */
 const FOR_EDUCATOR=/\b(does not|doesn't|did not|do not) (say|show|tell)\b|\bnot clear (whether|if)\b|\bunclear (whether|if)\b|\bto confirm\b|\bneeds? confirming\b|\b(an|the) educators? (could|might|may|should) (check|confirm|add|note|look)\b|\bcheck with\b|\bwould (show|confirm|need)\b|\bmore evidence\b|\bnext (level|step) (would|could)\b/i;
-const forPrint=t=>String(t||"").split("\n").map(l=>l.split(/(?<=[.!?])\s+/).filter(x=>!FOR_EDUCATOR.test(x)).join(" ")).join("\n").replace(/\n{3,}/g,"\n\n").trim();
+const forPrint=t=>String(t||"").split("\n").map(l=>l.replace(/([.!?])\s+/g,"$1\u0001").split("\u0001").filter(x=>!FOR_EDUCATOR.test(x)).join(" ")).join("\n").replace(/\n{3,}/g,"\n\n").trim();
 window.TREE_FOR_PRINT=forPrint;
 const FAM_AREAS=[["approaches","Curiosity and staying with what matters to them"],["social","Friends, feelings and getting along"],["language","Talking, listening and stories"],["cognition","Wondering, counting and solving problems"],["physical","Moving, growing and caring for their body"]];
 const FAM_LAYOUTS=[["one","One per page"],["two","Two per page"],["booklet","Booklet"]];
@@ -3406,7 +3406,7 @@ ${QS.map((q,i)=>(i+1)+". "+q[0]+" ("+q[1]+")").join("\n")}`;
 }
 function shareWarn(){if(!shareSt)return [];const ch=shareChosen();return nlNameWarn([shareSt.caption||"",shareSt.title||"",...(shareSt.linesOn?ch.map(n=>(shareSt.lines||{})[n.id]||""):[]),...(shareSt.wordsOn?ch.map(n=>(shareSt.words||{})[n.id]||""):[]),...shareCardsOn().map(c=>c.h+" "+c.t)].join(" "))}
 /* words-only pictures, from the educators' own words about a thread, a project or a lens */
-const shSentences=(t,max)=>{const out=[];let n=0;for(const x of String(t||"").replace(/\s+/g," ").trim().split(/(?<=[.!?])\s+/)){const w=x.split(" ").length;if(out.length&&n+w>max)break;out.push(x);n+=w}return out.join(" ")};
+const shSentences=(t,max)=>{const out=[];let n=0;for(const x of String(t||"").replace(/\s+/g," ").trim().replace(/([.!?])\s+/g,"$1\u0001").split("\u0001")){const w=x.split(" ").length;if(out.length&&n+w>max)break;out.push(x);n+=w}return out.join(" ")};
 function shareCardsFrom(src){const [k,id]=shareSplit(src),c=[],add=(h,t)=>{t=shSentences(shareScrub(t),48);if(has(t))c.push({h,t,on:true})};
   if(k==="thread"){const t=threads.get(id);if(t){add("The question we are following",t.question);const ev=(t.evidence||[]).slice(-1)[0];if(ev)add("What we are noticing",ev.text)}}
   if(k==="proj"||k==="wall"){const x=projects.get(id);if(x){add("How it began",x.experience);add("What may lie underneath",x.underneath);add("Our intent",x.intent)}}
@@ -6918,7 +6918,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-arts
    a centred card, and an area, the places chosen or every place shown print as a list. Only the director sees the page
    until she shows it to educators. */
 let mqArea="All",mqTag="All",mqQ="";const mqPick=new Set();
-const MQ_LINE=/^- \[(.+?)\]\((https?:\/\/[^)\s]+)\),\s*(.+?)(?<!\bSt)\.\s+(.*?)\s*\*([^*]+?)\.\*\s*$/;
+const MQ_LINE=/^- \[(.+?)\]\((https?:\/\/[^)\s]+)\),\s*((?:\bSt\.|(?!\bSt\.)[^.]|\.(?!\s))+?)\.\s+(.*?)\s*\*([^*]+?)\.\*\s*$/;
 // a tag such as Free (youth 17 and under) is the tag Free, with who gets in free beside it
 const mqTagOf=t=>{const m=String(t).trim().match(/^([^(]+?)\s*(?:\((.+)\))?$/);return m?{tag:m[1].trim(),note:(m[2]||"").trim()}:{tag:String(t).trim(),note:""}};
 // the list shown, the parks or the museums and cultural places
@@ -7405,7 +7405,7 @@ ${words.join("\n")}`;
 // a photo's caption starts from the educator's own words
 function nlCaption(n){
   if(!n)return"";let t=String(n.noticed||"").split(/\n+/).filter(Boolean);let s=(t.length>1&&t[0].length<60?t[1]:t[0])||"";
-  s=s.split(/(?<=[.!?])\s+/)[0]||s;
+  s=s.replace(/([.!?])\s+/g,"$1\u0001").split("\u0001")[0]||s;
   return nlClean(s).slice(0,160);
 }
 
@@ -8474,7 +8474,7 @@ function carryForward(p){
 
 /* A gentle note under a draft when a question in it may be closed, with one open way to say it. It never changes words. */
 function talkClosed(text){
-  const out=[];const parts=String(text||"").replace(/[“”]/g,'"').split(/(?<=[?])\s+|\n+/);
+  const out=[];const parts=String(text||"").replace(/[“”]/g,'"').replace(/([?])\s+|\n+/g,(m,a)=>(a||"")+"\u0001").split("\u0001");
   for(let raw of parts){let q=raw.trim();const m=q.match(/"([^"]*\?)"/);if(m)q=m[1];{const k=Math.max(q.lastIndexOf(". "),q.lastIndexOf("! "));if(k>-1&&q.endsWith("?"))q=q.slice(k+2)}
     q=q.replace(/^["'\s-]+|["'\s]+$/g,"");if(!q.endsWith("?")||q.length<6)continue;
     const low=q.toLowerCase(),body=q.replace(/\?$/,"");let alt="";
@@ -14456,7 +14456,7 @@ function projectDoc(x,long){
 }
 // a printed story leaves out the sentences that only ask the team to add something, and a section with nothing else
 // is left out. The records are called observations, as everywhere else.
-function storyPrintText(t){return String(t||"").split(/(?<=[.?!]["')]?)\s+/).filter(x=>!/^Add\b/.test(x.trim())).join(" ").trim()
+function storyPrintText(t){return String(t||"").replace(/([.?!]["')]?)\s+/g,"$1\u0001").split("\u0001").filter(x=>!/^Add\b/.test(x.trim())).join(" ").trim()
   .replace(/\b(['\u2019]s|the|their|her|his|our|these|those|two|three|four|several|many|recent|earlier|later|new) notices\b/gi,(m,a)=>a+" observations")}
 function storyDoc(title,fields,meta){
   return {display:true,type:"report",acc:"story",title,meta,blocks:STORY.map(([k,l])=>[l,storyPrintText(fields&&fields[k])]).filter(([,t])=>has(t)).map(([l,t])=>dText(l,t))};

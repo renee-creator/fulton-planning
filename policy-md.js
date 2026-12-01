@@ -42,7 +42,9 @@
       let m = l.match(/^(#{1,4})\s+(.*)$/); if (m) { out.push({ t: 'h', level: m[1].length, runs: runs(m[2].trim()) }); i++; continue; }
       m = l.trim().match(IMG); if (m) { out.push({ t: 'img', alt: m[1], src: m[2] }); i++; continue; }
       if (/^\s*\|/.test(l)) { const rows = []; while (i < L.length && /^\s*\|/.test(L[i])) { rows.push(L[i]); i++; }
-        const cells = r => { const x = r.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, ''); return x.split(/(?<!\\)\|/).map(c => runs(c.trim())); };
+        // a table row is cut at each bar that has no backslash before it, written without a lookbehind so older Safari can read this file
+        const bars = s => { const out = []; let cur = ''; for (let i = 0; i < s.length; i++) { if (s[i] === '|' && s[i - 1] !== '\\') { out.push(cur); cur = ''; } else cur += s[i]; } out.push(cur); return out; };
+        const cells = r => { let x = r.trim().replace(/^\|/, ''); if (x.endsWith('|') && x[x.length - 2] !== '\\') x = x.slice(0, -1); return bars(x).map(c => runs(c.trim())); };
         out.push({ t: 'table', rows: rows.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r)).map(cells) }); continue; }
       if (/^>/.test(l)) { const q = []; while (i < L.length && /^>/.test(L[i])) { q.push(L[i].replace(/^>\s?/, '')); i++; } for (const b of blocks(q.join('\n'))) { b.quote = true; out.push(b); } continue; }
       if (LI.test(l)) {

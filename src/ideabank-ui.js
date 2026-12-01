@@ -132,7 +132,7 @@ function ibConnHtml(k){const hit=ibByTitle(k);if(hit)return `<button class="link
   if(pl)return `<button class="linkbtn" data-ibplace="${esc(pl.name)}">${esc(k)}</button>`;
   return /cultural place|Museums and cultural places/.test(k)?page("museums"):esc(k)}
 // a long text reads as short paragraphs of one or two sentences, with space between them
-function ibParas(t){const ss=String(t||"").split(/(?<=[.!?]["”']?)\s+(?=["“']?[A-Z0-9])/).filter(x=>x.trim());const out=[];
+function ibParas(t){const ss=String(t||"").replace(/([.!?]["”']?)\s+(?=["“']?[A-Z0-9])/g,"$1\u0001").split("\u0001").filter(x=>x.trim());const out=[];
   for(let i=0;i<ss.length;i+=2)out.push(ss.slice(i,i+2).join(" "));return out.map(x=>`<p>${esc(x)}</p>`).join("")}
 function ibSectionHtml(s){return `<div class="ibsec"><h3>${esc(s.h)}</h3>${s.style==="text"?ibParas(s.text):s.style==="numbered"?`<ol>${(s.items||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`:s.style==="lines"?`<div class="iblines">${(s.items||[]).map(t=>`<span>${esc(t)}</span>`).join("")}</div>`:`<ul>${(s.items||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`}</div>`}
 // a card's print and share choices gather under one Print and share menu, closed until opened (November 3, 2026).

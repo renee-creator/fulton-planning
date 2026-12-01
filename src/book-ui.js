@@ -22,7 +22,7 @@ const bkClean=s=>String(s||"").replace(/\s*[—–]\s*/g,", ").replace(/\s*;\s*/
 const bkNorm=s=>String(s||"").toLowerCase().replace(/[‘’]/g,"'").replace(/[“”"]/g,"").replace(/\s+/g," ").replace(/[.!?,]+$/,"").trim();
 // a story in short paragraphs. A paragraph of more than three sentences prints as paragraphs of two or three.
 function bkParas(text){const out=[];for(const para of String(text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean)){
-    const sent=para.split(/(?<=[.!?]["”’]?)\s+(?=["“‘]?[A-Z])/).filter(Boolean);if(sent.length<=3){out.push(para);continue}
+    const sent=para.replace(/([.!?]["”’]?)\s+(?=["“‘]?[A-Z])/g,"$1\u0001").split("\u0001").filter(Boolean);if(sent.length<=3){out.push(para);continue}
     for(let i=0;i<sent.length;){const n=sent.length-i===4?2:sent.length-i<=3?sent.length-i:2;out.push(sent.slice(i,i+n).join(" "));i+=n}}
   return out}
 function bkBook(c){return books.get(c.id)||{id:c.id,child:c.id,pages:[],across:[],letter:"",opening:null,cover:"",last:"",readBy:null,draftedAt:{}}}

@@ -2908,7 +2908,7 @@ document.addEventListener("change",e=>{const t=e.target;if(t&&t.dataset&&t.datas
    shows them, and then each photo page that is that evidence carries the Learning seen here band. A sentence written for
    the educator, such as one saying what the documentation does not show, never prints. */
 const FOR_EDUCATOR=/\b(does not|doesn't|did not|do not) (say|show|tell)\b|\bnot clear (whether|if)\b|\bunclear (whether|if)\b|\bto confirm\b|\bneeds? confirming\b|\b(an|the) educators? (could|might|may|should) (check|confirm|add|note|look)\b|\bcheck with\b|\bwould (show|confirm|need)\b|\bmore evidence\b|\bnext (level|step) (would|could)\b/i;
-const forPrint=t=>String(t||"").split("\n").map(l=>l.split(/(?<=[.!?])\s+/).filter(x=>!FOR_EDUCATOR.test(x)).join(" ")).join("\n").replace(/\n{3,}/g,"\n\n").trim();
+const forPrint=t=>String(t||"").split("\n").map(l=>l.replace(/([.!?])\s+/g,"$1\u0001").split("\u0001").filter(x=>!FOR_EDUCATOR.test(x)).join(" ")).join("\n").replace(/\n{3,}/g,"\n\n").trim();
 window.TREE_FOR_PRINT=forPrint;
 const FAM_AREAS=[["approaches","Curiosity and staying with what matters to them"],["social","Friends, feelings and getting along"],["language","Talking, listening and stories"],["cognition","Wondering, counting and solving problems"],["physical","Moving, growing and caring for their body"]];
 const FAM_LAYOUTS=[["one","One per page"],["two","Two per page"],["booklet","Booklet"]];
@@ -3764,7 +3764,7 @@ ${QS.map((q,i)=>(i+1)+". "+q[0]+" ("+q[1]+")").join("\n")}`;
 }
 function shareWarn(){if(!shareSt)return [];const ch=shareChosen();return nlNameWarn([shareSt.caption||"",shareSt.title||"",...(shareSt.linesOn?ch.map(n=>(shareSt.lines||{})[n.id]||""):[]),...(shareSt.wordsOn?ch.map(n=>(shareSt.words||{})[n.id]||""):[]),...shareCardsOn().map(c=>c.h+" "+c.t)].join(" "))}
 /* words-only pictures, from the educators' own words about a thread, a project or a lens */
-const shSentences=(t,max)=>{const out=[];let n=0;for(const x of String(t||"").replace(/\s+/g," ").trim().split(/(?<=[.!?])\s+/)){const w=x.split(" ").length;if(out.length&&n+w>max)break;out.push(x);n+=w}return out.join(" ")};
+const shSentences=(t,max)=>{const out=[];let n=0;for(const x of String(t||"").replace(/\s+/g," ").trim().replace(/([.!?])\s+/g,"$1\u0001").split("\u0001")){const w=x.split(" ").length;if(out.length&&n+w>max)break;out.push(x);n+=w}return out.join(" ")};
 function shareCardsFrom(src){const [k,id]=shareSplit(src),c=[],add=(h,t)=>{t=shSentences(shareScrub(t),48);if(has(t))c.push({h,t,on:true})};
   if(k==="thread"){const t=threads.get(id);if(t){add("The question we are following",t.question);const ev=(t.evidence||[]).slice(-1)[0];if(ev)add("What we are noticing",ev.text)}}
   if(k==="proj"||k==="wall"){const x=projects.get(id);if(x){add("How it began",x.experience);add("What may lie underneath",x.underneath);add("Our intent",x.intent)}}
@@ -5310,7 +5310,7 @@ let staffLoad=null;
 // The director's Edit on any piece of school writing in the records, a page or the words inside a record such as a
 // Help answer, opening the one editor with its history. TREE reads the writing again once it is saved.
 // the office edits the volunteer jobs too
-window.TREE_EDIT_PAGE=async(at,done)=>{if(!(isDirector()||isOffice()&&/^staff\/volunteer\//.test(at&&at.path||""))||VIEW_AS)return;try{staffLoad=staffLoad||loadScript("tree-staff.js?v=6ff8f93749","TreeStaff").catch(e=>{staffLoad=null;throw e});await staffLoad}catch(e){toast("The editor could not open. Check the connection.");return}
+window.TREE_EDIT_PAGE=async(at,done)=>{if(!(isDirector()||isOffice()&&/^staff\/volunteer\//.test(at&&at.path||""))||VIEW_AS)return;try{staffLoad=staffLoad||loadScript("tree-staff.js?v=ee9be94166","TreeStaff").catch(e=>{staffLoad=null;throw e});await staffLoad}catch(e){toast("The editor could not open. Check the connection.");return}
   window.TREE_PAGEEDIT(at,async()=>{try{const j=await window.FP_API("/api/staff/wording",{});window.FP_WORDS=j.docs||window.FP_WORDS}catch(e){}guideList=null;if(typeof loadHelp==="function")loadHelp(true);
     if(done)await done();else if(STAFF_VIEWS.includes(view)&&window.TreeStaff)TreeStaff.render(view);else renderMain()})};
 window.TREE_EDIT_WORDING=(id,done)=>window.TREE_EDIT_PAGE({path:"staff/wording/"+id+".md"},done);
@@ -5323,7 +5323,7 @@ const wordsEdit=(id,label)=>isDirector()&&!VIEW_AS?`<button class="linkbtn" data
 document.addEventListener("click",e=>{const t=e.target.closest("[data-wordsedit]");if(!t)return;e.preventDefault();window.TREE_EDIT_WORDING(t.dataset.wordsedit)});
 function renderStaff(){const m=$("#main");if(!m)return;
   if(!window.TreeStaff)m.innerHTML=`<div class="head"><span class="eyebrow">Educators</span><h2 style="margin-top:4px">${isNewHire()?"New Educator":"Educators"}</h2></div><section class="card"><div class="empty"><span class="spin"></span> Opening</div></section>`;
-  staffLoad=staffLoad||loadScript("tree-staff.js?v=6ff8f93749","TreeStaff").catch(e=>{staffLoad=null;throw e});
+  staffLoad=staffLoad||loadScript("tree-staff.js?v=ee9be94166","TreeStaff").catch(e=>{staffLoad=null;throw e});
   staffLoad.then(T=>{if(STAFF_VIEWS.includes(view)){staffShownView=view;T.render(view)}}).catch(()=>{m.innerHTML=`<section class="card"><div class="hint warnline">This part of TREE did not load. Check the connection, then reload.</div></section>`})}
 const SUBS={staff:[["stteam","Educators"],["strec","My records"],["stnew","New Educator"],["stgrow","Growth"],["stplan","Growth Plan"],["stjour","Journal"],["stci","Check-ins"],["stmom","Proud Moments"],["stformer","Former educators"],["stpd","PD library"],["stpdd","PD days"],["stpres","Presenting"],["sthb","Policies and Procedures"],["stnotices","Required notices"],["stfh","Family Handbook"],["st27","Coming October 1, 2027"],["stdrill","Drills"],["stfiles","Paper files"]],plans:[["plans","This week"],["bin","Weekly bin"],["all","All plans"],["threads","Threads"],["projects","Projects"],["inquiries","Inquiries"],["lens","Lens"],["connect","Connections"]],
   docs:[["slides","Slides"],["walls","Walls"],["stories","Stories"],["newsletter","Newsletter"],["share","Share"],["grant","Farm to School"],["gatherings","Gatherings"],["kitchen","Kitchen"]],
@@ -5341,7 +5341,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="7b7cae325e94";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="dde75ba50ad5";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -7085,7 +7085,7 @@ function ibConnHtml(k){const hit=ibByTitle(k);if(hit)return `<button class="link
   if(pl)return `<button class="linkbtn" data-ibplace="${esc(pl.name)}">${esc(k)}</button>`;
   return /cultural place|Museums and cultural places/.test(k)?page("museums"):esc(k)}
 // a long text reads as short paragraphs of one or two sentences, with space between them
-function ibParas(t){const ss=String(t||"").split(/(?<=[.!?]["”']?)\s+(?=["“']?[A-Z0-9])/).filter(x=>x.trim());const out=[];
+function ibParas(t){const ss=String(t||"").replace(/([.!?]["”']?)\s+(?=["“']?[A-Z0-9])/g,"$1\u0001").split("\u0001").filter(x=>x.trim());const out=[];
   for(let i=0;i<ss.length;i+=2)out.push(ss.slice(i,i+2).join(" "));return out.map(x=>`<p>${esc(x)}</p>`).join("")}
 function ibSectionHtml(s){return `<div class="ibsec"><h3>${esc(s.h)}</h3>${s.style==="text"?ibParas(s.text):s.style==="numbered"?`<ol>${(s.items||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`:s.style==="lines"?`<div class="iblines">${(s.items||[]).map(t=>`<span>${esc(t)}</span>`).join("")}</div>`:`<ul>${(s.items||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`}</div>`}
 // a card's print and share choices gather under one Print and share menu, closed until opened (November 3, 2026).
@@ -7828,7 +7828,7 @@ const bkClean=s=>String(s||"").replace(/\s*[—–]\s*/g,", ").replace(/\s*;\s*/
 const bkNorm=s=>String(s||"").toLowerCase().replace(/[‘’]/g,"'").replace(/[“”"]/g,"").replace(/\s+/g," ").replace(/[.!?,]+$/,"").trim();
 // a story in short paragraphs. A paragraph of more than three sentences prints as paragraphs of two or three.
 function bkParas(text){const out=[];for(const para of String(text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean)){
-    const sent=para.split(/(?<=[.!?]["”’]?)\s+(?=["“‘]?[A-Z])/).filter(Boolean);if(sent.length<=3){out.push(para);continue}
+    const sent=para.replace(/([.!?]["”’]?)\s+(?=["“‘]?[A-Z])/g,"$1\u0001").split("\u0001").filter(Boolean);if(sent.length<=3){out.push(para);continue}
     for(let i=0;i<sent.length;){const n=sent.length-i===4?2:sent.length-i<=3?sent.length-i:2;out.push(sent.slice(i,i+n).join(" "));i+=n}}
   return out}
 function bkBook(c){return books.get(c.id)||{id:c.id,child:c.id,pages:[],across:[],letter:"",opening:null,cover:"",last:"",readBy:null,draftedAt:{}}}
@@ -9706,7 +9706,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-arts
    a centred card, and an area, the places chosen or every place shown print as a list. Only the director sees the page
    until she shows it to educators. */
 let mqArea="All",mqTag="All",mqQ="";const mqPick=new Set();
-const MQ_LINE=/^- \[(.+?)\]\((https?:\/\/[^)\s]+)\),\s*(.+?)(?<!\bSt)\.\s+(.*?)\s*\*([^*]+?)\.\*\s*$/;
+const MQ_LINE=/^- \[(.+?)\]\((https?:\/\/[^)\s]+)\),\s*((?:\bSt\.|(?!\bSt\.)[^.]|\.(?!\s))+?)\.\s+(.*?)\s*\*([^*]+?)\.\*\s*$/;
 // a tag such as Free (youth 17 and under) is the tag Free, with who gets in free beside it
 const mqTagOf=t=>{const m=String(t).trim().match(/^([^(]+?)\s*(?:\((.+)\))?$/);return m?{tag:m[1].trim(),note:(m[2]||"").trim()}:{tag:String(t).trim(),note:""}};
 // the list shown, the parks or the museums and cultural places
@@ -10051,7 +10051,7 @@ function nlNameWarn(text){
 }
 // pages loaded only when opened. tools/build.py moves what only these pages use to their own files
 const LAZY_LOAD={};function lazyLoad(n,v){return LAZY_LOAD[n]=LAZY_LOAD[n]||loadScript("tree-"+n+".js?v="+v,"TreeLazy_"+n).catch(e=>{LAZY_LOAD[n]=null;throw e})}
-function renderNewsletter(...a){const m=$("#main");if(m&&!window.TreeLazy_newsletter)m.innerHTML='<div class="empty"><span class="spin"></span> Opening</div>';return lazyLoad("newsletter","40f38e85df").then(()=>renderNewsletter(...a),()=>{if(m)m.innerHTML='<div class="empty">This page could not open. Check the connection and try again.</div>'})}
+function renderNewsletter(...a){const m=$("#main");if(m&&!window.TreeLazy_newsletter)m.innerHTML='<div class="empty"><span class="spin"></span> Opening</div>';return lazyLoad("newsletter","dc9ca8f22c").then(()=>renderNewsletter(...a),()=>{if(m)m.innerHTML='<div class="empty">This page could not open. Check the connection and try again.</div>'})}
 /* ---------- Conferences and the calendar, inside TREE ---------- */
 let embedRoute={conferences:"",calendar:""};
 function embedSrc(which){
@@ -10308,7 +10308,7 @@ function carryForward(p){
 
 /* A gentle note under a draft when a question in it may be closed, with one open way to say it. It never changes words. */
 function talkClosed(text){
-  const out=[];const parts=String(text||"").replace(/[“”]/g,'"').split(/(?<=[?])\s+|\n+/);
+  const out=[];const parts=String(text||"").replace(/[“”]/g,'"').replace(/([?])\s+|\n+/g,(m,a)=>(a||"")+"\u0001").split("\u0001");
   for(let raw of parts){let q=raw.trim();const m=q.match(/"([^"]*\?)"/);if(m)q=m[1];{const k=Math.max(q.lastIndexOf(". "),q.lastIndexOf("! "));if(k>-1&&q.endsWith("?"))q=q.slice(k+2)}
     q=q.replace(/^["'\s-]+|["'\s]+$/g,"");if(!q.endsWith("?")||q.length<6)continue;
     const low=q.toLowerCase(),body=q.replace(/\?$/,"");let alt="";
@@ -15701,7 +15701,7 @@ function projectDoc(x,long){
 }
 // a printed story leaves out the sentences that only ask the team to add something, and a section with nothing else
 // is left out. The records are called observations, as everywhere else.
-function storyPrintText(t){return String(t||"").split(/(?<=[.?!]["')]?)\s+/).filter(x=>!/^Add\b/.test(x.trim())).join(" ").trim()
+function storyPrintText(t){return String(t||"").replace(/([.?!]["')]?)\s+/g,"$1\u0001").split("\u0001").filter(x=>!/^Add\b/.test(x.trim())).join(" ").trim()
   .replace(/\b(['\u2019]s|the|their|her|his|our|these|those|two|three|four|several|many|recent|earlier|later|new) notices\b/gi,(m,a)=>a+" observations")}
 function storyDoc(title,fields,meta){
   return {display:true,type:"report",acc:"story",title,meta,blocks:STORY.map(([k,l])=>[l,storyPrintText(fields&&fields[k])]).filter(([,t])=>has(t)).map(([l,t])=>dText(l,t))};
@@ -19352,7 +19352,7 @@ async function rcMake(manual){
       await put(j.folder,base+".docx",have.has(doc)?null:await makeDocx(docs,base+".docx","quiet").catch(()=>null),sig);
       clear()}
     // each educator's records page, a former educator's in Former educators
-    try{staffLoad=staffLoad||loadScript("tree-staff.js?v=6ff8f93749","TreeStaff").catch(e=>{staffLoad=null;throw e});const ed=await (await staffLoad).readable();rcNow.total+=ed.length*2;
+    try{staffLoad=staffLoad||loadScript("tree-staff.js?v=ee9be94166","TreeStaff").catch(e=>{staffLoad=null;throw e});const ed=await (await staffLoad).readable();rcNow.total+=ed.length*2;
       for(const p of ed){const folder=p.former?"Former educators":CLASSROOMS.includes(p.room)?p.room+" Class":"School",base=uniq(folder,p.name+" records"),sig=rcSig(folder,base,p.doc);
         const paths=[folder+"/"+base+".pdf",folder+"/"+base+".docx"];
         if(prev&&paths.every(x=>prev.sigs[x]===sig)){const got=await copy(paths);if(paths.every(x=>got.has(x))){for(const x of paths)sigs[x]=sig;files+=2;rcNow.done+=2;rcShow();continue}}

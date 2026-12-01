@@ -142,7 +142,7 @@ ${words.join("\n")}`;
 // a photo's caption starts from the educator's own words
 function nlCaption(n){
   if(!n)return"";let t=String(n.noticed||"").split(/\n+/).filter(Boolean);let s=(t.length>1&&t[0].length<60?t[1]:t[0])||"";
-  s=s.split(/(?<=[.!?])\s+/)[0]||s;
+  s=s.replace(/([.!?])\s+/g,"$1\u0001").split("\u0001")[0]||s;
   return nlClean(s).slice(0,160);
 }
 
