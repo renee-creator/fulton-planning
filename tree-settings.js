@@ -84,6 +84,9 @@ function renderSettings(){
   <section class="card"><div class="lbl">Languages of expression</div><div class="hint">Offered on every plan and the curriculum web. Educators can add others on any plan, and those are offered to everyone afterward.</div>
     <div class="chips">${chipList(LANGUAGES,"data-ldel")}</div>
     <div class="actions"><input type="text" id="l-new" placeholder="Add a language of expression" style="width:240px"><button class="btn small" id="l-add">Add</button></div></section>
+  <section class="card"><div class="lbl">Work sample mediums</div><div class="hint">Offered when a child's work is kept as a work sample. TREE suggests one from the scan, and the educator can change&nbsp;it.</div>
+    <div class="chips">${chipList(SAMPLE_MEDIA,"data-smdel")}</div>
+    <div class="actions"><input type="text" id="sm-new" placeholder="Add a medium" style="width:240px"><button class="btn small" id="sm-add">Add</button></div></section>
   <section class="card"><div class="lbl">Provocations and curiosity prompts</div><div class="hint">Wonderings offered under a plan's questions, from the Watch and Wonder Curiosity Prompt cards, the kit prompts and a seasonal garden set. An educator can always ignore them.</div>
     ${libData&&libData.provocations?`<div class="cnt">${(libData.provocations.parts||[]).filter(p=>!/^Where /i.test(p.key)).map(p=>esc(p.key)+", "+libLines(p.text).length).join(". ")}.</div><div class="actions">${pageEditBtn(libData.provocations.path,"Edit the bank, with its history")}</div>`:(loadLibrary(),`<div class="cnt">Reading</div>`)}</section>
   <section class="card"><div class="lbl">Artists</div><div class="hint">One card for each artist, on the Artists page under Plans, Planning resources, and attached to plans. Each names the work, what it sits beside on our site, the wondering and a note for the educator that never prints. A Picture line holds a public domain image only, and it prints large.</div>
@@ -115,6 +118,8 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t||
     CLASSROOMS=CLASSROOMS.filter(x=>x!==r);saveProgram();renderSettings();return}
   if(t.id==="a-add"){const n=val("#a-new");if(n&&!AREAS.some(x=>x.toLowerCase()===n.toLowerCase())){AREAS.push(n);saveProgram()}renderSettings();return}
   if(t.dataset.adel!=null){AREAS.splice(+t.dataset.adel,1);saveProgram();renderSettings();return}
+  if(t.id==="sm-add"){const n=val("#sm-new");if(n&&!SAMPLE_MEDIA.some(x=>x.toLowerCase()===n.toLowerCase())){SAMPLE_MEDIA.push(n);saveProgram()}renderSettings();return}
+  if(t.dataset.smdel!=null){if(SAMPLE_MEDIA.length>1){SAMPLE_MEDIA.splice(+t.dataset.smdel,1);saveProgram()}renderSettings();return}
   if(t.id==="l-add"){const n=val("#l-new");if(n&&!LANGUAGES.some(x=>x.toLowerCase()===n.toLowerCase())){LANGUAGES.push(n);saveProgram()}renderSettings();return}
   if(t.dataset.ldel!=null){LANGUAGES.splice(+t.dataset.ldel,1);saveProgram();renderSettings();return}
   if(t.dataset.psd!=null){PRINT.schoolDocs=t.dataset.psd==="1";saveProgram();renderSettings();return}
