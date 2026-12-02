@@ -9509,7 +9509,8 @@ Read only what is written on the page. Never guess a name from the picture itsel
 The children on our list are ${names.join(", ")}.
 The mediums we use are ${media.join(", ")}.
 The file is named "${file}", which may hold a date or a group name.
-Return JSON {"written": the name exactly as written on the page or "", "child": the one name from our list that the written name clearly is, spelled as in the list, or "" when none clearly matches or more than one could, "date": the date written on the page as YYYY-MM-DD or "" when none is written (a two digit year such as 26 is 2026), "medium": the one medium from our list this was most likely made with, or "" when you cannot tell, "sure": true only when the name and the date are both clearly legible}.`;
+Return JSON {"written": the name exactly as written on the page or "", "child": the one name from our list that the written name clearly is, spelled as in the list, or "" when none clearly matches or more than one could, "date": the date written on the page as YYYY-MM-DD or "" when none is written (a two digit year such as 26 is 2026), "medium": the one medium from our list this was most likely made with, or "" when you cannot tell, "sure": true only when the name and the date are both clearly legible, "words": any other words an adult wrote on the page, such as the child's own description of the work (dictation), copied exactly as written and leaving out the name and the date, or "" when there are none or any part cannot be read clearly. Never guess a word and never describe the picture}.`;
+const wsSaid=w=>{const t=String(w||"").replace(/\s+/g," ").replace(/^["\u201c\u201d']+|["\u201c\u201d']+$/g,"").trim().slice(0,500);return t.length>1?'"'+t+'"':""};
 const wsKey=s=>String(s||"").trim().toLowerCase().replace(/[^a-z]/g,"");
 // each child's name as the reader sees it, the first name alone, or with the last initial when two children share it
 function wsNames(){const kids=kidsAt(),n=new Map();for(const c of kids){const k=wsKey(c.first);n.set(k,(n.get(k)||0)+1)}
@@ -9527,7 +9528,10 @@ async function wsOne(file,blob,names){
   let out=null;if(sample){try{out=await askRead(WS_PROMPT(names.map(x=>x.label),SAMPLE_MEDIA,String(file.name||"").slice(0,80)),{images:[blob],purpose:"work-sample",maxSide:1600,quick:true})}catch(e){out=null}}
   const pick=names.filter(x=>wsKey(x.label)===wsKey(out&&out.child));const kid=pick.length===1?pick[0].c:null;
   const d=wsDay(out&&out.date,file);const med=SAMPLE_MEDIA.find(m=>m.toLowerCase()===String((out&&out.medium)||"").trim().toLowerCase())||"";
-  n.sample={medium:med};const written=String((out&&out.written)||"").trim().slice(0,40);
+  n.sample={medium:med};
+  // words an adult wrote on the page, often the child's own description (dictation), go in What I noticed in quotation marks (December 2, 2026)
+  const said=wsSaid(out&&out.words);if(said)n.noticed=said;
+  const written=String((out&&out.written)||"").trim().slice(0,40);
   if(kid){n.children=[kid.id];n.classroom=kid.classroom||""}
   const grp=GROUPS.find(g=>g.name&&new RegExp("(^|[^a-z])"+g.name.toLowerCase().replace(/[^a-z ]/g,"")+"([^a-z]|$)").test(String(file.name||"").toLowerCase().replace(/[_-]+/g," ")));
   if(grp&&(!kid||!grp.room||grp.room===kid.classroom)){n.smallGroup=grp.name;if(!n.classroom&&grp.room)n.classroom=grp.room}

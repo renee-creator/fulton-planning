@@ -1231,3 +1231,7 @@ Observe TREE marks its own copy of a draft once the draft has reached TREE. When
 Words typed in a box and kept as a draft (Final remarks on Today, a note to families and the like) follow the person's record of kept words each time it changes. Words used or put aside on one device leave every other device, and leave the box when the box still shows them. Tests are in `test/s87-observe-many.test.js` and `test/s91-words-two-devices.test.js`.
 
 Three older tests failed early in a month and were corrected. The meetings test expected a team meeting further ahead than the four weeks TREE lists. The two mid-month note tests wrote about today's observations while TREE, before the 15th, rightly opens last month's note.
+
+## Words written on a work sample (December 2, 2026)
+
+When TREE reads a work sample, in TREE or from Kaymbu, it also reads any other words an adult wrote on the page, often the child's own description (dictation). They go in What I noticed in quotation marks, after a Kaymbu caption when there is one. Words that cannot be read clearly are left out, never guessed. It is the same single reading as the name, date and medium. The test is in `test/s84-work-samples.test.js`.

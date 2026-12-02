@@ -14,7 +14,7 @@ test('Work samples are read, tagged and kept, and an unsure one waits', async t 
   const asked = [];
   const reader = http.createServer((req, res) => { let b = ''; req.on('data', c => b += c); req.on('end', () => {
     const text = JSON.stringify(JSON.parse(b).messages); asked.push(text);
-    const out = /wren-sample/.test(text) ? { written: 'Wren', child: 'Wren', date: '2026-11-20', medium: 'oil pastel', sure: true } : { written: 'Lrk?', child: '', date: '', medium: 'Pencil', sure: false };
+    const out = /wren-sample/.test(text) ? { written: 'Wren', child: 'Wren', date: '2026-11-20', medium: 'oil pastel', sure: true, words: 'This is my goat and she is eating the hay.' } : { written: 'Lrk?', child: '', date: '', medium: 'Pencil', sure: false };
     res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: JSON.stringify(out) }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } })); }); });
   await new Promise(r => reader.listen(0, '127.0.0.1', r));
   const fx = await start({ env: { ANTHROPIC_API_KEY: 'sk-ant-test-key', ANTHROPIC_API_BASE: 'http://127.0.0.1:' + reader.address().port }, more: put => {
@@ -29,6 +29,8 @@ test('Work samples are read, tagged and kept, and an unsure one waits', async t 
   const got = await s.p.evaluate(() => [...notices.values()].filter(n => n.sample).map(n => ({ kids: n.children, room: n.classroom, day: iso(new Date(n.at)), sample: n.sample, photo: !!(n.photo && (n.photo.id || n.photo.data)), by: n.by })).sort((a, b) => a.kids.length - b.kids.length));
 
   assert.deepStrictEqual(got.find(g => g.kids.length), { kids: ['k1'], room: 'North', day: '2026-11-20', sample: { medium: 'Oil pastel' }, photo: true, by: 'Ann' }, 'the clear one is tagged, dated and given its medium');
+  const said = await s.p.evaluate(() => [...notices.values()].filter(n => n.sample).map(n => n.noticed || '').sort());
+  assert.deepStrictEqual(said, ['', '"This is my goat and she is eating the hay."'], 'words written on the page come in as the child said them, and none are made up');
   const un = got.find(g => !g.kids.length); assert.ok(un, 'nothing is tagged on a guess'); assert.strictEqual(un.sample.check, true); assert.strictEqual(un.sample.written, 'Lrk?'); assert.strictEqual(un.sample.medium, 'Pencil');
   assert.ok(asked.every(a => /Wren/.test(a) && /Lark/.test(a) && /Oil pastel/.test(a)), 'the reader is given our children and our mediums');
   // the unsure one waits on the Observations page and on Today, and is kept once the educator chooses the child

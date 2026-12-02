@@ -213,19 +213,21 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
 Read only what is written on the page. Never guess a name from the picture itself.
 The children on our list are ${names.join(', ')}.
 The mediums we use are ${media.join(', ')}.
-Return JSON {"written": the name exactly as written on the page or "", "child": the one name from our list that the written name clearly is, spelled as in the list, or "" when none clearly matches or more than one could, "date": the date written on the page as YYYY-MM-DD or "" when none is written (a two digit year such as 26 is 2026), "medium": the one medium from our list this was most likely made with, or "" when you cannot tell, "sure": true only when the name and the date are both clearly legible}.`;
+Return JSON {"written": the name exactly as written on the page or "", "child": the one name from our list that the written name clearly is, spelled as in the list, or "" when none clearly matches or more than one could, "date": the date written on the page as YYYY-MM-DD or "" when none is written (a two digit year such as 26 is 2026), "medium": the one medium from our list this was most likely made with, or "" when you cannot tell, "sure": true only when the name and the date are both clearly legible, "words": any other words an adult wrote on the page, such as the child's own description of the work (dictation), copied exactly as written and leaving out the name and the date, or "" when there are none or any part cannot be read clearly. Never guess a word and never describe the picture}.`;
+  // words an adult wrote on the page, often the child's own description (dictation), in quotation marks (December 2, 2026)
+  const said = w => { const t = String(w || '').replace(/\s+/g, ' ').replace(/^["\u201c\u201d']+|["\u201c\u201d']+$/g, '').trim().slice(0, 500); return t.length > 1 ? '"' + t + '"' : ''; };
   async function readSample(buf) {
-    const names = sampleNames(), media = mediaList(); const blank = { kid: null, day: '', medium: '', written: '', sure: false };
+    const names = sampleNames(), media = mediaList(); const blank = { kid: null, day: '', medium: '', written: '', sure: false, said: '' };
     if (!askClaude || !buf) return blank;
     try {
       let img = buf; if (sharp) { try { img = await sharp(buf, { failOn: 'none' }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer(); } catch (e) { img = buf; } }
-      const r = await askClaude([{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.toString('base64') } }, { type: 'text', text: SAMPLE_PROMPT(names.map(x => x.label), media) }], false, { max_tokens: 300 });
+      const r = await askClaude([{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.toString('base64') } }, { type: 'text', text: SAMPLE_PROMPT(names.map(x => x.label), media) }], false, { max_tokens: 500 });
       if (r.status !== 200) return blank;
       const a = firstJson((JSON.parse(r.text).content || []).map(x => x.text || '').join(''));
       const pick = names.filter(x => nameKey1(x.label) === nameKey1(a.child));
       const today = laDay(Date.now()), d = String(a.date || '');
       return { kid: pick.length === 1 ? pick[0] : null, day: /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d)) && d <= today && Date.parse(d) > Date.now() - 730 * 864e5 ? d : '',
-        medium: media.find(m => m.toLowerCase() === String(a.medium || '').trim().toLowerCase()) || '', written: String(a.written || '').trim().slice(0, 40), sure: a.sure === true };
+        medium: media.find(m => m.toLowerCase() === String(a.medium || '').trim().toLowerCase()) || '', written: String(a.written || '').trim().slice(0, 40), sure: a.sure === true, said: said(a.words) };
     } catch (e) { log('A Kaymbu work sample could not be read', e.message); return blank; }
   }
   const REASON = { nowords: 'No words and no children tagged', before: 'Taken before the school year', dark: 'Too dark to see', blurry: 'Too blurred to see', similar: 'Nearly the same as another photo in its post', notlearning: 'Not documentation of children\'s learning', nophoto: 'Kaymbu would not send the photo' };
@@ -379,16 +381,17 @@ Return JSON {"written": the name exactly as written on the page or "", "child": 
         } else if (!t.words) continue;
         const noticed = t.words || '';
         // a work sample's name, date and medium, read from the photo Kaymbu sent
+        let noticedDoc = noticed;
         let sample = null, at2 = at, kidsNow = t.invite ? [] : t.kids.ids.slice(), roomNow = room2;
         if (t.sample && p0) { const rd = await readSample(p0.buf);
-          sample = { medium: rd.medium }; if (rd.kid) { kidsNow = [rd.kid.id]; if (!roomNow) roomNow = rd.kid.room; }
+          sample = { medium: rd.medium }; if (rd.said && !noticed.includes(rd.said.slice(1, -1))) noticedDoc = [noticed, rd.said].filter(Boolean).join(' '); if (rd.kid) { kidsNow = [rd.kid.id]; if (!roomNow) roomNow = rd.kid.room; }
           if (rd.day && rd.day !== day) at2 = laMidnight(rd.day) + 12 * 36e5;
           if (!rd.kid || !rd.sure) { sample.check = true; if (rd.written) sample.written = rd.written; } }
         if (!group) group = (noticed.length >= 12 ? kaymbu.postGroup(noticed, room2, day) : '') || ('kb' + crypto.createHash('sha1').update(batchKey).digest('hex').slice(0, 13));
         // the record is named from the photo's own name, so two servers running at once during an update write one record, never two (November 19, 2026)
         const id = 'n' + at.toString(36) + crypto.createHash('sha1').update(String(t.key)).digest('hex').slice(0, 6);
         if (store.recs.notices.has(id) && !store.recs.notices.get(id).deleted) { h.byKey.set(t.key, id); h.byKid.add(m._id); out.merged++; continue; }
-        const doc = { id, noticed, wonder: '', classroom: roomNow, ...(sg ? { smallGroup: sg } : {}), ...(photo ? { group } : {}), by, at: at2, week: mondayOf(laDay(at2)), projectId: '', threadId: '', children: kidsNow, ...(t.invite ? { invitation: true } : {}), ...(sample ? { sample } : {}), ...(photo ? { photo } : {}), kaymbu: mark, updatedByName: by };
+        const doc = { id, noticed: noticedDoc, wonder: '', classroom: roomNow, ...(sg ? { smallGroup: sg } : {}), ...(photo ? { group } : {}), by, at: at2, week: mondayOf(laDay(at2)), projectId: '', threadId: '', children: kidsNow, ...(t.invite ? { invitation: true } : {}), ...(sample ? { sample } : {}), ...(photo ? { photo } : {}), kaymbu: mark, updatedByName: by };
         store.recs.notices.set(id, { doc, path: `notices/${id}.json`, local: true }); noteChange('notices', id); scheduleSave('notices', id);
         h.byKey.set(t.key, id); h.byKid.add(m._id);
         // a Moment whose photo came on a later try leaves the Set aside list
