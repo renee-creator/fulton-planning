@@ -475,10 +475,10 @@ async function draftGone(id,say1){const v=await idb.get(K("draft",id));const ope
   if(v&&v.doc&&v.doc.form)for(const x of [v.doc.form,...(v.doc.form.siblings||[])])if(!wait.has(x.id)){await idb.del(K("blob",x.id));if(previews.has(x.id)){URL.revokeObjectURL(previews.get(x.id));previews.delete(x.id)}}
   if(open){newForm();renderAll();if(say1)say("That one was already kept on another device.","",true)}
   return true}
-async function sweepGone(){if(!BOOT||navigator.onLine===false)return;const have=new Set((BOOT.drafts||[]).map(d=>d.id)),old=[];let n=0;
+async function sweepGone(){if(!BOOT||navigator.onLine===false)return;const full=BOOT.full===true;const have=new Set((BOOT.drafts||[]).map(d=>d.id)),old=[];let n=0;
   for(const k of await idb.keys()){if(!String(k).startsWith(K("draft","")))continue;const v=await idb.get(k);const d=v&&v.doc;
     if(!d||have.has(d.id)||Date.now()-(d.updatedAt||0)<90000)continue;
-    if(!v.sent){old.push(d);continue}
+    if(!v.sent||!full){old.push(d);continue}
     if(await draftGone(d.id,false))n++}
   // one from before this was built carries no mark, so TREE is asked whether its observation is already kept
   if(old.length){try{const j=await api("/api/observe/kept",{ids:old.map(d=>d.form&&d.form.id).filter(Boolean).slice(0,200)});const kept=new Set(j.kept||[]);

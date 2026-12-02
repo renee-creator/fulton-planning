@@ -1250,3 +1250,11 @@ The director's own choices become short lessons, kept in `settings/learned` for 
 - Farm to School. Her Counts and Does not count choices already go with each sorting, and her own rules are added.
 
 Settings has a card named What TREE has learned, where she reads each lesson, changes its words, removes it or writes a rule of her own. A lesson she removes is never written again (`gone`). The test is in `test/s93-learned.test.js`.
+
+## A restarting server is treated as a dropped connection (December 2, 2026)
+
+Found in the site review. Record saves already wait and retry through the page's outbox. Three direct calls did not.
+
+- An observation photo or a work sample added in TREE while the server restarts is held on the device and goes by itself (`storeMomentPhoto`, a one minute retry of `wsFlush`). The test is in `test/s94-restart-upload.test.js`.
+- Kitchen TREE tries a save again by itself for about a minute before asking the person to try again (`send` in `kitchen.html`).
+- Observe TREE lets go of a draft that TREE no longer has only when the server says it read every record at its start (`full` in `/api/observe/boot`). Otherwise it lets go only of drafts whose observation is kept.

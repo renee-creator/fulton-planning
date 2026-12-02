@@ -133,9 +133,14 @@ async function api(path,body){
 }
 function say(t,cls){const el=$("#status");if(!el)return;el.textContent=t||"";el.className=cls||"";clearTimeout(say.t);if(t)say.t=setTimeout(()=>{el.textContent="";el.className=""},5000)}
 // every change is sent at once and the server's answer is the new page, so nothing waits to be saved
+// a server that is restarting, or a connection that dropped for a moment, is tried again by itself for about a minute
+// before the person is asked to try again (December 2, 2026)
+const waitable=e=>!!e&&(e.code==="unavailable"||[502,503,504].includes(e.status));
 async function send(p,body,ok){if(busy)return false;busy=true;
-  try{B=await api("/api/pantry/"+p,body);if(ok)say(ok,"good");busy=false;render();return true}
-  catch(e){busy=false;if(e.code!=="session")say(e.message||"That did not save. Try again.","bad");return false}}
+  for(let k=0;;k++){
+    try{B=await api("/api/pantry/"+p,body);if(ok)say(ok,"good");busy=false;render();return true}
+    catch(e){if(waitable(e)&&k<6){say("TREE is restarting. Trying again in a moment.");await new Promise(r=>setTimeout(r,window.KITCHEN_TEST_WAIT||10000));continue}
+      busy=false;if(e.code!=="session")say(e.message||"That did not save. Try again.","bad");return false}}}
 
 /* ---------- sign-in ---------- */
 function gate(msg,setup){

@@ -9381,7 +9381,8 @@ function storeMomentPhoto(n){
       else if(window.FP_KEEP_ORIGINAL&&draftWho()){n.photo.pending=true;n.photo.status="done";refreshPhotoDraft(n);return "offline"}
       else{n.photo.data=await blobDataUrl(blob,1400);if(window.FP_KEEP_ORIGINAL)n.photo.pending=true}
       refreshPhotoDraft(n);return "ok";
-    }catch(e){if(e&&e.code==="unavailable"){if(draftWho())delete n.photo.data;else n.photo.data=await blobDataUrl(blob,1400);n.photo.pending=true;n.photo.status="done";n.photo.error="";refreshPhotoDraft(n);return "offline"}
+    // a server that is restarting or busy is treated as a dropped connection, so the photo waits and goes by itself (December 2, 2026)
+    }catch(e){if(e&&(e.code==="unavailable"||e.code==="server_error"||[502,503,504].includes(e.status))){if(draftWho())delete n.photo.data;else n.photo.data=await blobDataUrl(blob,1400);n.photo.pending=true;n.photo.status="done";n.photo.error="";refreshPhotoDraft(n);return "offline"}
       n.photo.status="failed";n.photo.error=e?.message||"The photo could not be stored. Check your connection and press Try again.";refreshPhotoDraft(n);return "failed"}
   })();
   nStoring.set(n.id,job);job.finally(()=>nStoring.delete(n.id));return job;
@@ -9504,6 +9505,8 @@ async function wsFlush(){if(wsSt.busy||!navigator.onLine||!db||!me()||VIEW_AS||t
   wsSt.busy=false;renderMain();
   if(wsSt.kept||wsSt.check)toast([wsSt.kept?`${wsSt.kept} held work sample${wsSt.kept===1?"":"s"} kept with the child and date.`:"",wsSt.check?`${wsSt.check} to check.`:""].filter(Boolean).join(" "))}
 window.addEventListener("online",()=>setTimeout(()=>wsFlush().catch(()=>{}),2000));
+// held work samples are tried again each minute, so ones held through a server restart go by themselves
+setInterval(()=>{if(wsSt.waiting&&!wsSt.busy)wsFlush().catch(()=>{})},60000);
 setTimeout(()=>wsCount().then(()=>wsFlush()).catch(()=>{}),15000);
 const WS_PROMPT=(names,media,file)=>`This is a scan or photo of one child's work from an early childhood program. An educator usually writes the child's first name and the date on the page, often small, in a corner.
 Read only what is written on the page. Never guess a name from the picture itself.
