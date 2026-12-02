@@ -5423,7 +5423,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="bb6360941364";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="30de76425d44";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -12324,6 +12324,14 @@ const G_OBJ=[
   {n:5,re:/\b(fruits?|snacks?|apples?|pears?|plums?|peach(es)?|grapes?|oranges?|figs?|persimmons?|melons?|bananas?|tangerines?|mandarins?|berry|berries|strawberr(y|ies)|blueberr(y|ies)|raspberr(y|ies)|blackberr(y|ies)|cherr(y|ies)|apricots?|nectarines?|kiwis?|lemons?|quinces?|pomegranates?)\b/i},
   {n:6,re:/\b(cook|cooks|cooked|cooking|bake|baked|bakes|baking|bread|dough|recipes?|kitchen|soup|salad|smoothies?|juiced?|juicing|chopp?(ed|ing)?|peel(ed|ing)?|tast(e|ed|es|ing)|muffins?|pancakes?|tortillas?|pizza|sandwich(es)?|oven|stove|knives|knife)\b/i},
   {n:7,re:/\b(garden|gardens|gardening|planted|planting|seeds?|seedlings?|harvest(ed|ing|s)?|sprout(ed|ing|s)?|soil|compost(ing)?|vegetables?|veggies?|herbs?|lettuce|kale|carrots?|tomato(es)?|squash|pumpkins?|beans?|peas|potato(es)?|chard|radish(es)?|zucchini|farm|farmer|farmers|farming|garlic|onions?|cucumbers?|corn)\b/i}];
+/* A tighter filter (December 2, 2026). Food words in play do not find an item. Playdough, a play or mud kitchen, pretend
+   food and any sentence about pretending are left out before the words are looked for, and the garden or the farm as a
+   place finds an item only when the words also tell of growing, picking, tasting or the like. */
+const G_PLAY=/\b(play[- ]?dough|salt dough|(mud|play|toy|pretend)[- ]kitchens?|kitchen (area|set|corner|center)|(mud|sand|pretend|play|toy|wooden|felt|plastic|clay) (pies?|soups?|cakes?|pizzas?|cookies?|pancakes?|food|fruits?|vegetables?|muffins?|bread|tea|salad))\b/gi;
+const G_PRETEND=/[^.!?]*\bpretend\w*\b[^.!?]*/gi;
+const G_PLACE=/\b(gardens?|gardening|farm|farmers?|farming)\b/gi;
+const G_ACT=/\b(plant(ed|ing|s)?|pick(ed|ing|s)?|harvest\w*|water(ed|ing)|weed(ed|ing)|sow(ed|ing)|dug|digging|tast\w+|ate|eat(s|ing)?|pull(ed|ing)|gather(ed|ing)|grow(s|n|ing)?|grew|seeds?|seedlings?|sprout\w*|compost\w*)\b/i;
+const gFinds=(o,text)=>{let t=String(text||"").replace(G_PRETEND," ").replace(G_PLAY," ");if(o.n===7&&!G_ACT.test(t))t=t.replace(G_PLACE," ");return o.re.test(t)};
 G_OBJ.forEach(o=>Object.defineProperty(o,"label",{get:()=>wordsOf("grant")["objective "+o.n]||""}));
 function gTextOfPlan(p){return [Object.values(p.fields||{}).join(" "),p.web?[p.web.focus,(p.web.branches||[]).map(b=>b.name+" "+b.materials).join(" "),p.web.questions].join(" "):""].join(" ")}
 // the director's choice for each observation or plan found, kept in the director's own grant record
@@ -12342,14 +12350,16 @@ function gEduItems(from,to){if(typeof gdn!=="undefined"&&gdn===null)loadGarden()
   // possible evidence from the Garden, harvests children gathered and small group garden work, found for objectives 5 and 7
   if(gdn&&gdn.ready&&Array.isArray(gdn.evidence))for(const g of gdn.evidence)if(g.date>=from&&g.date<=to)out.push({key:"g|"+g.id,kind:"g",x:g,ids:[g.id],at:parseIso(g.date).getTime(),text:g.text,garden:g.n});
   // an item is found for an objective by its own words, or when the director has already chosen for that objective
-  for(const it of out){it.found=G_OBJ.filter(o=>(o.n===7&&it.bin)||(it.kind==="g"?o.n===it.garden:o.re.test(it.text))).map(o=>o.n);
+  for(const it of out){it.found=G_OBJ.filter(o=>(o.n===7&&it.bin)||(it.kind==="g"?o.n===it.garden:gFinds(o,it.text))).map(o=>o.n);
     it.marks={};for(const o of G_OBJ){const m=gEduMarkIds(o.n,it.kind,it.ids);it.marks[o.n]=m;if(m!==null&&!it.found.includes(o.n))it.found.push(o.n)}
-    it.found.sort();it.pending=it.found.some(n=>it.marks[n]===null)}
+    it.found.sort();it.pending=it.found.some(n=>it.marks[n]===null);
+    // one TREE read as plainly not food education is set aside, out of the director's list, until she brings it back
+    if(it.pending&&it.kind!=="g"){const so=gEduSortOf(it.key);if(so&&so.not===true){it.pending=false;it.tree=true}}}
   return out.filter(it=>it.found.length).sort((a,b)=>b.at-a.at)}
 function gEducation(from,to){const items=gEduItems(from,to);
   // obs and plans are the confirmed ones, which count, one for each observation or plan. found holds everything the words found, for checking.
   return G_OBJ.map(o=>{const mine=items.filter(it=>it.found.includes(o.n)),pick=(k,f)=>mine.filter(it=>it.kind===k&&f(it)).map(it=>it.x);
-    return Object.assign({},o,{garden:pick("g",it=>it.marks[o.n]===true),obs:pick("o",it=>it.marks[o.n]===true),plans:pick("p",it=>it.marks[o.n]===true),foundObs:pick("o",()=>true),foundPlans:pick("p",()=>true),pending:mine.filter(it=>it.marks[o.n]===null).length})})}
+    return Object.assign({},o,{garden:pick("g",it=>it.marks[o.n]===true),obs:pick("o",it=>it.marks[o.n]===true),plans:pick("p",it=>it.marks[o.n]===true),foundObs:pick("o",()=>true),foundPlans:pick("p",()=>true),pending:mine.filter(it=>it.marks[o.n]===null&&!it.tree).length})})}
 // the observations and plans still to check, each counted once however many objectives or photos it has
 const gEduPending=(from,to)=>gEduItems(from,to).filter(it=>it.pending);
 // the ticks on a row. A confirmed item shows its marks, and one still to check starts from what the words suggest.
@@ -12361,21 +12371,29 @@ function gEduQuote(it,objs){const t=String(it.text||"").replace(/\s+/g," ").trim
     if(q.length>150){const k=Math.max(0,m.index-60);q=(k?"…":"")+t.slice(k,k+140).replace(/\s+\S*$/,"").trim()+"…"}return q}
   return t.length>140?t.slice(0,140).replace(/\s+\S*$/,"")+"…":t}
 const gEduWhy=it=>{const so=gEduSortOf(it.key);const objs=so&&so.objs&&so.objs.length?so.objs:it.found;return {objs,likely:!!(so&&so.likely),words:so&&so.why?so.why:gEduQuote(it,objs)}};
+/* The director's own choices teach the sorting (December 2, 2026). The newest items she marked Does not count and Counts
+   go with each reading as examples, in a few of the educator's own words. */
+function gEduLessons(){try{const L=((grantRecs.get("education")||{}).list)||{};const at=it=>Math.max(0,...G_OBJ.flatMap(o=>it.ids.map(id=>(L[gEduKey(o.n,it.kind,id)]||{}).at||0)));
+  const R=periodRange("all");const done=gEduItems(R.from,R.to).filter(it=>it.kind!=="g"&&!it.pending&&!it.tree).map(it=>({it,yes:G_OBJ.some(o=>it.marks[o.n]===true),at:at(it)})).sort((a,b)=>b.at-a.at);
+  const say=x=>"- "+gEduQuote(x.it,x.it.found).replace(/\s+/g," ").slice(0,150);const no=done.filter(x=>!x.yes).slice(0,10),yes=done.filter(x=>x.yes).slice(0,6);
+  if(!no.length&&!yes.length)return"";
+  return `\nThe director has already decided the ones below. Sort the new items the way she would.${no.length?"\nShe marked these Does not count.\n"+no.map(say).join("\n"):""}${yes.length?"\nShe marked these Counts.\n"+yes.map(say).join("\n"):""}`}catch(e){return""}}
 let gEduSorting=false,gEduSortOff=false;
 async function gEduSort(items){if(gEduSorting||gEduSortOff||!grantLoaded||!db||!isDirector()||VIEW_AS||!window.FP_HOSTED)return;
   const todo=items.filter(it=>it.pending&&!gEduSortOf(it.key)).slice(0,12);if(!todo.length)return;gEduSorting=true;
   const prompt=`These are observations and plans written by educators at a farm school for young children. For a Farm to School grant, decide for each one whether the educator's words show children doing hands-on food education under these objectives.
 ${G_OBJ.map(o=>o.n+". "+o.label+".").join("\n")}
 Mark likely true only when the words plainly show children doing it. A passing mention of food, a song or story about food, or something only planned for later is not likely.
+Mark plain_no true only when the words plainly show it is not food education at all, such as pretend cooking or pretend food, playdough, a play kitchen or mud kitchen, a drawing, painting or picture of food, or the garden or farm named only as the place where something else happened. When you are unsure, leave plain_no false.${gEduLessons()}
 For each, give quote, a few words copied exactly from that item's own text that show why, at most 20 words.
-Return a JSON object {"items":[{"n":1,"likely":true,"objectives":[5],"quote":"..."}]}, one entry for each item.
+Return a JSON object {"items":[{"n":1,"likely":true,"plain_no":false,"objectives":[5],"quote":"..."}]}, one entry for each item.
 
 ${todo.map((it,k)=>`${k+1}. ${it.kind==="o"?"Observation":"Plan"}. ${String(it.text).replace(/\s+/g," ").trim().slice(0,1500)}`).join("\n\n")}`;
   let res=[];try{const out=await sample.json(prompt,{modelTier:"default",cache:false,purpose:"food"});res=Array.isArray(out&&out.items)?out.items:[]}
   catch(e){gEduSortOff=true;gEduSorting=false;return}
   const patch={};todo.forEach((it,k)=>{const r=res.find(z=>Number(z&&z.n)===k+1)||{};const objs=[...new Set((r.objectives||[]).map(Number).filter(n=>[5,6,7].includes(n)))].sort();
     const q=String(r.quote||"").replace(/^["“]|["”]$/g,"").trim();const ok=q.length>3&&gEduNorm(it.text).includes(gEduNorm(q));
-    patch[it.key]={likely:!!r.likely&&objs.length>0&&ok,objs:objs.length?objs:it.found,why:ok?q:gEduQuote(it,objs.length?objs:it.found),at:Date.now()}});
+    patch[it.key]={not:r.plain_no===true&&!r.likely,likely:!!r.likely&&objs.length>0&&ok,objs:objs.length?objs:it.found,why:ok?q:gEduQuote(it,objs.length?objs:it.found),at:Date.now()}});
   if(!await gWrite("education",{sort:patch},{id:"education",list:{}}))gEduSortOff=true;gEduSorting=false;if(view==="grant")renderGrant();else if(view==="today")renderMain()}
 /* Today. New items reach the director in a small weekly batch, made on the first visit of each week from what was
    written before that Monday and not offered before, newest first. The count is separate observations and plans. */
@@ -12429,7 +12447,7 @@ function grantDoc(q){const {from,to}=periodRange(q);const lines=gLines(from,to);
     [...new Set(qq)].sort().forEach(x=>{const r=quarterRange(x);if(r.from<from||r.to>to)return;const ck=(grantRecs.get("q-"+x)||{}).checkin||{};const parts=[["progress","Progress"],["successes","Successes"],["challenges","Challenges"]].filter(([k])=>has(ck[k])).map(([k,l])=>l+". "+ck[k]);if(parts.length)blocks.push(dText(quarterName(x),parts.join("\n\n")))})}
   return {display:true,type:"report",acc:"smallgroup",title:"Farm to School grant, "+periodName(q),meta:[["Agreement",gSet().agreement],[isQuarter(q)?"Quarter":"Period",periodName(q)]],blocks}}
 
-function renderGrant(...a){const m=$("#main");if(m&&!window.TreeLazy_grant)m.innerHTML='<div class="empty"><span class="spin"></span> Opening</div>';return lazyLoad("grant","cc5ca946f9").then(()=>renderGrant(...a),()=>{if(m)m.innerHTML='<div class="empty">This page could not open. Check the connection and try again.</div>'})}
+function renderGrant(...a){const m=$("#main");if(m&&!window.TreeLazy_grant)m.innerHTML='<div class="empty"><span class="spin"></span> Opening</div>';return lazyLoad("grant","ca4a5d69bf").then(()=>renderGrant(...a),()=>{if(m)m.innerHTML='<div class="empty">This page could not open. Check the connection and try again.</div>'})}
 /* ---------- Where our food came from ----------
    A look back at a month's food for families, from the menus and the orders kept for the grant, never with prices. It
    prints as a sheet for the Kitchen Digest, as a large type sheet for a classroom wall, and as a section of the

@@ -63,7 +63,7 @@ test('food education items show and count once, sorted by the writing help, conf
   assert.strictEqual(sorted['o|kg1'].likely, true); assert.deepStrictEqual(sorted['o|kg1'].objs, [5]);
   assert.strictEqual(sorted['o|s1'].likely, false);
   assert.match(sorted['o|s1'].why, /song about apples/, 'a line not in the educator\'s words is replaced by their own');
-  assert.ok(!ai.asked.join('').includes('planted seeds'), 'what is already confirmed is not sent');
+  assert.ok(!/^\d+\. Observation\. [^\n]*planted seeds/m.test(ai.asked.join('\n')), 'what is already confirmed is not sent to be sorted, only as an example of her choices');
   const text = await p.innerText('[data-gsec=edu]');
   assert.match(text, /Likely counts, 1/); assert.match(text, /Check these, 2/);
   assert.strictEqual((await p.$$('[data-gedok]')).length, 3, 'each item once');

@@ -1235,3 +1235,7 @@ Three older tests failed early in a month and were corrected. The meetings test 
 ## Words written on a work sample (December 2, 2026)
 
 When TREE reads a work sample, in TREE or from Kaymbu, it also reads any other words an adult wrote on the page, often the child's own description (dictation). They go in What I noticed in quotation marks, after a Kaymbu caption when there is one. Words that cannot be read clearly are left out, never guessed. It is the same single reading as the name, date and medium. The test is in `test/s84-work-samples.test.js`.
+
+## A tighter filter for Farm to School food education (December 2, 2026)
+
+Food words in play no longer find an item. Playdough, a play or mud kitchen, pretend food and any sentence about pretending are left out before the words are looked for (`G_PLAY`, `G_PRETEND`), and the garden or the farm as a place finds an item only when the words also tell of growing, picking or tasting (`G_PLACE`, `G_ACT`, `gFinds`). The reading that sorts new items also marks the plain misses (`plain_no`), which go to a folded list named Set aside by TREE, with Bring back to check. Anything unsure still waits for the director. Her newest Counts and Does not count choices go with each reading as examples (`gEduLessons`). The test is in `test/s92-food-filter.test.js`.

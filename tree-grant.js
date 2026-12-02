@@ -27,7 +27,8 @@ const gEduTicksOf=it=>!it.pending?new Set(G_OBJ.filter(o=>it.marks[o.n]===true).
 async function gEduSet(list){const patch={},at=Date.now(),by=whoAmI();for(const [it,m] of list)for(const n of Object.keys(m))for(const id of it.ids)patch[gEduKey(n,it.kind,id)]={v:m[n],by,at};
   return gWrite("education",{list:patch},{id:"education",list:{}})}
 const gEduChoice=(it,yes)=>{const tk=gEduTicksOf(it);const m={};for(const o of G_OBJ)if(it.found.includes(o.n)||tk.has(o.n))m[o.n]=yes&&tk.has(o.n);return m};
-document.addEventListener("click",async e=>{const t=e.target.closest("[data-gedtick],[data-gedok],[data-gedno],[data-gedall]");if(!t||view!=="grant")return;e.stopImmediatePropagation();const d=t.dataset;const y=window.scrollY;
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-gedtick],[data-gedok],[data-gedno],[data-gedall],[data-gedback]");if(!t||view!=="grant")return;e.stopImmediatePropagation();const d=t.dataset;const y=window.scrollY;
+  if(d.gedback){const so=gEduSortOf(d.gedback);if(so&&await gWrite("education",{sort:{[d.gedback]:Object.assign({},so,{not:false,back:Date.now()})}},{id:"education",list:{}}))toast("Back in Check these.");renderGrant();window.scrollTo(0,y);return}
   if(d.gedall){const list=[...gEduLast.values()].filter(it=>it.pending&&gEduWhy(it).likely).map(it=>[it,gEduChoice(it,true)]);if(await gEduSet(list))toast(`${list.length} confirmed.`)}
   else if(d.gedtick){const k=d.gedtick.lastIndexOf("|"),it=gEduLast.get(d.gedtick.slice(0,k)),n=+d.gedtick.slice(k+1);if(!it)return;
     if(it.pending){const tk=new Set(gEduTicksOf(it));tk.has(n)?tk.delete(n):tk.add(n);gEduTicks.set(it.key,tk)}else await gEduSet([[it,{[n]:it.marks[n]!==true}]])}
@@ -116,14 +117,15 @@ function renderGrant0(){
   const conf=ed.reduce((n,o)=>n+o.obs.length+o.plans.length,0),pendI=items.filter(it=>it.pending);
   if(pendI.length)gEduSort(pendI);
   const likely=pendI.filter(it=>gEduWhy(it).likely),check=pendI.filter(it=>!gEduWhy(it).likely);
-  const counted=items.filter(it=>!it.pending&&G_OBJ.some(o=>it.marks[o.n]===true)),aside=items.filter(it=>!it.pending&&!G_OBJ.some(o=>it.marks[o.n]===true));
+  const counted=items.filter(it=>!it.pending&&G_OBJ.some(o=>it.marks[o.n]===true)),aside=items.filter(it=>!it.pending&&!it.tree&&!G_OBJ.some(o=>it.marks[o.n]===true)),treeAside=items.filter(it=>it.tree);
   const body=it=>it.kind==="g"?`<div class="item"><span class="nm">${esc(it.x.text)}<br><span class="cnt">From the Garden, ${esc(longDate(it.x.date))}</span></span></div>`:it.kind==="o"?momentMini(it.x):`<button class="item" data-open="${esc(it.x.id)}"><span class="nm">${esc(planTitle(it.x))}<br><span class="cnt">week of ${fmtDate(it.x.weekOf)}${it.x.classroom?", "+esc(it.x.classroom):""}</span></span></button>`;
   const andList=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
   const row=it=>{const w=gEduWhy(it);const tk=gEduTicksOf(it);
     return `<div class="gedu" style="display:block"><div style="min-width:0">${body(it)}</div>
       ${it.pending?`<div class="cnt" style="margin:4px 0">For ${andList(w.objs.map(String))}, “${esc(w.words)}”</div>`:""}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0">${G_OBJ.map(o=>`<button class="chip-btn" data-gedtick="${esc(it.key)}|${o.n}" aria-pressed="${tk.has(o.n)}" title="${esc(G_SHORT[o.n])}">${tk.has(o.n)?"✓ ":""}${o.n}. ${G_EDU_CHIP[o.n]}</button>`).join("")}</div>
-      ${it.pending?`<div class="actions" style="margin-top:4px"><button class="btn small" data-gedok="${esc(it.key)}">Counts</button><button class="btn small ghost" data-gedno="${esc(it.key)}">Does not count</button></div>`:""}</div>`};
+      ${it.pending?`<div class="actions" style="margin-top:4px"><button class="btn small" data-gedok="${esc(it.key)}">Counts</button><button class="btn small ghost" data-gedno="${esc(it.key)}">Does not count</button></div>`:""}
+      ${it.tree?`<div class="actions" style="margin-top:4px"><button class="btn small ghost" data-gedback="${esc(it.key)}">Bring back to check</button></div>`:""}</div>`};
   const per=ed.map(o=>`<div class="gstat"><b>${o.obs.length+o.plans.length}</b><span>${o.n}. ${esc(G_SHORT[o.n])}, ${o.obs.length} observation${o.obs.length===1?"":"s"} and ${o.plans.length} plan${o.plans.length===1?"":"s"}</span></div>`).join("");
   h+=`${gCardO("edu","Hands-on food education, objectives 5 to 7",conf+" confirmed"+(pendI.length?", "+pendI.length+" to check":""),pendI.length>0)}
     <div class="cnt" style="margin-bottom:8px">Found by food words in the educators' own observations and plans ${pw}. Each shows once, with a tick for each objective it meets. Only what you confirm is counted, once for each objective ticked, here and in the summaries.</div>
@@ -133,6 +135,7 @@ function renderGrant0(){
     ${check.length?`<h4 style="margin:14px 0 4px">Check these, ${check.length}</h4><div class="cnt">These mention food, cooking or the garden. Tick each objective it meets, then choose Counts or Does not count.</div>${gFold(check.map(row),8)}`:""}
     ${!pendI.length?`<div class="cnt" style="margin-top:10px">Nothing waiting to check ${pw}.</div>`:""}
     ${counted.length?`<details class="gmore" style="margin-top:10px"><summary class="linkbtn">Confirmed, ${counted.length}</summary><div class="cnt" style="margin:4px 0">Tap a tick to change what it counts for.</div>${gFold(counted.map(row),10)}</details>`:""}
+    ${treeAside.length?`<details class="gmore" style="margin-top:6px"><summary class="linkbtn">Set aside by TREE, ${treeAside.length}</summary><div class="cnt" style="margin:4px 0">TREE read these as plainly not food education, such as pretend cooking or playdough. Bring one back to check it, or tap a tick to count&nbsp;it.</div>${gFold(treeAside.map(row),10)}</details>`:""}
     ${aside.length?`<details class="gmore" style="margin-top:6px"><summary class="linkbtn">Marked Does not count, ${aside.length}</summary><div class="cnt" style="margin:4px 0">Tap a tick to count it after all.</div>${gFold(aside.map(row),10)}</details>`:""}
   </div></details>`;
 
