@@ -1223,3 +1223,11 @@ Observe TREE (`observe.html`) offers the same choices as the form in TREE once a
 `ideabank-fill.js` fills the empty places on the Idea bank cards from our own kept photos, in the nightly pass, once a day. For each card with fewer than four photos it finds matches with no reading (`matchScore`): a space or invitation photo whose kind of area or place is the card's name, then any observation with a photo whose words name the card. Work samples are left out. Only those matches are looked at, once each, by the quick reader, and a photo goes on when it fits the card and is sharp and well lit. What the reader said is kept in `staff/library/ideabank/photos.json` under `looked`, so no photo is paid for twice. A photo the director takes off a card is listed under `off` and is never put back on it. A night is capped at 40 looks. The director can ask `/api/ideabank/fill` what the fill would consider, with no reading, or run it.
 
 A card links to Our photos set to its area or place (See all our photos of this), and a photo in Our photos names the cards it is on. Tests `test/s90-ideabank-fill.test.js` and `test/s89-our-photos.test.js`.
+
+## Drafts and typed words across devices (December 2, 2026)
+
+Observe TREE marks its own copy of a draft once the draft has reached TREE. When TREE no longer has that draft, because its observation was kept or the draft was deleted on a computer, the phone lets its copy go the next time it opens or refreshes. A draft from before this was built carries no mark, so the phone asks `/api/observe/kept` whether its observation is already kept. A draft being typed on the phone right now is left alone.
+
+Words typed in a box and kept as a draft (Final remarks on Today, a note to families and the like) follow the person's record of kept words each time it changes. Words used or put aside on one device leave every other device, and leave the box when the box still shows them. Tests are in `test/s87-observe-many.test.js` and `test/s91-words-two-devices.test.js`.
+
+Three older tests failed early in a month and were corrected. The meetings test expected a team meeting further ahead than the four weeks TREE lists. The two mid-month note tests wrote about today's observations while TREE, before the 15th, rightly opens last month's note.

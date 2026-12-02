@@ -45,7 +45,8 @@ test('first Mondays, team meetings for each Class, a closure asked once, and nex
   assert.deepStrictEqual([...new Set(list.team.map(x => x.room))].sort(), ['North', 'South', 'West']);
   assert.ok(!teamDates('West').includes(fm), 'not on a closure');
   assert.ok(!teamDates('West').includes(second), 'not on the all-staff Monday');
-  assert.ok(teamDates('West').includes(third));
+  // TREE lists team meetings four weeks ahead, so the third Monday is checked only when it falls inside that stretch
+  if (third <= addDays(t0, 28)) assert.ok(teamDates('West').includes(third));
   assert.ok(list.team.every(x => new Date(x.date + 'T12:00:00Z').getUTCDay() === 1), 'only Mondays');
   const annList = (await g(ann, 'pd/list')).body;
   assert.deepStrictEqual([...new Set(annList.team.map(x => x.room))], ['West']);

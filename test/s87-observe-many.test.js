@@ -107,6 +107,21 @@ test('Several photos at once in Observe TREE', async t => {
     assert.deepStrictEqual(s.errors, []); await s.close();
   });
 
+  await t.test('a draft finished on another device is let go on the phone', async () => {
+    const s = await open('Ann'); const tok = (await fx.login('Ann', '1357')).token;
+    await s.p.fill('#f-noticed', 'Half written on the phone.'); await s.p.waitForTimeout(2500);
+    const d = await until(() => records('drafts').find(x => !x.deleted && x.form && x.form.noticed === 'Half written on the phone.'));
+    assert.ok(d, 'the draft reached TREE');
+    // a computer keeps it, which takes the draft out of the records
+    await fx.as(tok, '/api/write', { op: 'create', kind: 'notices', id: d.form.id, data: { id: d.form.id, noticed: 'Half written on the phone, finished on the computer.', wonder: '', by: 'Ann', at: Date.now(), week: '2026-11-30', classroom: 'West', children: [] } });
+    await s.p.evaluate(async () => { const idb = window.OBSERVE_TEST.idb; const ks = await idb.keys(); for (const k of ks) if (String(k).includes('|draft|') || String(k).includes('draft')) { const v = await idb.get(k); if (v && v.doc) { v.doc.updatedAt = Date.now() - 200000; await idb.set(k, v); } } });
+    await s.p.reload(); await s.p.waitForSelector('#f-noticed'); await s.p.waitForTimeout(2500);
+    assert.strictEqual(await s.p.inputValue('#f-noticed'), '', 'the form starts fresh');
+    assert.doesNotMatch(await s.p.textContent('#drafts'), /Half written/, 'the draft is gone from the phone');
+    assert.ok(!(await s.p.evaluate(() => window.OBSERVE_TEST.draftList())).some(x => x.id === '' + d.id + ''), 'the phone no longer holds it');
+    assert.deepStrictEqual(s.errors, []); await s.close();
+  });
+
   await t.test('one photo is added the way it always was', async () => {
     const s = await open('Ann');
     await s.p.setInputFiles('#f-photo', [three[0]]); await s.p.waitForSelector('figure.photo img');

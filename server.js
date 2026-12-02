@@ -3532,6 +3532,10 @@ async function handle(req, res) {
   // address for each draft's photos. A kitchen sign-in and a new hire are refused above. A sign-in used here that is
   // more than a week old is handed a fresh one, so a phone in regular use stays signed in. A passcode that was
   // changed or cleared, or an educator who has left, still ends the sign-in, since that is checked before this.
+  // Observe TREE asks which of the observations it still holds as drafts are already kept, so a phone lets go of a draft
+  // that was finished on another device (December 2, 2026)
+  if (path === '/api/observe/kept') { const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 200).map(String);
+    json(req, res, 200, { kept: ids.filter(id => { const r = store.recs.notices.get(id); return r && !r.deleted; }) }); return; }
   if (path === '/api/observe/boot') {
     const { classrooms, groups } = oneLists(); const k = nameKey(me.name);
     const ed = (Array.isArray(settingDoc('educators').names) ? settingDoc('educators').names : []).find(x => x && nameKey(x.name) === k);

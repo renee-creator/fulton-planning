@@ -56,13 +56,15 @@ test('Once the Family page is open, every parent address gets one email, or one 
   assert.strictEqual((await fx.as(dee, '/api/staff/newsletter/send', { subject: '', html: '<p>x</p>' })).status, 400);
 });
 
+// Before the 15th TREE opens the newsletter page on last month, as it should. These tests write about today's
+// observations, so they open this month's note by name (December 2, 2026).
 test('The mid-month note carries books with library and bookshop links, previewed before it goes', async t => {
   const b = await browser(); if (!b) { t.skip('Playwright is not installed here'); return; }
   const { fx, drive } = await setup(t, true);
   const br = await b.launch(); t.after(() => br.close());
   const s = await signedIn(fx, br, 'Dee', 'director-pass-1', 1100); t.after(() => s.close());
   s.p.on('dialog', d => d.accept());
-  await s.p.evaluate(() => { nlMode = 'mid'; goView('newsletter'); });
+  await s.p.evaluate(() => { nlMode = 'mid'; nlMonth = nlKey(new Date()); goView('newsletter'); });
   await s.p.waitForSelector('[data-nlstartmid]', { timeout: 15000 }); await s.p.click('[data-nlstartmid]');
   await s.p.waitForSelector('#nlbk option[value="staff/library/books/goats-in-the-hay.md"]', { timeout: 15000, state: 'attached' });
   assert.strictEqual(await s.p.$$eval('[data-nlfind]', xs => xs.length), 0, 'the note has no topics step');
@@ -111,7 +113,7 @@ test('The mid-month note drafts highlights, why each book fits, a note and a hom
   const br = await b.launch(); t.after(() => br.close());
   const s = await signedIn(fx, br, 'Dee', 'director-pass-1', 1100); t.after(() => s.close());
   s.p.on('dialog', d => d.accept());
-  await s.p.evaluate(() => { nlMode = 'mid'; goView('newsletter'); });
+  await s.p.evaluate(() => { nlMode = 'mid'; nlMonth = nlKey(new Date()); goView('newsletter'); });
   await s.p.waitForSelector('[data-nlstartmid]', { timeout: 15000 }); await s.p.click('[data-nlstartmid]');
   await s.p.click('[data-nlmhigh]'); await s.p.waitForSelector('[data-nlf="highlights.0.text"]', { timeout: 20000 });
   assert.strictEqual(await s.p.inputValue('[data-nlf="highlights.0.text"]'), 'The goats climbed the hay all week.');

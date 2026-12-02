@@ -1217,7 +1217,7 @@ async function boot(){
     // an observation changed, often by a reading TREE runs by itself, redraws the observation pages. It leaves the Educators
     // pages alone, so a PD module, Presenting or a growth page never starts over at the top while someone reads it (November 15, 2026)
     db.collection("notices").onSnapshot(snap=>{noticesSeen=true;const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v)m.set(d.id,v)});for(const r of draftMem.values())if(r.kind==="obs"&&r.doc)m.set(r.id,r.doc);notices=m;if(!window.__thumbAsked){window.__thumbAsked=true;setTimeout(()=>fillThumbs(),20000)}if(!document.activeElement?.closest?.("#main")&&!STAFF_VIEWS.includes(view))renderMain();else{try{evSync()}catch(e){}}},()=>{});
-    db.collection("drafts").onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v){v.id=v.id||d.id;m.set(d.id,v)}});drafts=m;if((view==="moments"||view==="today")&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
+    db.collection("drafts").onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v){v.id=v.id||d.id;m.set(d.id,v)}});drafts=m;try{awLoad()}catch(e){}if((view==="moments"||view==="today")&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
     db.collection("clips").onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v){v.id=v.id||d.id;m.set(d.id,v)}});clips=m;if(view==="settings"&&isDirector()&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
     db.collection("lens").onSnapshot(snap=>{let m={};snap.docs.forEach(d=>{if(d.id==="passages"){const v=d.data();if(v&&typeof v==="object")m=v}});lensPassages=m;if(view==="lens"&&!lensBusy&&!lensReadingNow&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
     db.collection("scans").onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v)m.set(d.id,v)});scans=m;if(((view==="threads"&&!scanBusy)||(view==="lens"&&!lensBusy)||(view==="moments"&&!mBusy))&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
@@ -4824,12 +4824,21 @@ const AW=new Map(),awPending=new Set();let awT=null,awLoaded=false;
 const awRecId=()=>{const n=String(whoAmI()||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");return n?"a-"+n:""};
 const awBox=el=>!!el&&!!el.id&&el.closest&&el.closest("#main")&&(AW_IDS.includes(el.id)||/^pkw-/.test(el.id));
 const awKey=el=>[view,currentId||"",view==="today"&&typeof tqOpen!=="undefined"?tqOpen:"",typeof inqId!=="undefined"&&inqId?inqId:"",el.id].join("|");
-function awLoad(){if(awLoaded||!me())return;const r=drafts.get(awRecId());if(!r)return;awLoaded=true;for(const [k,v] of Object.entries(r.words||{}))if(!AW.has(k)&&typeof v==="string")AW.set(k,v)}
+/* Words used on one device are let go on every device (December 2, 2026). This device follows the person's record of kept
+   words each time it changes. Words that left the record, because they were used or put aside on another device, leave
+   this device too and leave the box when the box still shows them. Words being typed here right now are left alone. */
+let awSeen={},awAt=0;
+function awLoad(){if(!me())return;const r=drafts.get(awRecId());if(!r){if(!awAt)awSeen={};return}
+  if((r.updatedAt||0)<awAt&&Date.now()-awAt<15000)return;awLoaded=true;const w=r.words||{};
+  for(const k of Object.keys(awSeen))if(!(k in w)&&AW.get(k)===awSeen[k]){const old=awSeen[k];AW.delete(k);
+    const m=$("#main");if(m)m.querySelectorAll("textarea,input").forEach(el=>{if(awBox(el)&&awKey(el)===k&&el!==document.activeElement&&el.value===old){el.value="";try{autoGrow(el)}catch(er){}}})}
+  for(const [k,v] of Object.entries(w))if(typeof v==="string"&&(!AW.has(k)||AW.get(k)===awSeen[k]))AW.set(k,v);
+  awSeen=Object.assign({},w)}
 function awSoon(){clearTimeout(awT);awT=setTimeout(awNow,1200)}
 function awNow(){clearTimeout(awT);awT=null;if(VIEW_AS||!db||!window.FP_HOSTED||!me())return;const id=awRecId();if(!id)return;
   const was=drafts.get(id),words=Object.fromEntries([...AW].filter(([,v])=>String(v).trim()));
   if(!Object.keys(words).length&&!was)return;
-  const doc={id,by:whoAmI(),kind:"words",words,updatedAt:Date.now()};drafts.set(id,doc);Promise.resolve(db.doc("drafts/"+id).set(doc)).catch(()=>{})}
+  const doc={id,by:whoAmI(),kind:"words",words,updatedAt:Date.now()};awAt=doc.updatedAt;awSeen=Object.assign({},words);drafts.set(id,doc);Promise.resolve(db.doc("drafts/"+id).set(doc)).catch(()=>{})}
 document.addEventListener("input",e=>{const el=e.target;if(VIEW_AS||!awBox(el))return;awLoad();AW.set(awKey(el),el.value);awSoon()},true);
 // a button pressed in the card that holds a kept box: what happens to the box on the next drawing says whether to let go
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#main button");if(!b||!AW.size)return;const card=b.closest("section,.card,.sugg,.binadd")||document;

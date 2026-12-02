@@ -200,7 +200,7 @@ async function start(){
 async function refresh(){
   const j=await api("/api/observe/boot",{});
   if(j.token){Auth.token=j.token;LS.set("fp-token",j.token)}
-  const first=!BOOT;BOOT=j;Auth.name=j.me;LS.set("fp-name",j.me);
+  const first=!BOOT;BOOT=j;Auth.name=j.me;LS.set("fp-name",j.me);sweepGone().catch(()=>{});
   try{LS.set("ot-boot",JSON.stringify(Object.assign({},j,{token:undefined,photos:{}})))}catch(e){}
   if(first)return;
   renderDrafts();if(F&&!formTouched())renderForm();
@@ -363,7 +363,7 @@ async function readyPhoto(file,id){
 async function saveDraftDoc(doc){
   doc.updatedAt=Date.now();await idb.set(K("draft",doc.id),{doc});
   const send=jclone(doc);for(const x of [send.form,...(send.form.siblings||[])])if(x.photo)delete x.photo.seq;
-  try{await api("/api/write",{op:"set",kind:"drafts",id:doc.id,data:send,dev:TAB})}catch(e){}
+  try{const j=await api("/api/write",{op:"set",kind:"drafts",id:doc.id,data:send,dev:TAB});await draftSent(doc.id,j)}catch(e){}
 }
 async function manyEach(){
   if(!many||many.busy)return;const files=many.files;many={files,busy:"Getting "+files.length+" photos ready"};part("#f-photoarea",photoHtml());
@@ -459,9 +459,31 @@ async function draftNow(){
   part("#f-remove",removeHtml());
   // the copy in TREE's drafts leaves out the mark this page keeps for a changed photo
   const send=jclone(doc);for(const x of [send.form,...(send.form.siblings||[])])if(x.photo)delete x.photo.seq;
-  try{await api("/api/write",{op:"set",kind:"drafts",id:doc.id,data:send,dev:TAB})}catch(e){}
+  try{const j=await api("/api/write",{op:"set",kind:"drafts",id:doc.id,data:send,dev:TAB});await draftSent(doc.id,j)}catch(e){}
   renderDrafts();
 }
+/* A draft finished on another device is let go here too (December 2, 2026). The phone's copy of a draft is marked once it
+   has reached TREE. When TREE no longer has that draft, because its observation was kept or the draft was deleted on a
+   computer, the phone lets its own copy go. One being written right now on this phone is left alone. */
+async function draftSent(id,j){const k=K("draft",id),v=await idb.get(k);
+  if(j&&j.kept){await draftGone(id,true);return}
+  if(v&&!v.sent){v.sent=1;await idb.set(k,v)}}
+async function draftGone(id,say1){const v=await idb.get(K("draft",id));const open=F&&F.draftId===id;
+  if(open&&F.typedHere)return false;
+  await idb.del(K("draft",id));
+  const wait=new Set((await waitingList()).flatMap(e=>e.docs.map(d=>d.id)));
+  if(v&&v.doc&&v.doc.form)for(const x of [v.doc.form,...(v.doc.form.siblings||[])])if(!wait.has(x.id)){await idb.del(K("blob",x.id));if(previews.has(x.id)){URL.revokeObjectURL(previews.get(x.id));previews.delete(x.id)}}
+  if(open){newForm();renderAll();if(say1)say("That one was already kept on another device.","",true)}
+  return true}
+async function sweepGone(){if(!BOOT||navigator.onLine===false)return;const have=new Set((BOOT.drafts||[]).map(d=>d.id)),old=[];let n=0;
+  for(const k of await idb.keys()){if(!String(k).startsWith(K("draft","")))continue;const v=await idb.get(k);const d=v&&v.doc;
+    if(!d||have.has(d.id)||Date.now()-(d.updatedAt||0)<90000)continue;
+    if(!v.sent){old.push(d);continue}
+    if(await draftGone(d.id,false))n++}
+  // one from before this was built carries no mark, so TREE is asked whether its observation is already kept
+  if(old.length){try{const j=await api("/api/observe/kept",{ids:old.map(d=>d.form&&d.form.id).filter(Boolean).slice(0,200)});const kept=new Set(j.kept||[]);
+    for(const d of old)if(d.form&&kept.has(d.form.id)&&await draftGone(d.id,false))n++}catch(e){}}
+  if(n)renderDrafts()}
 async function dropDraft(id){if(!id)return;await idb.del(K("draft",id));if(BOOT)BOOT.drafts=(BOOT.drafts||[]).filter(d=>d.id!==id);
   try{await api("/api/write",{op:"delete",kind:"drafts",id,dev:TAB})}catch(e){if(passing(e))await idb.set(K("gone",id),Date.now())}}
 // a draft opens into the form. One begun in TREE or made from a clip opens the same way.
@@ -646,7 +668,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.sg){sync();const on=groupsChosen(F.n).filter(x=>x!==t.dataset.sg);if(t.checked)on.push(t.dataset.sg);
     for(const x of all()){if(on.length){x.smallGroup=on[0];x.smallGroups=on}else{delete x.smallGroup;delete x.smallGroups}}t.closest(".tick").classList.toggle("on",t.checked);part("#f-kids",kidsHtml());draftSoon();return}
 });
-document.addEventListener("input",e=>{const t=e.target;if(t.tagName==="TEXTAREA"){grow(t);if(t.id==="f-noticed"||t.id==="f-wonder"){sync();draftSoon()}}});
+document.addEventListener("input",e=>{const t=e.target;if(t.tagName==="TEXTAREA"){grow(t);if(t.id==="f-noticed"||t.id==="f-wonder"){if(F)F.typedHere=1;sync();draftSoon()}}});
 document.addEventListener("toggle",e=>{const d=e.target;if(!d||!d.dataset)return;if(d.dataset.fold){d.open?otherOpen.add(d.dataset.fold):otherOpen.delete(d.dataset.fold)}if(d.id==="draftfold")draftsOpen=d.open},true);
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target&&(e.target.id==="g-code"||e.target.id==="g-name")){e.preventDefault();signIn()}if(e.key==="Enter"&&e.target&&e.target.id==="g-again"){e.preventDefault();setCode()}});
 setInterval(sendWaitingPhotos,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)sendWaitingPhotos()});
@@ -658,7 +680,7 @@ let looked=0;
 setInterval(async()=>{if(!BOOT||document.hidden)return;if((await waitingList()).length)pump();sendWaitingPhotos();if(clipLook>Date.now()&&Date.now()-looked>40000){looked=Date.now();refresh().catch(()=>{})}},10000);
 // the page itself is kept on the phone, so Observe TREE still opens without signal
 if("serviceWorker" in navigator&&!local)navigator.serviceWorker.register("sw.js").catch(()=>{});
-window.OBSERVE_TEST={pump,waitingList,draftList,sendWaitingPhotos,state:()=>({F,BOOT})};
+window.OBSERVE_TEST={idb,pump,waitingList,draftList,sendWaitingPhotos,state:()=>({F,BOOT})};
 start();
 })();
 </script>
