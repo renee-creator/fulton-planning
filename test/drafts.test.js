@@ -92,7 +92,11 @@ test('Drafts on the phone', async t => {
     assert.strictEqual(await noteShown(s.p), NOTE);
     await s.p.evaluate(() => { view = 'plans'; currentId = 'pdraft1'; renderNav(); renderMain(); });
     assert.strictEqual(await s.p.inputValue(`textarea[data-f="${f}"]`), 'The seed jars and a magnifier.');
-    await openForm(s.p);
+    // December 1, 2026. What was being written waits as a card at the top of Observations and never opens by itself
+    await s.p.evaluate(() => { view = 'moments'; currentId = null; renderNav(); renderMain(); });
+    await s.p.waitForSelector('[data-heldopen],[data-draftopen]', { state: 'attached' }); assert.strictEqual(await s.p.locator('#nf-noticed').count(), 0, 'the list shows, the form does not take over');
+    assert.match(await s.p.evaluate(() => document.querySelector('#main').textContent), /Tamsin sorted the seeds by size/);
+    await s.p.evaluate(() => document.querySelector('[data-heldopen],[data-draftopen]').click()); await s.p.waitForSelector('#nf-noticed');
     assert.strictEqual(await s.p.inputValue('#nf-noticed'), 'Tamsin sorted the seeds by size.');
     // signal is back
     await s.p.unroute('**/api/write'); await send(s.p);
