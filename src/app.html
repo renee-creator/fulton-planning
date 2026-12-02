@@ -781,6 +781,19 @@ body[data-sec="calendar"]{--acc:var(--marigold);--acc-soft:var(--marigold-soft)}
 .gstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:8px 0}.gstat{padding:10px 12px;border-radius:10px;background:var(--sky-soft,#eef4f7)}.gstat b{display:block;font-size:19px}.gstat span{font-size:12.5px;color:var(--ink-soft,#6b6b62)}
 .kitchen>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;min-height:32px}.kitchen>summary::-webkit-details-marker{display:none}
 /* a notice on Today folded to one closed line, its details and buttons inside (November 3, 2026) */
+.opgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.optile{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.optile .opimg{display:block;width:100%;padding:0;border:0;background:#f3f3f1;cursor:zoom-in}
+.optile .opimg img{display:block;width:100%;height:150px;object-fit:cover}
+.optile .opbody{padding:8px 10px}
+.opwords{font-size:14px;margin-top:4px;text-wrap:pretty}
+.optile .opacts{margin:6px 0 0;gap:10px;flex-wrap:wrap}
+.optile [aria-pressed="true"].linkbtn{font-weight:700}
+.opcmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.opcmp img{display:block;width:100%;max-height:520px;object-fit:contain;background:#f3f3f1;border-radius:8px}
+.opfilters .cnt{margin:8px 0 2px}.opfilters .cnt:first-child{margin-top:0}
+.pill.muted{opacity:.55}
+@media(max-width:560px){.opcmp{grid-template-columns:1fr}}
 .placechips .chip{font-size:12.5px;opacity:.85}.placefilter{margin:4px 0 0}
 .tfold>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;min-height:32px}.tfold>summary::-webkit-details-marker{display:none}.tfold>summary b::before{content:"\203A";display:inline-block;width:14px;color:var(--muted);transition:transform .15s}.tfold[open]>summary b::before{transform:rotate(90deg)}.tfold>summary b{font-size:16px}
 .kitchen>summary h3{font-size:17px;margin:0}.kitchen>summary h3::before{content:"\203A";display:inline-block;width:14px;color:var(--muted);transition:transform .15s}.kitchen[open]>summary h3::before{transform:rotate(90deg)}
@@ -9447,7 +9460,12 @@ function kidsAreaHtml(n){const ps=formPhotos(n);if(ps.length<2)return nfKidsHtml
    invitation. An invitation is also a provocation only when it grew from something observed, which an educator or the
    director marks by hand. TREE never marks it (November 19, 2026). */
 const isInvitation=n=>!!(n&&n.invitation);
-const setupLabel=n=>isInvitation(n)?(n.provocation?"Invitation, provocation":"Invitation"):sampleLabel(n);
+/* A photo of a space (December 1, 2026). An observation marked Classroom space (environment) is a photo of an area of the
+   environment with no child in it. It carries up to two kinds of area from the director's own list, as an invitation
+   can, and both are gathered under Our photos in the Idea bank, where an area can be followed over time. */
+const isSpace=n=>!!(n&&n.space);
+const obsAreas=n=>(n&&Array.isArray(n.areas)?n.areas:[]).map(String).filter(Boolean);
+const setupLabel=n=>isSpace(n)?"Classroom space"+(obsAreas(n).length?", "+obsAreas(n).join(" and ").toLowerCase():""):isInvitation(n)?(n.provocation?"Invitation, provocation":"Invitation"):sampleLabel(n);
 /* Work samples (November 30, 2026). A child's drawing or other work, scanned or photographed, is kept as an observation
    marked Work sample, with the medium it was made in, so it reaches the child's portfolio, Book and DRDP evidence like any
    other observation. Add work samples takes one scan or a stack. TREE reads the name and the date written on each page,
@@ -9532,9 +9550,10 @@ document.addEventListener("change",e=>{const t=e.target;if(!t)return;
   if(t.id==="nf-medium"&&noticeForm&&noticeForm.sample){noticeForm.sample.medium=t.value;return}});
 
 const KAYMBU_ASK_WHO=false;
-function nfSetupHtml(n){return `<div class="chips"><button class="chip ${n.invitation?"on":""}" data-nfsetup="invitation" type="button">Invitation</button>${n.invitation?`<button class="chip ${n.provocation?"on":""}" data-nfsetup="provocation" type="button">Provocation</button>`:""}<button class="chip ${n.sample?"on":""}" data-nfsetup="sample" type="button">Work sample</button></div>
+function nfSetupHtml(n){return `<div class="chips"><button class="chip ${n.invitation?"on":""}" data-nfsetup="invitation" type="button">Invitation</button>${n.invitation?`<button class="chip ${n.provocation?"on":""}" data-nfsetup="provocation" type="button">Provocation</button>`:""}<button class="chip ${n.sample?"on":""}" data-nfsetup="sample" type="button">Work sample</button><button class="chip ${n.space?"on":""}" data-nfsetup="space" type="button">Classroom space (environment)</button></div>
+  ${n.space||n.invitation?`<div class="cnt" style="margin-top:6px">Kind of area, up to two</div><div class="chips">${[...new Set([...AREAS,...obsAreas(n)])].map(a=>`<button class="chip ${obsAreas(n).includes(a)?"on":""}" data-nfarea="${esc(a)}" type="button">${esc(a)}</button>`).join("")}</div>`:""}
   ${n.sample?`<label class="cnt" style="display:flex;gap:8px;align-items:center;margin-top:6px">Medium<select id="nf-medium" style="width:auto"><option value="">Choose the medium</option>${[...new Set([...SAMPLE_MEDIA,n.sample.medium].filter(Boolean))].map(m=>`<option ${m===n.sample.medium?"selected":""}>${esc(m)}</option>`).join("")}</select></label>${n.sample.check?`<div class="hint warnline">${n.sample.written?`TREE read the name on the page as "${esc(n.sample.written)}". `:""}Check the child and the day, then keep&nbsp;it.</div>`:""}`:""}`}
-const nfInviteKidsHtml=()=>`<div class="cnt">No children are tagged on an invitation.</div>`;
+const nfInviteKidsHtml=()=>`<div class="cnt">${noticeForm&&noticeForm.space?"No children are tagged on a photo of a space.":"No children are tagged on an invitation."}</div>`;
 let nfMoreOpen=false;
 document.addEventListener("toggle",e=>{const d=e.target;if(d.classList&&d.classList.contains("nfmore"))nfMoreOpen=d.open},true);
 function noticeFormCard(){
@@ -9560,7 +9579,7 @@ function noticeFormCard(){
     <label class="fld-label">What I wonder<textarea id="nf-wonder" rows="2" placeholder="I wonder, educator notes or relevant context">${esc(n.wonder)}</textarea></label>
     <div class="actions" style="margin-top:2px;flex-wrap:wrap" role="group" aria-label="Class"><span class="cnt">Class</span>${CLASSROOMS.map(r=>`<label class="radio" style="display:inline-flex"><input type="checkbox" data-nfroomck="${esc(r)}" ${obsRoomsChosen(n).includes(r)?"checked":""}><span>${esc(r)}</span></label>`).join("")}</div>
     <div class="fld-label" id="nf-setup">${nfSetupHtml(n)}</div>
-    <div class="fld-label" id="nf-kids">${n.invitation?nfInviteKidsHtml():kidsAreaHtml(n)}</div>
+    <div class="fld-label" id="nf-kids">${n.invitation||n.space?nfInviteKidsHtml():kidsAreaHtml(n)}</div>
     ${ph||many?`<div class="actions" style="margin-top:0">${addBtn}<span class="cnt">Another photo of the same moment joins this observation.</span></div>`:""}
     ${(()=>{const day0=iso(new Date(editing&&n.at?n.at:Date.now())),set=(n.languages||[]).length+(n.projectId?1:0)+(n.threadId?1:0)+(n.bin?1:0)+(n.smallGroup?1:0)+(n.planId?1:0)+(n.day&&n.day!==day0?1:0);
       // the rest is optional, folded under More so Keep stays close on a phone. It opens by itself when something is set.
@@ -10025,10 +10044,14 @@ function noticesClick(t){
     if(did&&!nQueue.length)serverDraftEnd(did);
     if(view==="moments")renderMain();else renderAll();return true}
   if(t.dataset.nfsetup&&noticeForm){const n=noticeForm;
-    if(t.dataset.nfsetup==="sample"){if(n.sample)delete n.sample;else{n.sample={medium:""};delete n.invitation;delete n.provocation}}
-    else if(t.dataset.nfsetup==="invitation"){if(n.invitation){delete n.invitation;delete n.provocation}else{n.invitation=true;delete n.sample}}
+    if(t.dataset.nfsetup==="sample"){if(n.sample)delete n.sample;else{n.sample={medium:""};delete n.invitation;delete n.provocation;delete n.space}}
+    else if(t.dataset.nfsetup==="invitation"){if(n.invitation){delete n.invitation;delete n.provocation}else{n.invitation=true;delete n.sample;delete n.space}}
+    else if(t.dataset.nfsetup==="space"){if(n.space)delete n.space;else{n.space=true;delete n.sample;delete n.invitation;delete n.provocation}}
     else if(n.invitation){if(n.provocation)delete n.provocation;else n.provocation=true}
-    const a=$("#nf-setup");if(a)a.innerHTML=nfSetupHtml(n);const k=$("#nf-kids");if(k)k.innerHTML=n.invitation?nfInviteKidsHtml():kidsAreaHtml(n);return true}
+    const a=$("#nf-setup");if(a)a.innerHTML=nfSetupHtml(n);const k=$("#nf-kids");if(k)k.innerHTML=n.invitation||n.space?nfInviteKidsHtml():kidsAreaHtml(n);obsDraftSoon();return true}
+  if(t.dataset.nfarea&&noticeForm){const n=noticeForm,v=t.dataset.nfarea,a=obsAreas(n);
+    if(a.includes(v))n.areas=a.filter(x=>x!==v);else if(a.length>=2){toast("Up to two kinds of area.");return true}else n.areas=[...a,v];
+    const el=$("#nf-setup");if(el)el.innerHTML=nfSetupHtml(n);obsDraftSoon();return true}
   if(t.dataset.nfkid&&noticeForm){const tgt=t.dataset.nfph!=null?formPhotos(noticeForm)[+t.dataset.nfph]:noticeForm;if(!tgt)return true;const a=tgt.children||(tgt.children=[]);const i=a.indexOf(t.dataset.nfkid);i>=0?a.splice(i,1):a.push(t.dataset.nfkid);t.classList.toggle("on");return true}
   if(t.dataset.nfkidsnamed&&noticeForm){noticeForm.noticed=$("#nf-noticed")?.value||noticeForm.noticed;const a=noticeForm.children||(noticeForm.children=[]);for(const c of kidsAt().filter(c=>!noticeForm.classroom||c.classroom===noticeForm.classroom))if(new RegExp("(^|[^A-Za-z])"+c.first+"(?![A-Za-z])").test(noticeForm.noticed||"")&&!a.includes(c.id))a.push(c.id);const el=$("#nf-kids");if(el)el.innerHTML=nfKidsHtml(noticeForm);return true}
   if(t.dataset.nflang&&noticeForm){const v=t.dataset.nflang,a=noticeForm.languages||(noticeForm.languages=[]);const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v);t.classList.toggle("on");return true}
@@ -10036,9 +10059,10 @@ function noticesClick(t){
   if(t.id==="nf-save"){const n=noticeForm;n.noticed=($("#nf-noticed")?.value||"").trim();n.wonder=($("#nf-wonder")?.value||"").trim();
     if(n.sample){const m=$("#nf-medium");if(m)n.sample.medium=m.value}
     if(n.sample&&n.photo&&!(n.children||[]).length){toast("Choose the child whose work this is.");return true}
-    if(!n.noticed&&!n.invitation&&!(n.sample&&n.photo)){toast("Write what you noticed first.");return true}
+    if(!n.noticed&&!n.invitation&&!(n.space&&n.photo)&&!(n.sample&&n.photo)){toast("Write what you noticed first.");return true}
     if(n.sample){delete n.sample.check;delete n.sample.written}
-    if(n.invitation){n.children=[];for(const s of n.siblings||[])s.children=[]}else delete n.provocation
+    if(n.invitation||n.space){n.children=[];for(const s of n.siblings||[])s.children=[]}
+    if(!n.invitation)delete n.provocation;if(!n.invitation&&!n.space)delete n.areas
     if(VIEW_AS){noticeForm=null;renderAll();toast("Nothing is saved while you see TREE as "+VIEW_AS.name+".");return true}
     if(!me()){needName();return true}
     if(!formStored(n)){toast("The photo is still being kept. Wait a moment.");return true}
@@ -10061,7 +10085,8 @@ function noticesClick(t){
     sibs.forEach((s,i)=>{const had=notices.get(s.id);
       for(const k of ["noticed","wonder","classroom","projectId","threadId","group"])s[k]=n[k]||"";
       s.languages=[...(n.languages||[])];if(n.bin)s.bin=n.bin;else delete s.bin;
-      for(const k of ["invitation","provocation"])if(n[k])s[k]=true;else delete s[k];
+      for(const k of ["invitation","provocation","space"])if(n[k])s[k]=true;else delete s[k];
+      if(obsAreas(n).length)s.areas=[...obsAreas(n)];else delete s.areas;
       if(had){s.by=s.by||had.by||n.by;s.at=had.at&&iso(new Date(had.at))===iso(new Date(n.at))?had.at:n.at+i+1;s.editedBy=whoAmI();s.editedAt=Date.now()}else{s.by=n.by;s.at=n.at+i+1}
       s.week=n.week;
       if(s.photo)s.photo={id:s.photo.id||"",w:s.photo.w,h:s.photo.h,...(s.photo.thumb?{thumb:s.photo.thumb}:{}),...(s.photo.data?{data:s.photo.data}:{}),...(s.photo.pending?{pending:true}:{})};

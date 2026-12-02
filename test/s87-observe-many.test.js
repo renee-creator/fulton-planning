@@ -72,6 +72,18 @@ test('Several photos at once in Observe TREE', async t => {
     assert.deepStrictEqual(s.errors, []); await s.close();
   });
 
+  await t.test('a photo of a space is kept with its kind of area, no child and no words', async () => {
+    const s = await open('Ann');
+    assert.strictEqual(await s.p.locator('#f-spacechip').count(), 0, 'the choice shows once there is a photo');
+    await s.p.setInputFiles('#f-photo', [three[0]]); await s.p.waitForSelector('#f-spacechip');
+    await s.p.click('#f-spacechip'); await s.p.waitForSelector('[data-area]');
+    assert.strictEqual(await s.p.locator('#f-kidsgrp').isHidden(), true);
+    await s.p.click('[data-area="Block area"]'); await s.p.click('#f-keep');
+    const kept = await until(() => records('notices').find(n => !n.deleted && n.space === true));
+    assert.ok(kept, 'kept with no words'); assert.deepStrictEqual(kept.areas, ['Block area']); assert.deepStrictEqual(kept.children || [], []); assert.ok(kept.photo && kept.photo.id);
+    assert.deepStrictEqual(s.errors, []); await s.close();
+  });
+
   await t.test('one photo is added the way it always was', async () => {
     const s = await open('Ann');
     await s.p.setInputFiles('#f-photo', [three[0]]); await s.p.waitForSelector('figure.photo img');

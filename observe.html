@@ -278,12 +278,19 @@ function renderForm(){
     <label class="fld">What I noticed<textarea id="f-noticed" rows="3" placeholder="What happened, and what children did or said">${esc(n.noticed)}</textarea></label>
     <label class="fld">What I wonder<textarea id="f-wonder" rows="2" placeholder="I wonder, educator notes or relevant context">${esc(n.wonder)}</textarea></label>
     <div class="grp" role="group" aria-label="Class"><div class="t">Class</div><div class="ticks">${BOOT.classrooms.map(r=>`<label class="tick ${rooms.includes(r)?"on":""}"><input type="checkbox" data-room="${esc(r)}" ${rooms.includes(r)?"checked":""}><span>${esc(r)}</span></label>`).join("")}</div></div>
-    <div class="grp"><div class="t">Children in this observation, optional</div><div id="f-kids">${kidsHtml()}</div></div>
+    <div id="f-space">${spaceHtml()}</div>
+    <div class="grp" id="f-kidsgrp"${F.n.space?" hidden":""}><div class="t">Children in this observation, optional</div><div id="f-kids">${kidsHtml()}</div></div>
     <div id="f-groups">${groupsHtml()}</div>
     <button class="keep" id="f-keep" type="button">Keep this observation</button>
     <div id="f-remove" style="margin-top:8px">${removeHtml()}</div>`;
   for(const t of document.querySelectorAll("#form textarea"))grow(t);
 }
+// A photo of a space (December 1, 2026). It is kept with no child tagged, with up to two kinds of area from the school's list.
+const AREAS0=["Writing center","Block area","Dramatic play","Art","Reading area","Cozy corner","Science and discovery","Sensory table","Math and manipulatives","Music and movement","Light table","Loose parts","Meeting area"];
+const areaList=()=>(BOOT&&Array.isArray(BOOT.areas)&&BOOT.areas.length?BOOT.areas:AREAS0);
+function spaceHtml(){const n=F.n;if(!n.photo)return"";const ar=Array.isArray(n.areas)?n.areas:[];
+  return `<div class="grp"><div class="t">A photo of a space, with no child in it</div><button class="chip${n.space?" on":""}" type="button" id="f-spacechip" aria-pressed="${!!n.space}">Classroom space (environment)</button>
+    ${n.space?`<div class="t" style="margin-top:10px">Kind of area, up to two</div><div class="chips">${[...new Set([...areaList(),...ar])].map(a=>`<button class="chip${ar.includes(a)?" on":""}" type="button" data-area="${esc(a)}" aria-pressed="${ar.includes(a)}">${esc(a)}</button>`).join("")}</div>`:""}</div>`}
 function removeHtml(){if(!formTouched())return"";
   return removeAsk?`<span class="cnt">Remove this draft and its photo?</span> <button class="link" type="button" id="f-rmyes">Yes, remove it</button> <button class="link" type="button" id="f-rmno" style="margin-left:14px">No, keep it</button>`
     :`<button class="link" type="button" id="f-rm">Start over without keeping</button>`}
@@ -485,7 +492,8 @@ async function renderDrafts(){
 /* ---------- keeping ---------- */
 async function keep(){
   sync();const n=F.n;n.noticed=String(n.noticed||"").trim();n.wonder=String(n.wonder||"").trim();
-  if(!n.noticed){say("Write what you noticed first.","bad");const t=$("#f-noticed");if(t)t.focus();return}
+  if(n.space){for(const x of all())x.children=[]}else{delete n.areas}
+  if(!n.noticed&&!(n.space&&n.photo)){say("Write what you noticed first.","bad");const t=$("#f-noticed");if(t)t.focus();return}
   clearTimeout(draftT);draftT=null;
   const today=iso(new Date());const day=n.day&&/^\d{4}-\d{2}-\d{2}$/.test(n.day)&&n.day<=today?n.day:"";
   // a clip's observation keeps the time the clip was taken. Any other is kept now, or on the day set on its draft in TREE.
@@ -494,6 +502,7 @@ async function keep(){
   const sibs=F.sibs;if(!sibs.length&&n.group)delete n.group;
   const strip=x=>{for(const k of ["day","fromClaude","pick","siblings","draftId","restored","photoError"])delete x[k]};
   sibs.forEach((s,i)=>{for(const k of ["noticed","wonder","classroom","projectId","threadId","group"])s[k]=n[k]||"";
+    if(n.space){s.space=true;if(n.areas)s.areas=[...n.areas]}else{delete s.space;delete s.areas}
     if(n.classrooms)s.classrooms=[...n.classrooms];if(n.smallGroup){s.smallGroup=n.smallGroup;s.smallGroups=[...(n.smallGroups||[n.smallGroup])]}else{delete s.smallGroup;delete s.smallGroups}
     if(!(s.children||[]).length&&(n.children||[]).length)s.children=[...n.children];
     s.languages=[...(n.languages||[])];if(n.bin)s.bin=n.bin;else delete s.bin;s.by=n.by;s.at=n.at+i+1;s.week=n.week;strip(s)});
@@ -584,6 +593,11 @@ document.addEventListener("click",e=>{
   if(t.id==="g-set"){setCode();return}
   if(t.id==="f-keep"){keep();return}
   if(t.id==="f-nophoto"){noPhoto();return}
+  if(t.id==="f-spacechip"){sync();const n=F.n;if(n.space){delete n.space;delete n.areas}else{n.space=true;for(const x of all())x.children=[]}
+    part("#f-space",spaceHtml());const g=$("#f-kidsgrp");if(g)g.hidden=!!n.space;part("#f-kids",kidsHtml());draftSoon(200);return}
+  if(t.dataset.area&&F){const n=F.n,v=t.dataset.area,a=Array.isArray(n.areas)?n.areas:[];
+    if(a.includes(v))n.areas=a.filter(x=>x!==v);else if(a.length>=2){say("Up to two kinds of area.","",true);return}else n.areas=[...a,v];
+    part("#f-space",spaceHtml());draftSoon(200);return}
   if(t.id==="f-each"){manyEach();return}
   if(t.id==="f-one"){manyOne();return}
   if(t.id==="f-manyno"){many=null;part("#f-photoarea",photoHtml());return}
