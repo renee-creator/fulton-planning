@@ -59,6 +59,19 @@ test('Several photos at once in Observe TREE', async t => {
     assert.deepStrictEqual(s.errors, []); await s.close();
   });
 
+  await t.test('photos the server did not take at first are sent again without the page being opened again', async () => {
+    const s = await open('Ann');
+    await s.p.evaluate(() => { const real = window.setInterval; window.TEST_TICK = () => window.OBSERVE_TEST.sendWaitingPhotos(); });
+    let block = true; await s.p.route('**/api/original', r => block ? r.abort() : r.continue());
+    await s.p.setInputFiles('#f-photo', three); await s.p.click('#f-each'); await s.p.waitForSelector('#f-stack');
+    await s.p.waitForTimeout(1500);
+    const waiting = () => records('drafts').filter(d => d.stack && !d.deleted && d.form.photo && d.form.photo.id).length;
+    const before = waiting();
+    block = false; await s.p.evaluate(() => window.TEST_TICK());
+    assert.ok(await until(() => waiting() >= before + 2), 'the two waiting photos reach TREE on a later try');
+    assert.deepStrictEqual(s.errors, []); await s.close();
+  });
+
   await t.test('one photo is added the way it always was', async () => {
     const s = await open('Ann');
     await s.p.setInputFiles('#f-photo', [three[0]]); await s.p.waitForSelector('figure.photo img');

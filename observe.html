@@ -120,7 +120,9 @@ async function api(path,body,retried){
   if(!Auth.token&&path!=="/login")throw {code:"session_expired",message:"Sign in to keep going."};
   let r;const payload=JSON.stringify(body||{});
   const keepalive=document.visibilityState==="hidden"&&payload.length<60000;
-  try{r=await fetch(SERVER+path,{method:"POST",keepalive,headers:{"Content-Type":"application/json",...(Auth.token&&path!=="/login"?{Authorization:"Bearer "+Auth.token}:{})},body:payload})}
+  // a request the server never answers is given up after two minutes, so what is waiting can be tried again
+  const signal=typeof AbortSignal!=="undefined"&&AbortSignal.timeout&&!keepalive?AbortSignal.timeout(120000):undefined;
+  try{r=await fetch(SERVER+path,{method:"POST",keepalive,signal,headers:{"Content-Type":"application/json",...(Auth.token&&path!=="/login"?{Authorization:"Bearer "+Auth.token}:{})},body:payload})}
   catch(e){throw {code:"unavailable",message:"The TREE server could not be reached."}}
   let j={};try{j=await r.json()}catch(e){}
   // one refused request never signs anyone out. It is asked once more with the newest sign-in on this phone.
@@ -382,9 +384,10 @@ async function manyOne(){
   for(const x of all())storePhoto(x).then(ok=>{if(ok)draftSoon(200)});
 }
 // photos of drafts that are not open are sent as soon as there is signal, and each draft then goes to TREE with its photo
-let sendingWaiting=false;
+// tried again every half minute and whenever Observe TREE comes back to the front, until every photo has gone
+let sendingWaiting=false,sendingSince=0;
 async function sendWaitingPhotos(){
-  if(sendingWaiting||!BOOT||!Auth.token||navigator.onLine===false)return;sendingWaiting=true;
+  if((sendingWaiting&&Date.now()-sendingSince<240000)||!BOOT||!Auth.token||navigator.onLine===false)return;sendingWaiting=true;sendingSince=Date.now();
   try{for(const k of await idb.keys()){if(!String(k).startsWith(K("draft","")))continue;const v=await idb.get(k);const d=v&&v.doc;
     if(!d||!d.form||!d.stack||(F&&F.draftId===d.id))continue;
     const f=d.form;if(f.photo&&!f.photo.id){if(!(await idb.get(K("blob",f.id))))continue;const ok=await storePhoto(f);if(!ok)continue;
@@ -608,6 +611,7 @@ document.addEventListener("change",e=>{
 document.addEventListener("input",e=>{const t=e.target;if(t.tagName==="TEXTAREA"){grow(t);if(t.id==="f-noticed"||t.id==="f-wonder"){sync();draftSoon()}}});
 document.addEventListener("toggle",e=>{const d=e.target;if(!d||!d.dataset)return;if(d.dataset.fold){d.open?otherOpen.add(d.dataset.fold):otherOpen.delete(d.dataset.fold)}if(d.id==="draftfold")draftsOpen=d.open},true);
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target&&(e.target.id==="g-code"||e.target.id==="g-name")){e.preventDefault();signIn()}if(e.key==="Enter"&&e.target&&e.target.id==="g-again"){e.preventDefault();setCode()}});
+setInterval(sendWaitingPhotos,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)sendWaitingPhotos()});
 window.addEventListener("online",()=>{pump();sendWaitingPhotos();if(BOOT)refresh().catch(()=>{})});
 window.addEventListener("offline",()=>renderWaiting());
 document.addEventListener("visibilitychange",()=>{if(document.hidden){if(draftT)draftNow()}else if(BOOT){pump();refresh().catch(()=>{})}});
