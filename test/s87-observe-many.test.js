@@ -11,7 +11,7 @@ const three = ['a.jpg', 'b.jpg', 'c.jpg'].map(name => ({ name, mimeType: 'image/
 test('Several photos at once in Observe TREE', async t => {
   const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
   const fx = await start({ more: put => {
-    put('settings/program.json', { id: 'program', classrooms: ['West', 'North', 'South'], groups: [] });
+    put('settings/program.json', { id: 'program', classrooms: ['West', 'North', 'South'], groups: [], places: ['Piazza', 'Garden'], areas: ['Block area', 'Mud kitchen'] });
     put('children/c1.json', { first: 'Lark', last: 'Oneill', classroom: 'West', status: 'active' }); } });
   const b = await chromium.launch();
   t.after(async () => { await b.close(); await fx.stop(); });
@@ -74,13 +74,36 @@ test('Several photos at once in Observe TREE', async t => {
 
   await t.test('a photo of a space is kept with its kind of area, no child and no words', async () => {
     const s = await open('Ann');
-    assert.strictEqual(await s.p.locator('#f-spacechip').count(), 0, 'the choice shows once there is a photo');
-    await s.p.setInputFiles('#f-photo', [three[0]]); await s.p.waitForSelector('#f-spacechip');
-    await s.p.click('#f-spacechip'); await s.p.waitForSelector('[data-area]');
+    assert.strictEqual(await s.p.locator('[data-setup]').count(), 0, 'the choices show once there is a photo');
+    await s.p.setInputFiles('#f-photo', [three[0]]); await s.p.waitForSelector('[data-setup="space"]');
+    await s.p.click('[data-setup="space"]'); await s.p.waitForSelector('[data-area]');
+    assert.deepStrictEqual(await s.p.$$eval('[data-area]', els => els.map(e => e.dataset.area)), ['Block area', 'Mud kitchen'], 'the school\'s own list of areas');
     assert.strictEqual(await s.p.locator('#f-kidsgrp').isHidden(), true);
     await s.p.click('[data-area="Block area"]'); await s.p.click('#f-keep');
     const kept = await until(() => records('notices').find(n => !n.deleted && n.space === true));
     assert.ok(kept, 'kept with no words'); assert.deepStrictEqual(kept.areas, ['Block area']); assert.deepStrictEqual(kept.children || [], []); assert.ok(kept.photo && kept.photo.id);
+    assert.deepStrictEqual(s.errors, []); await s.close();
+  });
+
+  await t.test('an invitation from the piazza is kept with its place and area, and a work sample asks for the child', async () => {
+    const s = await open('Ann');
+    await s.p.setInputFiles('#f-photo', [three[0]]); await s.p.waitForSelector('[data-setup="invitation"]');
+    assert.deepStrictEqual(await s.p.$$eval('[data-setup]', els => els.map(e => e.dataset.setup)), ['invitation', 'sample', 'space'], 'the same choices as TREE');
+    await s.p.click('[data-setup="invitation"]'); await s.p.waitForSelector('[data-setup="provocation"]');
+    await s.p.click('[data-setup="provocation"]'); await s.p.click('[data-area="Mud kitchen"]'); await s.p.click('[data-place="Piazza"]');
+    assert.strictEqual(await s.p.locator('#f-kidsgrp').isHidden(), true);
+    await s.p.click('#f-keep');
+    const inv = await until(() => records('notices').find(n => !n.deleted && n.invitation === true));
+    assert.ok(inv, 'kept with no words'); assert.strictEqual(inv.provocation, true); assert.deepStrictEqual(inv.areas, ['Mud kitchen']); assert.deepStrictEqual(inv.place, ['Piazza']); assert.ok(inv.placeSet && inv.placeSet.by === 'Ann');
+    await s.p.waitForTimeout(2500);
+    assert.deepStrictEqual(records('notices').find(n => n.id === inv.id).place, ['Piazza'], 'a place chosen by hand is not read again');
+    // a work sample
+    await s.p.setInputFiles('#f-photo', [three[1]]); await s.p.waitForSelector('[data-setup="sample"]');
+    await s.p.click('[data-setup="sample"]'); await s.p.selectOption('#f-medium', 'Clay'); await s.p.click('#f-keep');
+    await s.p.waitForTimeout(500); assert.strictEqual(records('notices').filter(n => !n.deleted && n.sample).length, 0, 'not kept until the child is chosen');
+    await s.p.click('[data-kid]'); await s.p.click('#f-keep');
+    const smp = await until(() => records('notices').find(n => !n.deleted && n.sample));
+    assert.ok(smp); assert.strictEqual(smp.sample.medium, 'Clay'); assert.strictEqual(smp.children.length, 1);
     assert.deepStrictEqual(s.errors, []); await s.close();
   });
 

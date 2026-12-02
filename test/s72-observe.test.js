@@ -37,7 +37,7 @@ test('Observe TREE', async t => {
   await t.test('the server hands over the form\'s lists and the educator\'s own drafts, and nothing else', async () => {
     const ann = await fx.login('Ann', '1357');
     const r = await fx.as(ann.token, '/api/observe/boot'); assert.strictEqual(r.status, 200);
-    assert.deepStrictEqual(Object.keys(r.body).sort(), ['children', 'classrooms', 'clips', 'director', 'drafts', 'groups', 'me', 'photos', 'room']);
+    assert.deepStrictEqual(Object.keys(r.body).sort(), ['children', 'classrooms', 'clips', 'director', 'drafts', 'groups', 'me', 'photos', 'places', 'room']);
     assert.deepStrictEqual(r.body.classrooms, ['West', 'North', 'South']); assert.strictEqual(r.body.room, 'West'); assert.strictEqual(r.body.me, 'Ann');
     // first names with a last initial, the class and the small group. No withdrawn child, and nothing else from a child's record.
     assert.deepStrictEqual(r.body.children, [{ id: 'c3', first: 'Finch', last: 'M', classroom: 'North', group: 'Iris' }, { id: 'c1', first: 'Lark', last: 'O', classroom: 'West', group: 'Poppy' }, { id: 'c2', first: 'Wren', last: 'H', classroom: 'West', group: '' }]);

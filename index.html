@@ -5414,7 +5414,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="0e76bcdcf9ff";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="50175e66e5b4";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -11450,6 +11450,18 @@ const KAYMBU_ASK_WHO=false;
 function nfSetupHtml(n){return `<div class="chips"><button class="chip ${n.invitation?"on":""}" data-nfsetup="invitation" type="button">Invitation</button>${n.invitation?`<button class="chip ${n.provocation?"on":""}" data-nfsetup="provocation" type="button">Provocation</button>`:""}<button class="chip ${n.sample?"on":""}" data-nfsetup="sample" type="button">Work sample</button><button class="chip ${n.space?"on":""}" data-nfsetup="space" type="button">Classroom space (environment)</button></div>
   ${n.space||n.invitation?`<div class="cnt" style="margin-top:6px">Kind of area, up to two</div><div class="chips">${[...new Set([...AREAS,...obsAreas(n)])].map(a=>`<button class="chip ${obsAreas(n).includes(a)?"on":""}" data-nfarea="${esc(a)}" type="button">${esc(a)}</button>`).join("")}</div>`:""}
   ${n.sample?`<label class="cnt" style="display:flex;gap:8px;align-items:center;margin-top:6px">Medium<select id="nf-medium" style="width:auto"><option value="">Choose the medium</option>${[...new Set([...SAMPLE_MEDIA,n.sample.medium].filter(Boolean))].map(m=>`<option ${m===n.sample.medium?"selected":""}>${esc(m)}</option>`).join("")}</select></label>${n.sample.check?`<div class="hint warnline">${n.sample.written?`TREE read the name on the page as "${esc(n.sample.written)}". `:""}Check the child and the day, then keep&nbsp;it.</div>`:""}`:""}`}
+/* The place, chosen on the form (December 2, 2026). Where an observation happened is chosen while it is written, from the
+   site's places, up to four, the same list Change the place uses on a kept observation. A place chosen by hand is kept
+   and TREE never reads it again. For an invitation or a photo of a space the places show open. */
+let nfPlaceOpen=false;
+function nfPlaceLoad(){if(placeList||!window.FP_API)return;
+  (placeListing||(placeListing=window.FP_API("/api/notices/place",{}).then(j=>{placeList=j.places||[]}))).then(()=>{const el=$("#nf-place");if(el&&noticeForm)el.innerHTML=nfPlaceHtml(noticeForm)}).catch(()=>{placeListing=null;const el=$("#nf-place");if(el)el.innerHTML=`<div class="cnt">The places could not be read. Check your connection.</div>`})}
+function nfPlaceHtml(n){if(typeof isKitchenUser==="function"&&isKitchenUser())return"";const ps=obsPlaces(n),open=nfPlaceOpen||n.invitation||n.space;
+  if(!open)return `<div class="cnt">Place${ps.length?", "+esc(ps.join(", ")):""} <button class="linkbtn" type="button" data-nfplaceopen="1">${ps.length?"Change the place":"Add a place"}</button></div>`;
+  if(!placeList){nfPlaceLoad();return `<div class="cnt"><span class="spin"></span> Reading the places</div>`}
+  return `<div class="cnt">Where this happened, up to four</div><div class="chips">${[...new Set([...placeList,...ps])].map(x=>`<button type="button" class="chip ${ps.includes(x)?"on":""}" aria-pressed="${ps.includes(x)}" data-nfplace="${esc(x)}">${esc(x)}</button>`).join("")}</div>`}
+// a place chosen on the form for an observation already kept goes through Change the place, which the server guards
+function nfPlaceSend(ids,place){if(!window.FP_API)return;for(const id of ids)window.FP_API("/api/notices/place",{id,place}).then(j=>{const k=notices.get(id);if(k){k.place=j.place;k.placeSet=j.placeSet}obsIdx=null}).catch(()=>{})}
 const nfInviteKidsHtml=()=>`<div class="cnt">${noticeForm&&noticeForm.space?"No children are tagged on a photo of a space.":"No children are tagged on an invitation."}</div>`;
 let nfMoreOpen=false;
 document.addEventListener("toggle",e=>{const d=e.target;if(d.classList&&d.classList.contains("nfmore"))nfMoreOpen=d.open},true);
@@ -11475,7 +11487,7 @@ function noticeFormCard(){
     <label class="fld-label">What I noticed<textarea id="nf-noticed" rows="${ph?8:4}" placeholder="${n.clip?"The children's words and what they did, from the clip. Trim it to what matters.":ph?"The children's words, copied from the photo":"What happened, and what children did or said"}">${esc(n.noticed)}</textarea></label>
     <label class="fld-label">What I wonder<textarea id="nf-wonder" rows="2" placeholder="I wonder, educator notes or relevant context">${esc(n.wonder)}</textarea></label>
     <div class="actions" style="margin-top:2px;flex-wrap:wrap" role="group" aria-label="Class"><span class="cnt">Class</span>${CLASSROOMS.map(r=>`<label class="radio" style="display:inline-flex"><input type="checkbox" data-nfroomck="${esc(r)}" ${obsRoomsChosen(n).includes(r)?"checked":""}><span>${esc(r)}</span></label>`).join("")}</div>
-    <div class="fld-label" id="nf-setup">${nfSetupHtml(n)}</div>
+    <div class="fld-label" id="nf-setup">${nfSetupHtml(n)}</div><div id="nf-place" style="margin-top:8px">${nfPlaceHtml(n)}</div>
     <div class="fld-label" id="nf-kids">${n.invitation||n.space?nfInviteKidsHtml():kidsAreaHtml(n)}</div>
     ${ph||many?`<div class="actions" style="margin-top:0">${addBtn}<span class="cnt">Another photo of the same moment joins this observation.</span></div>`:""}
     ${(()=>{const day0=iso(new Date(editing&&n.at?n.at:Date.now())),set=(n.languages||[]).length+(n.projectId?1:0)+(n.threadId?1:0)+(n.bin?1:0)+(n.smallGroup?1:0)+(n.planId?1:0)+(n.day&&n.day!==day0?1:0);
@@ -11945,7 +11957,12 @@ function noticesClick(t){
     else if(t.dataset.nfsetup==="invitation"){if(n.invitation){delete n.invitation;delete n.provocation}else{n.invitation=true;delete n.sample;delete n.space}}
     else if(t.dataset.nfsetup==="space"){if(n.space)delete n.space;else{n.space=true;delete n.sample;delete n.invitation;delete n.provocation}}
     else if(n.invitation){if(n.provocation)delete n.provocation;else n.provocation=true}
-    const a=$("#nf-setup");if(a)a.innerHTML=nfSetupHtml(n);const k=$("#nf-kids");if(k)k.innerHTML=n.invitation||n.space?nfInviteKidsHtml():kidsAreaHtml(n);obsDraftSoon();return true}
+    const a=$("#nf-setup");if(a)a.innerHTML=nfSetupHtml(n);const k=$("#nf-kids");if(k)k.innerHTML=n.invitation||n.space?nfInviteKidsHtml():kidsAreaHtml(n);
+    const pl=$("#nf-place");if(pl)pl.innerHTML=nfPlaceHtml(n);obsDraftSoon();return true}
+  if(t.dataset.nfplaceopen&&noticeForm){nfPlaceOpen=true;const pl=$("#nf-place");if(pl)pl.innerHTML=nfPlaceHtml(noticeForm);return true}
+  if(t.dataset.nfplace&&noticeForm){const n=noticeForm,v=t.dataset.nfplace,a=obsPlaces(n);
+    if(a.includes(v))n.place=a.filter(x=>x!==v);else if(a.length>=4){toast("Up to four places.");return true}else n.place=[...a,v];
+    n.placeSet={by:whoAmI(),at:Date.now()};nfPlaceOpen=true;const pl=$("#nf-place");if(pl)pl.innerHTML=nfPlaceHtml(n);obsDraftSoon();return true}
   if(t.dataset.nfarea&&noticeForm){const n=noticeForm,v=t.dataset.nfarea,a=obsAreas(n);
     if(a.includes(v))n.areas=a.filter(x=>x!==v);else if(a.length>=2){toast("Up to two kinds of area.");return true}else n.areas=[...a,v];
     const el=$("#nf-setup");if(el)el.innerHTML=nfSetupHtml(n);obsDraftSoon();return true}
@@ -11979,11 +11996,14 @@ function noticesClick(t){
     if(n.kaymbu&&n.kaymbu.check){n.kaymbu=Object.assign({},n.kaymbu,{check:false,checkedBy:whoAmI(),checkedAt:Date.now()});delete n.kaymbu.unsure;delete n.kaymbu.suggest;delete n.kaymbu.maybe}
     // the photos kept with this one share its words, day, class, project and thread, and keep their own children
     const sibs=n.siblings||[];delete n.siblings;delete n.pick;if(!sibs.length&&n.group&&!editing)delete n.group;
+    // a place chosen on this form, and the kept observations it has to reach through Change the place
+    const placeBy=!!(n.placeSet&&(!notices.has(n.id)||JSON.stringify(obsPlaces(n))!==JSON.stringify(obsPlaces(notices.get(n.id))))),placeIds=placeBy?[n,...sibs].filter(x=>notices.has(x.id)).map(x=>x.id):[],placeNow=obsPlaces(n);nfPlaceOpen=false;
     sibs.forEach((s,i)=>{const had=notices.get(s.id);
       for(const k of ["noticed","wonder","classroom","projectId","threadId","group"])s[k]=n[k]||"";
       s.languages=[...(n.languages||[])];if(n.bin)s.bin=n.bin;else delete s.bin;
       for(const k of ["invitation","provocation","space"])if(n[k])s[k]=true;else delete s[k];
       if(obsAreas(n).length)s.areas=[...obsAreas(n)];else delete s.areas;
+      if(placeBy){s.place=[...obsPlaces(n)];s.placeSet=n.placeSet}
       if(had){s.by=s.by||had.by||n.by;s.at=had.at&&iso(new Date(had.at))===iso(new Date(n.at))?had.at:n.at+i+1;s.editedBy=whoAmI();s.editedAt=Date.now()}else{s.by=n.by;s.at=n.at+i+1}
       s.week=n.week;
       if(s.photo)s.photo={id:s.photo.id||"",w:s.photo.w,h:s.photo.h,...(s.photo.thumb?{thumb:s.photo.thumb}:{}),...(s.photo.data?{data:s.photo.data}:{}),...(s.photo.pending?{pending:true}:{})};
@@ -11991,6 +12011,7 @@ function noticesClick(t){
       if(s.kaymbu&&s.kaymbu.check){s.kaymbu=Object.assign({},s.kaymbu,{check:false,checkedBy:whoAmI(),checkedAt:Date.now()});delete s.kaymbu.unsure;delete s.kaymbu.suggest;delete s.kaymbu.maybe}
       saveNotice(s,had?noticeBase.get(s.id):undefined);noticeBase.delete(s.id)});
     saveNotice(n,editing?noticeBase.get(n.id):undefined);noticeBase.delete(n.id);noticeForm=null;
+    if(placeIds.length)setTimeout(()=>nfPlaceSend(placeIds,placeNow),1500);
     const onPhone=waitingToSend(n.id);
     if(newThread){serverDraftEnd(did);nQueue=[];openThreadPage(newThread.id);toast(`Following a new thread, ${newThread.name}. Write its question here when the team is ready.`);return true}
     if(editing){serverDraftEnd(did);showKept(n);toast(onPhone?DRAFT_NOTE:"Changes saved.");return true}

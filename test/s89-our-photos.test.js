@@ -18,6 +18,7 @@ test('Our photos in the Idea bank, and a space photo kept from the form', async 
     n('i1', { at: day('2026-11-10'), classroom: 'North', invitation: true, areas: ['Block area'], noticed: 'Tubes set out with the blocks.' });
     n('i2', { at: day('2026-11-11'), classroom: 'South', invitation: true, provocation: true, noticed: 'A covered basket on the rug.' });
     n('o1', { at: day('2026-11-12'), classroom: 'North', children: ['c1'], noticed: 'Wren built a tower.' });
+    put('settings/program.json', { id: 'program', classrooms: ['West', 'North', 'South'], places: ['Piazza', 'Garden'] });
     put('children/c1.json', { first: 'Wren', last: 'Alder', classroom: 'North', status: 'active' }); } });
   t.after(() => fx.stop());
   const b = await browser(); if (!b) { t.diagnostic('Playwright is not installed here, so the page was not opened.'); return; }
@@ -62,9 +63,17 @@ test('Our photos in the Idea bank, and a space photo kept from the form', async 
   assert.strictEqual(await s.p.locator('[data-nfarea]').count(), 0, 'the kinds of area show once it is a space or an invitation');
   await tap('[data-nfsetup="space"]'); await s.p.waitForSelector('[data-nfarea]');
   assert.match(await s.p.textContent('#nf-kids'), /No children are tagged on a photo of a space/);
+  // the place is chosen on the form too, and shows open for a space or an invitation
+  await s.p.waitForSelector('[data-nfplace="Piazza"]'); await tap('[data-nfplace="Piazza"]');
   await tap('[data-nfarea="Light table"]'); await tap('#nf-save');
   const kept = await until(() => records('notices').find(n => n.photo && n.photo.id === 'p-new'));
   assert.ok(kept, 'kept'); assert.strictEqual(kept.space, true); assert.deepStrictEqual(kept.areas, ['Light table']); assert.deepStrictEqual(kept.children, []); assert.ok(!kept.invitation);
+  assert.deepStrictEqual(kept.place, ['Piazza']); assert.ok(kept.placeSet);
+  await s.p.waitForTimeout(2500); assert.deepStrictEqual(records('notices').find(n => n.id === kept.id).place, ['Piazza'], 'TREE does not read the place again');
+  // a kept observation gets a place from the form through Change the place
+  await s.p.evaluate(() => document.querySelector('[data-nwedit="o1"]').click()); await s.p.waitForSelector('[data-nfplaceopen]');
+  await tap('[data-nfplaceopen]'); await s.p.waitForSelector('[data-nfplace="Garden"]'); await tap('[data-nfplace="Garden"]'); await tap('#nf-save');
+  assert.ok(await until(() => { const n = records('notices').find(x => x.id === 'o1'); return n && JSON.stringify(n.place) === '["Garden"]'; }), 'the place of a kept observation is saved');
   assert.match(await s.p.evaluate(() => document.querySelector('#main').textContent), /Classroom space, light table/);
   assert.deepStrictEqual(s.errors, []); await s.close();
 });
