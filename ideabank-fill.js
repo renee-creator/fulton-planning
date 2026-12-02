@@ -36,12 +36,12 @@ function matchScore(card, n) {
   return 0;
 }
 
-const PROMPT = card => `This photo is from an early childhood program. We are choosing photos to show beside one idea card for educators.
+const PROMPT = (card, learned) => `This photo is from an early childhood program. We are choosing photos to show beside one idea card for educators.
 The card is "${card.title}". ${String(card.summary || '').slice(0, 300)}
 Look at the photo and return JSON {"fits": true or false, "quality": a whole number from 0 to 10, "why": a few words}.
 "fits" is true only when the photo clearly shows this material or this space in use or set out, as the main subject.
 "fits" is false for a sign, a menu, a page of writing, a screenshot, a drawing or painting photographed by itself, a portrait where the material or space cannot be seen, or anything unrelated to the card.
-"quality" is about the photo itself. Sharp, well lit and well framed is 8 or more. Blurry, dark, cluttered or cut off is 4 or less.`;
+"quality" is about the photo itself. Sharp, well lit and well framed is 8 or more. Blurry, dark, cluttered or cut off is 4 or less.${learned ? '\nThe director has made these choices about card photos before. Judge this photo the way she would.\n' + learned : ''}`;
 
 module.exports = function ideabankFill(o) {
   const { cards, photos, save, notices, readOriginal, askClaude, sharp, log } = o;
@@ -50,7 +50,7 @@ module.exports = function ideabankFill(o) {
   async function look(card, n) {
     const id = (n.photo.thumb && String(n.photo.thumb)) || n.photo.id; let buf = await readOriginal(id);
     if (sharp) { try { buf = await sharp(buf, { failOn: 'none' }).rotate().resize(640, 640, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer(); } catch (e) {} }
-    const r = await askClaude([{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: buf.toString('base64') } }, { type: 'text', text: PROMPT(card) }], false, { max_tokens: 200 });
+    const r = await askClaude([{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: buf.toString('base64') } }, { type: 'text', text: PROMPT(card, typeof o.lessons === 'function' ? o.lessons(10, '"' + card.title + '"') : '') }], false, { max_tokens: 200 });
     if (r.status !== 200) throw new Error('the reader answered ' + r.status);
     const a = firstJson((JSON.parse(r.text).content || []).map(x => x.text || '').join(''));
     return { ok: a.fits === true && Number(a.quality) >= PASS, q: Math.max(0, Math.min(10, Math.round(Number(a.quality) || 0))), why: String(a.why || '').slice(0, 80) };

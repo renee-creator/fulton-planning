@@ -1187,6 +1187,7 @@ async function boot(){
     db.doc("settings/saves").onSnapshot(snap=>{savesInfo=snap.exists?snap.data():null;if(view==="today"&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
     db.doc("settings/backup").onSnapshot(snap=>{backupInfo=snap.exists?snap.data():null;if(view==="settings"&&isDirector()&&!document.activeElement?.closest?.("#main"))renderMain()});
     db.doc("settings/readable").onSnapshot(snap=>{readableInfo=snap.exists?snap.data():null;readableSeen=true;rcSoon();if(view==="settings"&&isDirector()&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
+    if(isDirector())db.doc("settings/learned").onSnapshot(snap=>{learnedRec=snap.exists?snap.data():null;if(view==="settings"&&!document.activeElement?.closest?.("#lr-card"))renderSettings()},()=>{});
     db.doc("settings/stories").onSnapshot(snap=>{storySet=snap.exists?snap.data():null;if(view==="settings"&&isDirector()&&!document.activeElement?.closest?.("#sf-card"))renderSettings()},()=>{});
     db.doc("settings/staffbirthdays").onSnapshot(snap=>{const v=snap.exists?snap.data():null;staffBdays=v&&Array.isArray(v.people)?v.people:[];if(view==="settings"&&isDirector()&&!document.activeElement?.closest?.("#sb-card"))renderSettings()},()=>{});
     db.collection("menus").onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v&&v.month)m.set(v.month,v)});menus=m;if(view==="settings"&&!menuDraft&&!document.activeElement?.closest?.("#main"))renderSettings();else if(view==="kitchen"&&!document.activeElement?.closest?.("#main"))renderKitchen()},()=>{});
@@ -9510,6 +9511,8 @@ The children on our list are ${names.join(", ")}.
 The mediums we use are ${media.join(", ")}.
 The file is named "${file}", which may hold a date or a group name.
 Return JSON {"written": the name exactly as written on the page or "", "child": the one name from our list that the written name clearly is, spelled as in the list, or "" when none clearly matches or more than one could, "date": the date written on the page as YYYY-MM-DD or "" when none is written (a two digit year such as 26 is 2026), "medium": the one medium from our list this was most likely made with, or "" when you cannot tell, "sure": true only when the name and the date are both clearly legible, "words": any other words an adult wrote on the page, such as the child's own description of the work (dictation), copied exactly as written and leaving out the name and the date, or "" when there are none or any part cannot be read clearly. Never guess a word and never describe the picture}.`;
+// the lessons from names corrected by hand, asked for once in a visit
+let wsLearnedText=null;async function wsLearned(){if(wsLearnedText===null){try{const j=await window.FP_API("/api/learned/for",{place:"samples"});wsLearnedText=j&&j.text?"\nThese were corrected by hand before. Use them when the handwriting is alike.\n"+j.text:""}catch(e){return""}}return wsLearnedText}
 const wsSaid=w=>{const t=String(w||"").replace(/\s+/g," ").replace(/^["\u201c\u201d']+|["\u201c\u201d']+$/g,"").trim().slice(0,500);return t.length>1?'"'+t+'"':""};
 const wsKey=s=>String(s||"").trim().toLowerCase().replace(/[^a-z]/g,"");
 // each child's name as the reader sees it, the first name alone, or with the last initial when two children share it
@@ -9525,7 +9528,7 @@ async function wsOne(file,blob,names){
   // the connection dropped, so the sample waits on this device
   if(r==="offline"||(r!=="ok"&&!navigator.onLine)){nBlobs.delete(n.id);if(file.again)return "failed";return (await wsHold(file,blob))?"held":"failed"}
   if(r!=="ok"||!(n.photo.id||n.photo.data)){nBlobs.delete(n.id);return "failed"}
-  let out=null;if(sample){try{out=await askRead(WS_PROMPT(names.map(x=>x.label),SAMPLE_MEDIA,String(file.name||"").slice(0,80)),{images:[blob],purpose:"work-sample",maxSide:1600,quick:true})}catch(e){out=null}}
+  let out=null;if(sample){try{out=await askRead(WS_PROMPT(names.map(x=>x.label),SAMPLE_MEDIA,String(file.name||"").slice(0,80))+await wsLearned(),{images:[blob],purpose:"work-sample",maxSide:1600,quick:true})}catch(e){out=null}}
   const pick=names.filter(x=>wsKey(x.label)===wsKey(out&&out.child));const kid=pick.length===1?pick[0].c:null;
   const d=wsDay(out&&out.date,file);const med=SAMPLE_MEDIA.find(m=>m.toLowerCase()===String((out&&out.medium)||"").trim().toLowerCase())||"";
   n.sample={medium:med};
@@ -10090,7 +10093,11 @@ function noticesClick(t){
     if(n.sample){const m=$("#nf-medium");if(m)n.sample.medium=m.value}
     if(n.sample&&n.photo&&!(n.children||[]).length){toast("Choose the child whose work this is.");return true}
     if(!n.noticed&&!n.invitation&&!(n.space&&n.photo)&&!(n.sample&&n.photo)){toast("Write what you noticed first.");return true}
-    if(n.sample){delete n.sample.check;delete n.sample.written}
+    if(n.sample){
+      // a name TREE could not read, set right by hand, becomes a lesson for the next reading
+      if(n.sample.check&&n.sample.written&&(n.children||[]).length&&window.FP_API){const c=children.get(n.children[0]);const nm=c&&c.first;
+        if(nm&&String(nm).toLowerCase()!==String(n.sample.written).toLowerCase())window.FP_API("/api/learned/add",{place:"samples",key:n.sample.written+"|"+nm,text:`A name read on the page as "${n.sample.written}" was ${nm}.`}).catch(()=>{})}
+      delete n.sample.check;delete n.sample.written}
     if(n.invitation||n.space){n.children=[];for(const s of n.siblings||[])s.children=[]}
     if(!n.invitation)delete n.provocation;if(!n.invitation&&!n.space)delete n.areas
     if(VIEW_AS){noticeForm=null;renderAll();toast("Nothing is saved while you see TREE as "+VIEW_AS.name+".");return true}
@@ -10498,8 +10505,9 @@ const gEduWhy=it=>{const so=gEduSortOf(it.key);const objs=so&&so.objs&&so.objs.l
 function gEduLessons(){try{const L=((grantRecs.get("education")||{}).list)||{};const at=it=>Math.max(0,...G_OBJ.flatMap(o=>it.ids.map(id=>(L[gEduKey(o.n,it.kind,id)]||{}).at||0)));
   const R=periodRange("all");const done=gEduItems(R.from,R.to).filter(it=>it.kind!=="g"&&!it.pending&&!it.tree).map(it=>({it,yes:G_OBJ.some(o=>it.marks[o.n]===true),at:at(it)})).sort((a,b)=>b.at-a.at);
   const say=x=>"- "+gEduQuote(x.it,x.it.found).replace(/\s+/g," ").slice(0,150);const no=done.filter(x=>!x.yes).slice(0,10),yes=done.filter(x=>x.yes).slice(0,6);
-  if(!no.length&&!yes.length)return"";
-  return `\nThe director has already decided the ones below. Sort the new items the way she would.${no.length?"\nShe marked these Does not count.\n"+no.map(say).join("\n"):""}${yes.length?"\nShe marked these Counts.\n"+yes.map(say).join("\n"):""}`}catch(e){return""}}
+  const own=(typeof lrLines==="function"?lrLines("food"):[]).slice(-10).map(x=>"- "+x.text);const rules=own.length?"\nThe director's own rules for this sorting.\n"+own.join("\n"):"";
+  if(!no.length&&!yes.length)return rules;
+  return `${rules}\nThe director has already decided the ones below. Sort the new items the way she would.${no.length?"\nShe marked these Does not count.\n"+no.map(say).join("\n"):""}${yes.length?"\nShe marked these Counts.\n"+yes.map(say).join("\n"):""}`}catch(e){return""}}
 let gEduSorting=false,gEduSortOff=false;
 async function gEduSort(items){if(gEduSorting||gEduSortOff||!grantLoaded||!db||!isDirector()||VIEW_AS||!window.FP_HOSTED)return;
   const todo=items.filter(it=>it.pending&&!gEduSortOf(it.key)).slice(0,12);if(!todo.length)return;gEduSorting=true;
@@ -11561,6 +11569,30 @@ async function kMonthMenuDocx(month,D,title,foot,extra){let X;try{X=await TREE_K
 /* ---------- Story frames ----------
    The director keeps the Words we can practice that each frame starts with, one on each line, the words in bold, then a
    bar, then what they mean. A story still changes its own. */
+/* ---------- What TREE has learned (December 2, 2026) ----------
+   The director's own choices become short lessons, and each place TREE reads gets its newest lessons with the reading.
+   Here she reads them, changes the words, removes one, or writes a rule of her own. One she removes is never written again. */
+let learnedRec=null,lrSynced=false;
+const LR_PLACES=[["cards","Idea bank card photos","From photos you took off a card, added, or made first."],["food","Farm to School food education","Your Counts and Does not count choices already teach this. Add a rule of your own here."],["kaymbu","Kaymbu photos TREE sets aside","From photos you brought back after TREE set them aside."],["samples","Work samples","From names and details you corrected by hand."]];
+const lrLines=p=>((learnedRec&&learnedRec.lines&&learnedRec.lines[p])||[]);
+function lrSave(next){learnedRec=next;if(db)db.doc("settings/learned").set(JSON.parse(JSON.stringify(Object.assign({id:"learned"},next,{updatedAt:Date.now()})))).then(()=>setConn("Settings saved")).catch(()=>toast("That did not save. Check your connection."))}
+function learnedHtml(){if(!isDirector())return"";
+  if(!lrSynced&&window.FP_API&&window.FP_HOSTED&&!VIEW_AS){lrSynced=true;window.FP_API("/api/learned/sync",{}).catch(()=>{})}
+  const n=LR_PLACES.reduce((k,[p])=>k+lrLines(p).length,0);
+  return `<section class="card" id="lr-card"><div class="lbl">What TREE has learned</div>
+    <div class="cnt" style="margin-bottom:8px">TREE reads with these beside it, so its choices move toward yours. ${n?n+" so&nbsp;far.":"Nothing yet. They appear as you make choices."}</div>
+    ${LR_PLACES.map(([p,name,from])=>{const L=lrLines(p);return `<details class="sfrow"><summary><b>${esc(name)}</b> <span class="cnt">${L.length}</span></summary>
+      <div class="cnt" style="margin:6px 0">${esc(from)}</div>
+      ${L.slice().reverse().map(x=>`<div class="nlrow" style="margin:6px 0"><textarea rows="2" class="nlta" aria-label="A lesson" data-lredit="${p}|${esc(x.id)}">${esc(x.text)}</textarea><button class="btn small ghost" data-lrrm="${p}|${esc(x.id)}" aria-label="Remove">×</button></div>`).join("")}
+      <div class="nlrow" style="margin:8px 0"><input type="text" id="lr-new-${p}" placeholder="Write a rule in your own words" aria-label="A new rule"><button class="btn small" data-lradd="${p}">Add</button></div></details>`}).join("")}</section>`}
+document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||!t.dataset.lredit||!isDirector())return;const [p,id]=t.dataset.lredit.split("|");const v=t.value.replace(/\s+/g," ").trim().slice(0,300);if(!v)return;
+  const lines=Object.assign({},(learnedRec&&learnedRec.lines)||{});lines[p]=lrLines(p).map(x=>x.id===id?Object.assign({},x,{text:v,auto:false}):x);lrSave(Object.assign({},learnedRec||{},{lines}))});
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-lrrm],[data-lradd]");if(!t||!isDirector()||view!=="settings")return;
+  const lines=Object.assign({},(learnedRec&&learnedRec.lines)||{});let gone=((learnedRec&&learnedRec.gone)||[]).slice();
+  if(t.dataset.lrrm){const [p,id]=t.dataset.lrrm.split("|");const x=lrLines(p).find(z=>z.id===id);if(x&&x.key)gone.push(x.key);lines[p]=lrLines(p).filter(z=>z.id!==id)}
+  else{const p=t.dataset.lradd,el=$("#lr-new-"+p),v=(el&&el.value||"").replace(/\s+/g," ").trim().slice(0,300);if(!v){toast("Write the rule first.");return}lines[p]=lrLines(p).concat([{id:uid(),text:v,at:Date.now()}])}
+  const open=new Set([...document.querySelectorAll("#lr-card details")].map((d,i)=>d.open?i:-1));
+  lrSave(Object.assign({},learnedRec||{},{lines,gone:gone.slice(-400)}));renderSettings();document.querySelectorAll("#lr-card details").forEach((d,i)=>{if(open.has(i))d.open=true})});
 function sfLines(k){return frameWords(k).map(w=>[w.bold,w.plain].filter(has).join(" | ")).join("\n")}
 function storyFramesHtml(){
   return `<section class="card" id="sf-card"><div class="lbl">Story frames</div>${wordsEdit("story-frames","Edit the frames, their names and starting words")}
@@ -18423,6 +18455,7 @@ function renderSettings(){
   ${staffBdaysHtml()}
   ${keepingHtml()}${serverStatusHtml()}${programWatchHtml()}
   ${storyFramesHtml()}
+  ${learnedHtml()}
   ${releasesHtml()}${displayHtml()}
   ${backupHtml()}
   ${(()=>{const si=storageInfo();if(!si)return"";if(si.drive)return `<section class="card"><div class="lbl">Storage</div><div class="hint">Photos are kept in the school's Google Drive, in the TREE photos folder of the TREE mailbox, where there is room for years of photos. The written records are kept on GitHub.</div>

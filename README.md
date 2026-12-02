@@ -1239,3 +1239,14 @@ When TREE reads a work sample, in TREE or from Kaymbu, it also reads any other w
 ## A tighter filter for Farm to School food education (December 2, 2026)
 
 Food words in play no longer find an item. Playdough, a play or mud kitchen, pretend food and any sentence about pretending are left out before the words are looked for (`G_PLAY`, `G_PRETEND`), and the garden or the farm as a place finds an item only when the words also tell of growing, picking or tasting (`G_PLACE`, `G_ACT`, `gFinds`). The reading that sorts new items also marks the plain misses (`plain_no`), which go to a folded list named Set aside by TREE, with Bring back to check. Anything unsure still waits for the director. Her newest Counts and Does not count choices go with each reading as examples (`gEduLessons`). The test is in `test/s92-food-filter.test.js`.
+
+## What TREE has learned (December 2, 2026)
+
+The director's own choices become short lessons, kept in `settings/learned` for the director only (`learn`, `lessons`, `learnFromCards` in `server.js`). Each place TREE reads gets its newest lessons with the reading, so nothing extra is read.
+
+- Idea bank card photos. Take off asks for a one tap reason, and a photo she adds or makes first is noted (`P.off[].why`, `P.picks` in `ideabank.js`). The nightly reader gets the lessons for the card first, then the newest others.
+- Kaymbu photos TREE sets aside. One she brings back becomes a lesson for the screener.
+- Work samples. A name TREE could not read, set right by hand, becomes a lesson for both sample readers (`/api/learned/add`, `/api/learned/for`).
+- Farm to School. Her Counts and Does not count choices already go with each sorting, and her own rules are added.
+
+Settings has a card named What TREE has learned, where she reads each lesson, changes its words, removes it or writes a rule of her own. A lesson she removes is never written again (`gone`). The test is in `test/s93-learned.test.js`.

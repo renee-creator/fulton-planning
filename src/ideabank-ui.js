@@ -7,6 +7,7 @@
    The director edits, adds, removes and highlights cards, decides educators' suggestions and shares a card's home side.
    This file is set into src/app.html where it is marked, by tools/build.py. */
 let ib=null,ibBusy=null;
+const IB_OFF_WHY=["Does not show the idea","Weak photo","Wrong card","Other"];
 const ibSt=Object.assign({group:"Paint",q:"",needs:[],sups:[],levels:[],sel:"",side:"edu",mode:"card",bq:"",bsel:"",fromPlan:"",newOpen:false,addOpen:false,sugOpen:""},LS.get("tree.ib",{})||{},{fromPlan:"",mode:"card",newOpen:false,addOpen:false,sugOpen:""});
 const ibPick=new Set();
 const ibKeep=()=>LS.set("tree.ib",{group:ibSt.group,side:ibSt.side,sel:ibSt.sel});
@@ -150,7 +151,7 @@ function ibPhotosHtml(c,home){if(!ib||typeof notices==="undefined")return "";con
   const cell=({p,n})=>{const fl=flags.filter(f=>f.obs===p.obs);const full=String(n.noticed||"").split("\n")[0].trim(),title=ibCap(full),src=n.stock?"img/ideabank/"+n.stock:photoSrc(n);
     return `<figure class="ibph"><a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(n.stock?src:photoThumb(n))}" alt="${esc(full||"A photo")}" loading="lazy"></a>
       <figcaption class="cnt"><span class="ibphcap" title="${esc(full)}">${esc(title)}</span>${fl.length?`<b>Flagged${dir?" by "+esc(fl.map(f=>f.by).join(", ")):""}</b>${dir&&fl[0].why?". "+esc(fl[0].why):""}`:""}
-      <span class="actions" style="margin-top:2px">${dir?`<button class="linkbtn" data-ibph="remove|${esc(c.id)}|${esc(p.obs)}">Take off</button>${L[0].p!==p?`<button class="linkbtn" data-ibph="first|${esc(c.id)}|${esc(p.obs)}">Make first</button>`:""}${fl.length?`<button class="linkbtn" data-ibph="unflag|${esc(c.id)}|${esc(p.obs)}">Keep it</button>`:""}`
+      <span class="actions" style="margin-top:2px">${dir?(ibSt.offAsk===c.id+"|"+p.obs?`<span class="cnt" style="display:block;margin:2px 0">Why take it off? TREE learns from your answer.</span>${IB_OFF_WHY.map(w=>`<button class="chip-btn" data-ibphwhy="${esc(w)}|${esc(c.id)}|${esc(p.obs)}">${esc(w)}</button>`).join("")}<button class="linkbtn" data-ibphwhy="|${esc(c.id)}|${esc(p.obs)}">Cancel</button>`:`<button class="linkbtn" data-ibph="remove|${esc(c.id)}|${esc(p.obs)}">Take off</button>`)+`${L[0].p!==p?`<button class="linkbtn" data-ibph="first|${esc(c.id)}|${esc(p.obs)}">Make first</button>`:""}${fl.length?`<button class="linkbtn" data-ibph="unflag|${esc(c.id)}|${esc(p.obs)}">Keep it</button>`:""}`
         :home||VIEW_AS||fl.length?"":`<button class="linkbtn" data-ibph="flag|${esc(c.id)}|${esc(p.obs)}">This photo does not fit</button>`}</span></figcaption></figure>`};
   let picker="";
   if(dir&&pick){const q=(ibSt.photoQ||"").trim().toLowerCase(),have=new Set(L.map(x=>x.p.obs));
@@ -363,9 +364,12 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-ibop
   const call=async(path,body,ok)=>{try{ib=await window.FP_API("/api/staff/ideabank/"+path,body);ibIndex=null;if(ok)toast(ok);renderMain();return ib}catch(er){toast(er&&er.message||"That did not save.");return null}};
   if(d.ibphpick!=null){ibSt.photoPick=d.ibphpick;ibSt.photoQ="";renderMain();return}
   if(d.ibphfind){ibSt.photoQ=($("#ib-phq")||{}).value||"";renderMain();return}
+  if(d.ibphwhy!=null){const [why,card,obs]=d.ibphwhy.split("|");ibSt.offAsk="";if(!why){renderMain();return}
+    await call("photo",{do:"remove",card,obs,why},"Taken off. TREE will remember why.");return}
   if(d.ibph){const [act,card,obs]=d.ibph.split("|");let why="";
     if(act==="flag"){why=prompt("What is off about this photo? A few words help.")||"";}
-    if(act==="remove"&&!confirm("Take this photo off the card? The observation stays as it is."))return;
+    // taking a photo off asks for a one tap reason, which TREE learns from (December 2, 2026)
+    if(act==="remove"){ibSt.offAsk=card+"|"+obs;renderMain();return}
     await call("photo",{do:act,card,obs,why},act==="flag"?"Flagged. The director will look.":act==="add"?"Added.":act==="remove"?"Taken off.":"");return}
   if(d.ibfamily!=null){await call("family",{on:d.ibfamily==="1"},d.ibfamily==="1"?"Families see Ideas to try at home now.":"Ideas to try at home is hidden from families.");return}
   if(d.ibhigh){const [id,on]=d.ibhigh.split("|");await call("highlight",{id,on:on==="1"},on==="1"?"Highlighted. Families see it first.":"Taken off the highlights.");return}

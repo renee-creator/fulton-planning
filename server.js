@@ -62,7 +62,7 @@ const forViewer = (kind, doc, director, office) => {
 };
 // the settings records kept from everyone but the director, in what each page receives and in the changes sent after
 // the three pantry records belong to Kitchen TREE (pantry.js) and reach a page only through /api/pantry/
-const DIRECTOR_SETTINGS = ['display', 'keeping', 'saves', 'readable', 'staffnotes', 'watch', 'backuppics', 'lulu', 'pantry', 'pantrylist', 'pantrytasks'];
+const DIRECTOR_SETTINGS = ['display', 'keeping', 'saves', 'readable', 'staffnotes', 'watch', 'backuppics', 'lulu', 'pantry', 'pantrylist', 'pantrytasks', 'learned'];
 const directorSetting = (kind, id) => kind === 'settings' && DIRECTOR_SETTINGS.includes(id);
 const DIRECTOR_FIELDS = ['feedback', 'feedbackBy', 'feedbackAt', 'reviewedAt', 'reviewedBy', 'byDirector'];
 // every box on the Individual and Classroom plans has writing before a plan is sent to the director, except Final remarks
@@ -603,7 +603,7 @@ const videoClips = require('./video.js')({ store, log, drive: photosDrive, keepO
   directors: () => [...new Set([...roles.directors, ...accounts.list.filter(a => a.director && !isFormerAccount(a)).map(a => a.name), ...TEACHERS.map(t => t.name).filter(n => DIRECTORS.includes(n.toLowerCase()))].map(String).filter(Boolean))] });
 // Kaymbu Moments read straight from Kaymbu every hour, and the look back to the start of the school year (kaymbu-pull.js)
 const kaymbuPull = require('./kaymbu-pull.js')({ store, log, kaymbu: kaymbuInbox, noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id),
-  askClaude: (c, careful, extra) => askClaude(c, careful, extra), video: videoClips, onPost: (ids, o) => kaymbuPost(ids, o) });
+  askClaude: (c, careful, extra) => askClaude(c, careful, extra), video: videoClips, onPost: (ids, o) => kaymbuPost(ids, o), lessons: (p, n) => lessons(p, n), learn: (p, k, t) => learn(p, k, t) });
 kaymbuPull.start();
 // the month's menus, opened from the links in the Kitchen Digest and read by Claude
 // a file TREE keeps, such as a menu PDF, goes to Google Drive like the photos, or to the records when Drive is not set up
@@ -1040,6 +1040,27 @@ function keepingDue() {
 const keepKey = it => it.kind + ':' + (it.kind === 'staff' ? nameKey(it.id) : it.id);
 function dropRecord(kind, id) { const r = store.recs[kind].get(id); if (!r || r.deleted) return 0; r.deleted = true; r.local = true; noteChange(kind, id); scheduleSave(kind, id); return 1; }
 function setSetting(id, doc) { const cur = store.recs.settings.get(id); store.recs.settings.set(id, { doc: Object.assign({}, doc, { id, updatedByName: 'TREE', savedAt: Date.now() }), sha: cur && cur.sha, path: `settings/${id}.json`, local: true }); noteChange('settings', id); scheduleSave('settings', id); }
+/* What TREE has learned (December 2, 2026). The director's own choices become short lessons, kept in settings/learned
+   for the director only. Each place TREE reads gets its newest lessons with the reading. She reads, changes or removes
+   any of them in Settings, and one she removed is never written again. */
+const LEARN_PLACES = ['cards', 'kaymbu', 'samples', 'food'];
+function learnedDoc() { const d = settingDoc('learned'); const lines = {}; for (const p of LEARN_PLACES) lines[p] = Array.isArray(d.lines && d.lines[p]) ? d.lines[p] : []; return { lines, gone: Array.isArray(d.gone) ? d.gone : [] }; }
+function learn(place, key, text) {
+  if (!LEARN_PLACES.includes(place)) return false; const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 300); key = String(key || '').slice(0, 120); if (!t || !key) return false;
+  const d = learnedDoc(); if (d.gone.includes(key) || d.lines[place].some(x => x.key === key)) return false;
+  d.lines[place] = d.lines[place].concat([{ id: 'l' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), key, text: t, at: Date.now(), auto: true }]).slice(-80);
+  setSetting('learned', { lines: d.lines, gone: d.gone.slice(-400) }); return true;
+}
+const lessons = (place, n, first) => { const L = learnedDoc().lines[place] || []; const f = first ? L.filter(x => x.text.includes(first)) : []; const rest = L.filter(x => !f.includes(x));
+  return f.slice(-6).concat(rest.slice(-Math.max(0, (n || 10) - Math.min(6, f.length)))).map(x => '- ' + x.text).join('\n'); };
+// the director's choices on Idea bank card photos, written as lessons
+function learnFromCards() {
+  if (!staff.isReady() || !staff.ideabank.fill) return 0; const P = staff.ideabank.fill.photos(); const title = new Map(staff.ideabank.fill.cards().map(c => [c.id, c.title])); let n = 0;
+  const words = obs => { const r = store.recs.notices.get(obs); const t = r && !r.deleted && r.doc ? String(r.doc.noticed || '').replace(/\s+/g, ' ').trim().slice(0, 110) : ''; return t ? ' The photo came with the words "' + t.replace(/"/g, "'") + '".' : (String(obs).startsWith('stk_') ? ' It was a stock photo.' : ''); };
+  for (const x of P.off || []) if (x.why && title.has(x.card) && learn('cards', 'off|' + x.card + '|' + x.obs, `A photo was taken off the card "${title.get(x.card)}". The reason was ${String(x.why).toLowerCase()}.${words(x.obs)}`)) n++;
+  for (const x of P.picks || []) if (title.has(x.card) && learn('cards', x.do + '|' + x.card + '|' + x.obs, `The director ${x.do === 'first' ? 'made a photo the first one on' : 'chose a photo for'} the card "${title.get(x.card)}".${words(x.obs)}`)) n++;
+  return n;
+}
 const newsMail = require('./news-mail.js')({ familyPage, drive: photosDrive, isDirector, log });
 const staff = require('./staff.js')({ newsMail: (P, b, m, q, r, h) => newsMail.handle(P, b, m, q, r, h), onLoad: () => runOnce(), fileSha: p => currentSha(p), ask: (c, careful, extra) => askClaude(c, careful, extra), hasAsk: () => !!anthropicKey(), gh, repo: RECORDS_REPO, gqlTexts: shas => gqlTexts(shas), gqlList: () => gqlDeep(store.branch, ['staff', 'family']), rawText: p => rawText(p, store.branch), store, log, classrooms: () => oneLists().classrooms, accounts, accountFor, saveAccounts: n => saveAccounts(n), isDirector, isKitchen, isOffice, nameKey, keepOriginal: (id, b, t, m) => keepOriginal(id, b, t, m), readOriginal, reminders, lensNow, rosterNames,
   checkPasscode, nameBlocked, calendarEvents: (f, t) => calendar.events(f, t), spaces: () => calendar.spaces(), setSetting, roleNames: () => [...roles.directors, ...roles.office, ...DIRECTORS] });
@@ -2340,7 +2361,7 @@ let sharpForFill = null; try { sharpForFill = require('sharp'); } catch (e) {}
 const ideabankFill = require('./ideabank-fill.js')({
   cards: () => (staff.isReady() && staff.ideabank.fill ? staff.ideabank.fill.cards() : []), photos: () => staff.ideabank.fill.photos(), save: d => staff.ideabank.fill.save(d),
   notices: () => [...store.recs.notices.entries()].filter(([, r]) => r && !r.deleted && r.doc).map(([id, r]) => Object.assign({ id }, r.doc)),
-  readOriginal: id => readOriginal(id), askClaude: (c, careful, x) => askClaude(c, careful, x), sharp: sharpForFill, log });
+  readOriginal: id => readOriginal(id), askClaude: (c, careful, x) => askClaude(c, careful, x), sharp: sharpForFill, log, lessons: (n, first) => { try { learnFromCards(); } catch (e) {} return lessons('cards', n, first); } });
 async function nightlyPass(force) {
   try { if (staff.isReady() && store.ready && !store.partial) await ideabankFill.run({ day: laDayOf(Date.now()) }); } catch (e) { log('Idea bank photos could not be filled', e.message); }
   const counts = await nightlyThreadPass(force);
@@ -3534,6 +3555,12 @@ async function handle(req, res) {
   // changed or cleared, or an educator who has left, still ends the sign-in, since that is checked before this.
   // Observe TREE asks which of the observations it still holds as drafts are already kept, so a phone lets go of a draft
   // that was finished on another device (December 2, 2026)
+  // what TREE has learned. The director's page asks for the card photo lessons to be brought up to date, a corrected
+  // work sample adds a lesson, and the page that reads a work sample asks for the lessons to read with.
+  if (path === '/api/learned/sync') { if (!isDirector(me.name)) { err(req, res, 403, 'Only the director sees this.'); return; } let n = 0; try { n = learnFromCards(); } catch (e) {} json(req, res, 200, { ok: true, added: n }); return; }
+  if (path === '/api/learned/add') { const place = body.place === 'samples' ? 'samples' : ''; if (!place) { err(req, res, 400, 'That is not a lesson TREE keeps.'); return; }
+    json(req, res, 200, { ok: learn(place, 'ws|' + String(body.key || '').toLowerCase().replace(/[^a-z0-9|]+/g, '').slice(0, 80), body.text) }); return; }
+  if (path === '/api/learned/for') { json(req, res, 200, { text: body.place === 'samples' ? lessons('samples', 12) : '' }); return; }
   if (path === '/api/observe/kept') { const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 200).map(String);
     json(req, res, 200, { kept: ids.filter(id => { const r = store.recs.notices.get(id); return r && !r.deleted; }) }); return; }
   if (path === '/api/observe/boot') {

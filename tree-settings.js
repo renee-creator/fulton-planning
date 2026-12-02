@@ -39,6 +39,7 @@ function renderSettings(){
   ${staffBdaysHtml()}
   ${keepingHtml()}${serverStatusHtml()}${programWatchHtml()}
   ${storyFramesHtml()}
+  ${learnedHtml()}
   ${releasesHtml()}${displayHtml()}
   ${backupHtml()}
   ${(()=>{const si=storageInfo();if(!si)return"";if(si.drive)return `<section class="card"><div class="lbl">Storage</div><div class="hint">Photos are kept in the school's Google Drive, in the TREE photos folder of the TREE mailbox, where there is room for years of photos. The written records are kept on GitHub.</div>

@@ -50,11 +50,11 @@ module.exports = function ideabank(o) {
     if (b.do === 'flag') { if (!L.some(x => x.obs === obs)) return { error: 'That photo is not on the card.' };
       flags = flags.filter(f => !(f.card === c.id && f.obs === obs && nameKey(f.by) === nameKey(me))).concat([{ card: c.id, obs, by: one(me, 80), at: Date.now(), why: one(b.why, 300) }]).slice(-300); }
     else if (!isDirector(me)) return { error: 'The director makes this change. You can flag the photo instead.' };
-    else if (b.do === 'add') { P.off = (P.off || []).filter(x => !(x.card === c.id && x.obs === obs)); if (!/^[A-Za-z0-9_-]{6,60}$/.test(obs)) return { error: 'Choose an observation with a photo.' }; if (L.some(x => x.obs === obs)) return { error: 'That photo is already on the card.' }; if (L.length >= 4) return { error: 'A card holds four photos. Take one off first.' }; L.push({ obs, by: one(me, 80), at: Date.now() }); }
+    else if (b.do === 'add') { P.off = (P.off || []).filter(x => !(x.card === c.id && x.obs === obs)); if (!/^[A-Za-z0-9_-]{6,60}$/.test(obs)) return { error: 'Choose an observation with a photo.' }; if (L.some(x => x.obs === obs)) return { error: 'That photo is already on the card.' }; if (L.length >= 4) return { error: 'A card holds four photos. Take one off first.' }; L.push({ obs, by: one(me, 80), at: Date.now() }); P.picks = (P.picks || []).concat([{ card: c.id, obs, do: 'add', at: Date.now() }]).slice(-300); }
     else if (b.do === 'remove') { const i = L.findIndex(x => x.obs === obs); if (i < 0) return { error: 'That photo is not on the card.' }; L.splice(i, 1); flags = flags.filter(f => !(f.card === c.id && f.obs === obs));
       // a photo the director takes off is never put back on that card by the nightly fill (December 2, 2026)
-      P.off = (P.off || []).filter(x => !(x.card === c.id && x.obs === obs)).concat([{ card: c.id, obs, at: Date.now() }]).slice(-4000); }
-    else if (b.do === 'first') { const i = L.findIndex(x => x.obs === obs); if (i < 0) return { error: 'That photo is not on the card.' }; L.unshift(L.splice(i, 1)[0]); }
+      P.off = (P.off || []).filter(x => !(x.card === c.id && x.obs === obs)).concat([Object.assign({ card: c.id, obs, at: Date.now() }, one(b.why, 60) ? { why: one(b.why, 60) } : {})]).slice(-4000); }
+    else if (b.do === 'first') { const i = L.findIndex(x => x.obs === obs); if (i < 0) return { error: 'That photo is not on the card.' }; L.unshift(L.splice(i, 1)[0]); P.picks = (P.picks || []).concat([{ card: c.id, obs, do: 'first', at: Date.now() }]).slice(-300); }
     else if (b.do === 'unflag') flags = flags.filter(f => !(f.card === c.id && f.obs === obs));
     else return { error: 'That is not something a photo can do.' };
     if (L.length) map[c.id] = L; else delete map[c.id];

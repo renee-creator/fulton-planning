@@ -35,7 +35,7 @@
 const https = require('https');
 const crypto = require('crypto');
 
-module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleSave, askClaude, video, onPost }) {
+module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleSave, askClaude, video, onPost, lessons, learn }) {
   let sharp = null; try { sharp = require('sharp'); } catch (e) { sharp = null; }
   const HOST = 'my.kaymbu.com';
   const MEDIA = 'https://d2k9f6tk478nyp.cloudfront.net';
@@ -175,6 +175,8 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
   }
   const apart = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; };
   const DARK = 28, BLUR = 80, SAME = 6;
+  // the director's own choices, given to a reading as examples (December 2, 2026)
+  const learnedText = (place, lead) => { let t = ''; try { t = typeof lessons === 'function' ? lessons(place, 10) : ''; } catch (e) {} return t ? '\n' + lead + '\n' + t : ''; };
   const SCREEN_PROMPT = 'This photo was published by an educator at our preschool, with these words: "{words}". No child is tagged in it. Say whether it belongs in the school\'s documentation of children\'s learning. Keep it when it shows children at play or work, children\'s own work such as drawing, writing, building or art, words an educator wrote down as children said them, materials or a space set up for children, the garden, the animals or nature at school. Set it aside when it is mainly a sign, a menu, a flyer, a calendar, a sign-up sheet, a screenshot, a document for adults, or a picture from outside school with no children\'s learning in it. Answer only with JSON, {"keep": true or false, "children": true or false, "work": true or false, "why": "a short plain reason, no colons or dashes"}. "children" is true when any child, or any part of a child such as a hand, is in the photo. Adults do not count. "work" is true only when no child is in the photo and it is mainly one piece of a child\'s own finished work, such as a drawing, a painting, a collage, writing or a clay piece, photographed by itself. Materials or a space laid out for children to use are not "work".';
   // the first whole JSON object in a reader's answer. The reader sometimes adds a line after it, with braces of its own,
   // so the answer is read up to the brace that closes the first one, not the last brace in the text (November 21, 2026)
@@ -191,7 +193,7 @@ module.exports = function kaymbuPull({ store, log, kaymbu, noteChange, scheduleS
   async function readByQuick(m, buf, text) {
     if (!askClaude || !buf) return null;
     try {
-      const r = await askClaude([{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: buf.toString('base64') } }, { type: 'text', text: (text ? SCREEN_PROMPT.replace('{words}', text.slice(0, 400).replace(/"/g, "'")) : SCREEN_PROMPT.replace(', with these words: "{words}"', ' with no words')) }], false, { max_tokens: 300 });
+      const r = await askClaude([{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: buf.toString('base64') } }, { type: 'text', text: (text ? SCREEN_PROMPT.replace('{words}', text.slice(0, 400).replace(/"/g, "'")) : SCREEN_PROMPT.replace(', with these words: "{words}"', ' with no words')) + learnedText('kaymbu', 'The director has brought these back after TREE set them aside. Keep photos like them.') }], false, { max_tokens: 300 });
       if (r.status !== 200) return null;
       const j = JSON.parse(r.text); const t = (j.content || []).map(x => x.text || '').join('');
       const a = firstJson(t);
@@ -221,7 +223,7 @@ Return JSON {"written": the name exactly as written on the page or "", "child": 
     if (!askClaude || !buf) return blank;
     try {
       let img = buf; if (sharp) { try { img = await sharp(buf, { failOn: 'none' }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer(); } catch (e) { img = buf; } }
-      const r = await askClaude([{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.toString('base64') } }, { type: 'text', text: SAMPLE_PROMPT(names.map(x => x.label), media) }], false, { max_tokens: 500 });
+      const r = await askClaude([{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.toString('base64') } }, { type: 'text', text: SAMPLE_PROMPT(names.map(x => x.label), media) + learnedText('samples', 'These were corrected by hand before. Use them when the handwriting is alike.') }], false, { max_tokens: 500 });
       if (r.status !== 200) return blank;
       const a = firstJson((JSON.parse(r.text).content || []).map(x => x.text || '').join(''));
       const pick = names.filter(x => nameKey1(x.label) === nameKey1(a.child));
@@ -847,6 +849,7 @@ Return JSON {"written": the name exactly as written on the page or "", "child": 
   async function putBack(id) {
     const r = store.recs.kaymbu.get(id); const d = r && !r.deleted && r.doc; if (!d || !d.kid) throw new Error('That Moment is no longer set aside.');
     if (busy) throw new Error('TREE is reading Kaymbu right now. Try again in a minute.');
+    try { if (typeof learn === 'function' && d.reason && d.reason !== 'nowords' && d.reason !== 'nophoto') learn('kaymbu', 'back|' + id, `A photo set aside as "${REASON[d.reason] || d.why || d.reason}" was brought back by the director.${d.words ? ' Its words were "' + String(d.words).replace(/\s+/g, ' ').slice(0, 110).replace(/"/g, "'") + '".' : ''}${d.why && d.why !== REASON[d.reason] ? ' TREE had said, ' + String(d.why).slice(0, 100) + '.' : ''}`); } catch (e) {}
     busy = 'back';
     try {
       const j = await api('POST', '/api/moments/moment/' + d.kid, {}); const m = j && j.moment;
