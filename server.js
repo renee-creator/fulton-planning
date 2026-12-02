@@ -2335,7 +2335,14 @@ function sortAction(action, id, name, classroom) {
   log('Sort', action, 'on', id, 'by', name); return { status: 200, body: { ok: true, doc: d } };
 }
 // the thread pass, the lens pass and the sort pass run together, in the night and when the director asks
+// photos on the Idea bank cards, filled each night from our own kept photos, each looked at once before it goes on
+let sharpForFill = null; try { sharpForFill = require('sharp'); } catch (e) {}
+const ideabankFill = require('./ideabank-fill.js')({
+  cards: () => (staff.isReady() && staff.ideabank.fill ? staff.ideabank.fill.cards() : []), photos: () => staff.ideabank.fill.photos(), save: d => staff.ideabank.fill.save(d),
+  notices: () => [...store.recs.notices.entries()].filter(([, r]) => r && !r.deleted && r.doc).map(([id, r]) => Object.assign({ id }, r.doc)),
+  readOriginal: id => readOriginal(id), askClaude: (c, careful, x) => askClaude(c, careful, x), sharp: sharpForFill, log });
 async function nightlyPass(force) {
+  try { if (staff.isReady() && store.ready && !store.partial) await ideabankFill.run({ day: laDayOf(Date.now()) }); } catch (e) { log('Idea bank photos could not be filled', e.message); }
   const counts = await nightlyThreadPass(force);
   let lens = null; try { lens = await nightlyLensPass(force); } catch (e) { log('Nightly lens pass could not run', e.message); }
   let sort = null; try { sort = await nightlySortPass(); } catch (e) { log('Nightly sort pass could not run', e.message); }
@@ -3835,6 +3842,10 @@ async function handle(req, res) {
     json(req, res, 200, { id: x.id, ids: projectNotices(x).map(n => n.id), place: projectPlace(x) }); return; }
   /* the places an observation can be set to, and setting them by hand. The educator who kept the observation and the
      director choose from the site's places, up to four. Asked with no id, it lists the places. */
+  // the director sees what the nightly fill of card photos would consider, with no reading, or runs it now
+  if (path === '/api/ideabank/fill') { if (!isDirector(me.name)) { err(req, res, 403, 'The director opens this.'); return; }
+    if (body.run) { const r = await ideabankFill.run({ maxLooks: Math.max(1, Math.min(60, Number(body.max) || 20)) }); json(req, res, 200, r || { busy: true }); return; }
+    const pl = ideabankFill.plan(); json(req, res, 200, { cards: pl.length, places: pl.reduce((a, x) => a + x.room, 0), list: pl.slice(0, 200).map(x => ({ card: x.card.id, title: x.card.title, room: x.room, matches: x.cand.length })) }); return; }
   if (path === '/api/notices/place') { if (kitchenOnly) { err(req, res, 403, 'This is not open here.'); return; }
     const names = [...new Set(sitePlaces().map(p => p.name))].sort((a, b) => a.localeCompare(b));
     if (!body.id) { json(req, res, 200, { places: names }); return; }

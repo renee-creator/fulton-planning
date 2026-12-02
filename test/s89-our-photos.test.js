@@ -56,6 +56,15 @@ test('Our photos in the Idea bank, and a space photo kept from the form', async 
   assert.deepStrictEqual(await tiles(), ['s2']);
   // the written ideas are one tap away, and the choice of tab is remembered
   await tap('[data-ibtab="ideas"]'); await s.p.waitForFunction(() => !document.querySelector('.opfilters'));
+  // December 2, 2026. A card opens Our photos set to its area, and a photo names the card it is on
+  await s.p.evaluate(() => ibOpen('block-area')); await s.p.waitForSelector('[data-ibours="block-area"]');
+  assert.match(await s.p.textContent('[data-ibours="block-area"]'), /See all our photos of this, 4/);
+  await s.p.evaluate(() => { ib.photos['block-area'] = [{ obs: 's1', by: 'TREE', at: 1 }]; });
+  await tap('[data-ibours="block-area"]'); await s.p.waitForSelector('.optile');
+  assert.deepStrictEqual((await tiles()).slice().sort(), ['i1', 's1', 's2', 's3'], 'every photo tagged Block area, spaces and invitations');
+  assert.match(await s.p.textContent('#op-s1'), /On the card Block area/); assert.doesNotMatch(await s.p.textContent('#op-s2'), /On the card/);
+  await tap('#op-s1 [data-ibopen="block-area"]'); await s.p.waitForFunction(() => !document.querySelector('.opfilters') && /Block area/.test(document.querySelector('#main').textContent));
+  await tap('[data-ibtab="ours"]'); await s.p.waitForSelector('.opfilters'); await tap('[data-oparea1=""]'); await tap('[data-ibtab="ideas"]');
 
   // the form marks a photo of a space, with its kind of area, and keeps it with no child and no words
   await s.p.evaluate(() => { noticeForm = Object.assign(newNotice(), { classroom: 'West', photo: { id: 'p-new', w: 800, h: 600, status: 'done' } }); view = 'moments'; renderNav(); renderMain(); });

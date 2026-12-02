@@ -158,7 +158,9 @@ function ibPhotosHtml(c,home){if(!ib||typeof notices==="undefined")return "";con
     picker=`<div class="kfields" style="margin-top:8px"><label>Find one of our observations by a word<input type="text" id="ib-phq" value="${esc(ibSt.photoQ||"")}" placeholder="such as clay"></label></div>
       <div class="actions"><button class="btn small" data-ibphfind="${esc(c.id)}">Find</button><button class="linkbtn" data-ibphpick="">Close</button></div>
       ${q.length>=3?(found.length?`<div class="ibphs">${found.map(n=>`<figure class="ibph"><button type="button" data-ibph="add|${esc(c.id)}|${esc(n.id)}" style="border:0;padding:0;background:none;cursor:pointer"><img src="${esc(photoThumb(n))}" alt="" loading="lazy"></button><figcaption class="cnt"><span class="ibphcap">${esc(ibCap(n.noticed))}</span></figcaption></figure>`).join("")}</div><div class="cnt">Tap a photo to add it.</div>`:`<div class="cnt">No observation with a photo has that word.</div>`):""}`}
-  return `<div class="ibphwrap">${L.length?`<div class="ibphs">${L.map(cell).join("")}</div>`:""}${dir&&!pick&&L.length<4?`<div class="actions"><button class="linkbtn" data-ibphpick="${esc(c.id)}">Add a photo</button></div>`:""}${picker}</div>`}
+  // the written idea and our own photos of it are one tap apart (December 2, 2026)
+  const ours=!home&&typeof opForCard==="function"&&opForCard(c);
+  return `<div class="ibphwrap">${L.length?`<div class="ibphs">${L.map(cell).join("")}</div>`:""}${(dir&&!pick&&L.length<4)||ours?`<div class="actions">${dir&&!pick&&L.length<4?`<button class="linkbtn" data-ibphpick="${esc(c.id)}">Add a photo</button>`:""}${ours?`<button class="linkbtn" data-ibours="${esc(c.id)}">See all our photos of this, ${ours.n}</button>`:""}</div>`:""}${picker}</div>`}
 function ibCardHtml(c){const home=ibSt.side==="home"&&!!c.home,dir=ibDir(),plan=ibSt.fromPlan&&plans.get(ibSt.fromPlan);
   const used=plan&&(plan.attached||[]).some(a=>a.kind==="idea"&&a.id===c.id);const fl=ibFields(c);
   return `<section class="card ibcardv"><span class="eyebrow">${esc(IB_KIND[c.type]||"")} · ${esc(c.group)}</span><h2 style="margin:4px 0 6px">${esc(home?c.home.title:c.title)}</h2>
@@ -234,12 +236,26 @@ const opAll=()=>[...notices.values()].filter(n=>n&&n.photo&&(n.photo.id||n.photo
 const opWheres=n=>[...new Set([...momentRooms(n),...obsPlaces(n)])];
 function opShown(){const q=opSt.q.trim().toLowerCase();
   return opAll().filter(n=>(!opSt.kind||opKind(n)===opSt.kind)&&(!opSt.area||(opSt.area==="none"?!obsAreas(n).length:obsAreas(n).includes(opSt.area)))&&(!opSt.where||opWheres(n).includes(opSt.where))&&(!opSt.star||n.star)&&(!q||(String(n.noticed||"")+" "+obsAreas(n).join(" ")+" "+opWheres(n).join(" ")).toLowerCase().includes(q)))}
+// Our photos and the written ideas know about each other (December 2, 2026). A card opens Our photos already set to its
+// area or place, and a photo names the cards it is on.
+const OP_STOP=new Set(["the","our","and","area","areas","space","spaces","center","nook","table","time","everywhere","at","a","an","of","in","with","for","on","yard","yards","to","home","class","shed","walks","lab"]);
+const opNorm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();
+const opKeys=t=>opNorm(t).split(" ").filter(w=>w.length>=3&&!OP_STOP.has(w));
+const opTagHit=(keys,tag)=>{const tw=opNorm(tag).split(" ");return keys.some(k=>tw.includes(k)||tw.includes(k.replace(/s$/,""))||tw.includes(k+"s"))};
+// the filter that shows a card's photos, with how many there are, or null when we have none
+function opForCard(c){const keys=opKeys(c.title);if(!keys.length)return null;const all=opAll();
+  const area=[...new Set([...AREAS,...all.flatMap(obsAreas)])].find(a=>opTagHit(keys,a))||"",where=area?"":([...new Set(all.flatMap(opWheres))].find(w=>opTagHit(keys,w))||"");
+  const q=area||where?"":keys[0];
+  const n=all.filter(x=>area?obsAreas(x).includes(area):where?opWheres(x).includes(where):(" "+opNorm(x.noticed)+" ").includes(" "+q)).length;
+  return n?{area,where,q,n}:null}
+const opCardsOf=id=>!ib||!ib.photos?[]:ibCards().filter(c=>((ib.photos[c.id])||[]).some(p=>p.obs===id));
 const opPill=(attr,val,label,on,count,none)=>`<button class="pill${none?" muted":""}" type="button" aria-pressed="${on}" data-${attr}="${esc(val)}">${esc(label)}${count!=null?", "+count:""}</button>`;
 function opTile(n){const can=!VIEW_AS&&canRemoveObs(n),ar=obsAreas(n),w=String(n.noticed||"").trim(),picked=opSt.pick.includes(n.id);
   return `<article class="optile" id="op-${esc(n.id)}"><button type="button" class="opimg" data-drzoomu="${esc(photoSrc(n))}" aria-label="See this photo larger"><img src="${esc(photoThumb(n))}" alt="" loading="lazy"></button>
     <div class="opbody"><div class="cnt">${esc(shortDate(n.at))}${momentRoomsText(n)?", "+esc(momentRoomsText(n)):""}</div>
     <div class="cnt">${esc((OP_KINDS.find(k=>k[0]===opKind(n))||["",""])[1].replace(/s$/,""))}${ar.length?", "+esc(ar.join(" and ").toLowerCase()):""}</div>
     ${w?`<div class="opwords">${esc(w.length>140?w.slice(0,140)+"…":w)}</div>`:""}
+    ${opCardsOf(n.id).slice(0,3).map(c=>`<div class="cnt">On the card <button class="linkbtn" type="button" data-ibopen="${esc(c.id)}">${esc(c.title)}</button></div>`).join("")}
     ${opSt.edit===n.id?`<div class="cnt" style="margin-top:6px">Kind of area, up to two</div><div class="chips">${[...new Set([...AREAS,...ar])].map(a=>`<button class="chip ${ar.includes(a)?"on":""}" type="button" data-oparea="${esc(n.id)}|${esc(a)}">${esc(a)}</button>`).join("")}</div><div class="actions"><button class="linkbtn" data-opedit="">Done</button></div>`
       :`<div class="actions opacts"><button class="linkbtn" type="button" aria-pressed="${!!n.star}" data-opstar="${esc(n.id)}"${can?"":" disabled"}>${n.star?"Starred":"Star"}</button><button class="linkbtn" type="button" aria-pressed="${picked}" data-oppick="${esc(n.id)}">${picked?"Chosen to compare":"Compare"}</button>${can?`<button class="linkbtn" type="button" data-opedit="${esc(n.id)}">${ar.length?"Change the area":"Add the kind of area"}</button><button class="linkbtn" type="button" data-nwedit="${esc(n.id)}">Open</button>`:""}</div>`}</div></article>`}
 function opCompareHtml(){const two=opSt.pick.map(id=>notices.get(id)).filter(Boolean);if(!two.length)return"";
@@ -266,6 +282,9 @@ function ourPhotosHtml(){const all=opAll(),list=opShown();
     const order=[...CLASSROOMS,...[...by.keys()].filter(k=>!CLASSROOMS.includes(k))].filter(k=>by.has(k));
     body=order.map(k=>`<div class="lbl" style="margin-top:10px">${esc(CLASSROOMS.includes(k)?k+" class":k)}</div><div class="opgrid">${by.get(k).map(opTile).join("")}</div>`).join("")}
   return rows+opCompareHtml()+`<section class="card"><div class="secthead"><h3 style="font-size:17px">${title}</h3></div>${body}</section>`}
+document.addEventListener("click",e=>{if(view==="ideabank"&&e.target.closest("[data-ibopen]"))opSt.tab="ideas";
+  const o=e.target.closest("[data-ibours]");if(o&&view==="ideabank"){e.preventDefault();e.stopImmediatePropagation();const c=ibCard(o.dataset.ibours),f=c&&opForCard(c);if(!f)return;
+    Object.assign(opSt,{tab:"ours",kind:"",area:f.area,where:f.where,q:f.q,star:false,pick:[],edit:""});opKeep();renderMain();jumpTop()}},true);
 document.addEventListener("click",e=>{if(view!=="ideabank")return;const t=e.target.closest("[data-ibtab],[data-opkind],[data-oparea1],[data-opwhere],[data-opstaronly],[data-opstar],[data-oppick],[data-opedit],[data-oparea],[data-opclear]");if(!t)return;
   e.preventDefault();e.stopImmediatePropagation();const d=t.dataset,y=window.scrollY,again=()=>{opKeep();renderMain();window.scrollTo(0,y)};
   if(d.ibtab){opSt.tab=d.ibtab;opKeep();renderMain();return}
@@ -284,7 +303,7 @@ let opQT=null;document.addEventListener("input",e=>{if(e.target.id!=="op-q")retu
 function renderIdeaBank(){const m=$("#main");if(!m)return;
   const tabs=`<div class="filters ibtabs" role="tablist" style="margin:10px 0 0">${[["ideas","Written ideas"],["ours","Our photos"]].map(([k,l])=>`<button class="pill" type="button" role="tab" aria-selected="${opSt.tab===k}" aria-pressed="${opSt.tab===k}" data-ibtab="${k}">${l}</button>`).join("")}</div>`;
   const head=`<div class="head"><span class="eyebrow">Plans, Planning resources</span><h2 style="margin-top:4px">Idea bank</h2><div class="sub">${opSt.tab==="ours"?"Our own photos of spaces and invitations. Choose a kind of area and a class to see how it has changed.":"Invitations and provocations for every material, space, interest and season, and simple invitations, ready to offer."}</div>${tabs}</div>`;
-  if(opSt.tab==="ours"){m.innerHTML=head+ourPhotosHtml();return}
+  if(opSt.tab==="ours"){m.innerHTML=head+ourPhotosHtml();if(ib===null)ibLoad().then(()=>{if(view==="ideabank"&&opSt.tab==="ours"&&ib)renderMain()});return}
   if(!ib){m.innerHTML=head+`<section class="card"><div class="empty">${ib===false?"The Idea bank could not be opened. Check the connection and try again.":`<span class="spin"></span> Opening the Idea bank`}</div></section>`;if(ib===null)ibLoad();else if(ib===false){ib=null}return}
   const st=ibSt;let c=st.mode==="card"&&(ibCard(st.sel)||ibShown()[0]||ibCards()[0]);if(c)st.sel=c.id;
   const counts={};for(const x of ibCards())counts[x.group]=(counts[x.group]||0)+1;
