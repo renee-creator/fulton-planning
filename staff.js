@@ -1287,6 +1287,7 @@ module.exports = function staffModule(o) {
     s79AccuracyTwo: ['code:once/s79-accuracy-two.json', 'Accuracy check, the rest of the PD library, November 19, 2026'],
     s80LinkFixes: ['code:once/s80-link-fixes.json', 'Link check, the DRDP view link and date, two article links and two book links, November 20, 2026'],
     s81SafetyWording: ['code:once/s81-safety-wording.json', 'Safety, licensing and money wording from the full check, December 4, 2026'],
+    s82AgreementPrices: ['code:once/s82-agreement-prices.json', 'The three morning and two morning prices in the Admission Agreement, set right, December 4, 2026'],
     museums: ['code:once/museums.json', 'Museums and cultural places within about an hour and a half of Santa Rosa, checked October 27, 2026'],
     museums2: ['code:once/museums2.json', 'The museum list with its opening sections from the original document and a photo for each place that has one free to share'],
     parks2: ['code:once/parks2.json', 'The parks with every part of the director\'s guide and a photo for each park that has one free to share'],

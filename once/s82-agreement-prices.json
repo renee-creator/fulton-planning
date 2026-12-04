@@ -1,0 +1,8 @@
+{
+ "name": "s82AgreementPrices",
+ "note": "The Admission Agreement had the three morning and two morning prices swapped. Corrected December 4, 2026",
+ "changes": [
+  {"path": "staff/wording/agreement.md", "from": "Morning Program 8:30-12:30 MWF, $9,500 per school year, or 10 monthly payments of $950", "to": "Morning Program 8:30-12:30 MWF, $11,500 per school year, or 10 monthly payments of $1150"},
+  {"path": "staff/wording/agreement.md", "from": "Morning Program 8:30-12:30 T TH, $11,500 per school year, or 10 monthly payments of $1150", "to": "Morning Program 8:30-12:30 T TH, $9,500 per school year, or 10 monthly payments of $950"}
+ ]
+}

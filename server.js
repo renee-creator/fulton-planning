@@ -911,6 +911,7 @@ ONCE.push(['s79AccuracyTwo', () => staff.once.edits('s79AccuracyTwo', recsEdit)]
 ONCE.push(['s80LinkFixes', () => staff.once.edits('s80LinkFixes', recsEdit)]);
 // December 4, 2026. Safety, licensing and money wording from the full check, from once/s81-safety-wording.json
 ONCE.push(['s81SafetyWording', () => staff.once.edits('s81SafetyWording', recsEdit)]);
+ONCE.push(['s82AgreementPrices', () => staff.once.edits('s82AgreementPrices', recsEdit)]);
 /* The North class sign-up sheet of November 3, 2026, class representatives and PAC. TREE's code is public, so it holds
    only a short fingerprint of each parent's email. The name and email are taken from the enrollment record that matches,
    and a parent already on the list keeps their entry. */
