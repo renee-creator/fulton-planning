@@ -123,7 +123,7 @@ test('the Family page\'s own words start as they read and change when the direct
   await p.addInitScript(([k]) => { localStorage.setItem('fam-token', k); }, [fam]);
   await p.goto(`http://localhost:${fx.web}/family.html?server=${fx.api}`); await p.waitForSelector('text=Taking part', { timeout: 10000 }); await p.click('text=Taking part'); await p.waitForTimeout(800);
   const txt = await p.evaluate(() => document.body.innerText);
-  assert.match(txt, /Each child takes part for \d+ hours a year\./);
+  assert.match(txt, /Each family takes part for \d+ hours a year\./);
   assert.doesNotMatch(txt, /\{[a-z]+\}/, 'every fill-in is filled');
   assert.deepStrictEqual(errors, []);
   assert.deepStrictEqual(s.errors, []);

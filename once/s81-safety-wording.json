@@ -1,0 +1,178 @@
+{
+ "name": "s81SafetyWording",
+ "note": "Safety, licensing and money wording from the full check, December 4, 2026. The alarm code and passwords out of Policies and Procedures, the Late Care email link, one underwear rule, the emergency plan pointer, form numbers and links, one closure time, payment wording, animal feeding wording and a vegetarian kitchen",
+ "changes": [
+  {
+   "path": "staff/policies/teacher/early-late-care.json",
+   "from": "Disarm the alarm system. Press ",
+   "until": ", ENTER",
+   "to": "Disarm the alarm system. The director gives the alarm code in person."
+  },
+  {
+   "path": "staff/policies/teacher/early-late-care.json",
+   "from": "then Press ENTER, ARM, ",
+   "until": ", ENTER)",
+   "to": "then press ENTER, ARM, the alarm code, ENTER)"
+  },
+  {
+   "path": "staff/policies/teacher/early-late-care.json",
+   "from": "(mailto:jenny@childfamilycommunity.com)",
+   "to": "(mailto:Renee@childfamilycommunity.com)"
+  },
+  {
+   "path": "staff/policies/teacher/login-info-and-passwords.json",
+   "set": "body",
+   "value": "The director keeps the logins and passwords for our school. Ask the director in person for any login you need for your work."
+  },
+  {
+   "path": "staff/policies/teacher/toilet-learning-diapering.json",
+   "from": "\"Going commando\" is not permitted until the child demonstrates consistent control over their bodily functions. Children may wear underwear when they are reliably toilet trained and have fewer than 3 accidents per week. Daily soiling requires a diaper or pullup.",
+   "to": "Children are fully independent in the bathroom before coming in underwear."
+  },
+  {
+   "path": "staff/policies/teacher/emergency-drills.json",
+   "from": "**Detailed Emergency Plan TBA**",
+   "to": "**The full plan is in the Emergency and Disaster Plan section.**"
+  },
+  {
+   "path": "family/handbook/2026/enrollment-forms.json",
+   "from": "[PUB 115]",
+   "to": "[PUB 515]"
+  },
+  {
+   "path": "family/handbook/2026/enrollment-forms.json",
+   "from": "([LIC 922](https://drive.google.com/open?id=1Dr7nJxZsw4ucv360R6Yy0i_AwgULjd03)1)",
+   "to": "([LIC 9221](https://drive.google.com/open?id=1Dr7nJxZsw4ucv360R6Yy0i_AwgULjd03))"
+  },
+  {
+   "path": "family/handbook/2026/enrollment-forms.json",
+   "from": "https://cdss.ca.gov/cdssweb/entres/forms/English/LIC995E.PDF",
+   "to": "https://www.cdss.ca.gov/cdssweb/entres/forms/english/lic995.pdf"
+  },
+  {
+   "path": "family/handbook/2026/air-quality-protocol.json",
+   "from": "Notify parents and staff by 7:00 AM.",
+   "to": "Notify parents and staff by 6:45 AM."
+  },
+  {
+   "path": "family/handbook/2026/payment-policy.json",
+   "from": "Should payment be late, a late fee of $45 will be added to the total amount due.",
+   "to": "Should payment arrive after the 5th, a late fee of $45 will be added to the total amount due."
+  },
+  {
+   "path": "family/handbook/2026/payment-policy.json",
+   "from": "Payment may be made with cash, check or money order.",
+   "to": "Payment may be made with cash, credit card, check or online."
+  },
+  {
+   "path": "family/handbook/2026/fees.json",
+   "from": "Late Fee will be charged of $1 per minute for late pick-ups in 5 minute increments",
+   "to": "A Late Fee of $1 per minute is charged for late pick-ups, from the first minute"
+  },
+  {
+   "path": "staff/volunteer/intro.json",
+   "from": "All pulled weeds, prunings, leaves and old plants go to the goats.",
+   "to": "All pulled weeds, prunings, leaves and old plants go to the goats. Chickens get other food scraps. Animals never eat food grown for people."
+  },
+  {
+   "path": "staff/volunteer/jobs.json",
+   "from": "Animals never eat people food or produce from our garden beds.",
+   "to": "Goats eat only plants, chickens get other food scraps, and animals never eat food grown for people."
+  },
+  {
+   "path": "staff/library/recipes/chicken-noodle-soup.md",
+   "from": "produce: celery, carrots, onions, garlic, parsley, thyme, chicken",
+   "to": "produce: celery, carrots, onions, garlic, parsley, thyme"
+  },
+  {
+   "path": "staff/library/recipes/chicken-noodle-soup.md",
+   "from": "photo: https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Chicken_noodle_soup_%281%29.jpg/960px-Chicken_noodle_soup_%281%29.jpg | Photo by Bruin from Columbus, Ohio, U.S.A., CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Chicken_noodle_soup_(1).jpg\n",
+   "to": ""
+  },
+  {
+   "path": "staff/library/recipes/chicken-noodle-soup.md",
+   "from": "# Chicken noodle soup\n\nOur chicken noodle soup,",
+   "to": "# Vegetable noodle soup\n\nOur vegetable noodle soup,"
+  },
+  {
+   "path": "staff/library/recipes/chicken-noodle-soup.md",
+   "from": "- chicken breast\n- water",
+   "to": "- vegetable broth or water"
+  },
+  {
+   "path": "staff/library/recipes/chicken-noodle-soup.md",
+   "from": "- An adult sears the chicken breast on each side.\n- An adult adds the water and stirs.",
+   "to": "- An adult adds the vegetable broth or water and stirs."
+  },
+  {
+   "path": "staff/library/recipes/chicken-noodle-soup.md",
+   "from": "- An adult takes out the chicken, shreds it and puts it back in the pot.\n",
+   "to": ""
+  },
+  {
+   "path": "staff/library/recipes/chicken-noodle-soup.md",
+   "from": "- An adult chops the vegetables and shreds the chicken. Children wash, scrub and watch.",
+   "to": "- An adult chops the vegetables. Children wash, scrub and watch."
+  },
+  {
+   "path": "staff/library/recipes/chicken-noodle-soup.md",
+   "from": " Boards used for raw chicken are washed apart from the others.",
+   "to": ""
+  },
+  {
+   "path": "staff/library/recipes/sandwich-bar.md",
+   "from": "- 1/2 pound cooked turkey or chicken, thinly sliced\n",
+   "to": ""
+  },
+  {
+   "path": "staff/library/recipes/sandwich-bar.md",
+   "from": "- a fork or tongs for the cheese and meat",
+   "to": "- a fork or tongs for the cheese"
+  },
+  {
+   "path": "staff/library/recipes/sandwich-bar.md",
+   "from": "- Lay the cheese, turkey or chicken, cucumber and lettuce in bowls.",
+   "to": "- Lay the cheese, cucumber and lettuce in bowls."
+  },
+  {
+   "path": "staff/library/recipes/sandwich-bar.md",
+   "from": "then the cheese and meat, then",
+   "to": "then the cheese, then"
+  },
+  {
+   "path": "staff/library/recipes/sandwich-bar.md",
+   "from": "- Cut the turkey or chicken into small thin pieces for children under four. If we cook the chicken ourselves, we cook it to 165 degrees.\n",
+   "to": ""
+  },
+  {
+   "path": "staff/library/recipes/pinwheel-sandwiches.md",
+   "from": "- 4 ounces thinly sliced cooked turkey, if we like\n",
+   "to": ""
+  },
+  {
+   "path": "staff/library/recipes/pinwheel-sandwiches.md",
+   "from": "- Lay a slice of turkey on top, if we like.\n",
+   "to": ""
+  },
+  {
+   "path": "staff/library/recipes/grilled-cheese-tomato-soup.md",
+   "from": "vegetable or chicken broth",
+   "to": "vegetable broth"
+  },
+  {
+   "path": "staff/library/recipes/pork-adobo-coconut-rice.md",
+   "from": "source: A family\nmade: Kitchen\n",
+   "to": "source: A family, a recipe for home\n"
+  },
+  {
+   "path": "staff/library/recipes/pork-adobo-coconut-rice.md",
+   "from": "It serves 4, so the kitchen multiplies it for the menu.",
+   "to": "It serves 4. Our kitchen is vegetarian, so this is a recipe for families to cook at home."
+  },
+  {
+   "path": "staff/wording/family-page-text.md",
+   "from": "Each child takes part for {goal} hours a year.",
+   "to": "Each family takes part for {goal} hours a year."
+  }
+ ]
+}

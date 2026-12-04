@@ -311,12 +311,13 @@ details>summary{cursor:pointer;font-weight:700}.shared{margin-top:8px}.shared h3
     if(!L.rows.length)line("No families are on the list yet.",11,false,0);
     return d.output("blob")}
   function partHtml(){const ks=D.children;let h="";
-    h+=`<section class="card"><h2>Our hours this school year</h2>${ks.map(k=>`<div class="kid"><div class="top"><b>${esc(k.first)}</b><span>${k.hours} of ${k.goal}</span></div><div class="bar" role="img" aria-label="${k.hours} of ${k.goal} hours"><i style="width:${Math.min(100,k.hours/k.goal*100)}%"></i></div>${k.hours>=k.goal?`<div class="small muted">All ${k.goal} hours done. Thank you.</div>`:""}</div>`).join("")}
+    const famH=ks.reduce((a,k)=>a+(Number(k.hours)||0),0),famG=D.goal||(ks[0]||{}).goal||10;
+    h+=`<section class="card"><h2>Our hours this school year</h2><div class="kid"><div class="top"><b>Our family</b><span>${famH} of ${famG}</span></div><div class="bar" role="img" aria-label="${famH} of ${famG} hours"><i style="width:${Math.min(100,famH/famG*100)}%"></i></div>${famH>=famG?`<div class="small muted">All ${famG} hours done. Thank you.</div>`:""}</div>
       <p class="small muted" style="margin:8px 0 0">${esc(T("Participation hours",{goal:D.goal}))}</p></section>`;
     // a friendly note when a family is behind for the time of year, with easy ways to catch up, once a quarter
-    {const behind=ks.filter(k=>k.hours<k.goal&&k.hours<(D.pace||0));const qk="fam-pace-"+new Date().getFullYear()+"-"+Math.floor(new Date().getMonth()/3);
+    {const behind=famH<famG&&famH<(D.pace||0)?[1]:[];const qk="fam-pace-"+new Date().getFullYear()+"-"+Math.floor(new Date().getMonth()/3);
       if(behind.length&&!LS.get(qk)){const easy=D.open.filter(it=>!it.mine&&!(it.spots&&it.taken>=it.spots)).sort((a,b)=>(b.type==="wish")-(a.type==="wish")||(!b.date)-(!a.date)).slice(0,3);
-        h+=`<section class="card" style="border-color:var(--marigold)"><h2>Participation hours</h2><p class="small" style="margin:0 0 6px">${esc(behind.map(k=>k.first).join(" and "))} ${behind.length>1?"have":"has"} a few hours to go for this time of year. These are open now${easy.some(it=>!it.date)?", including some that can be done from home":""}.</p>
+        h+=`<section class="card" style="border-color:var(--marigold)"><h2>Participation hours</h2><p class="small" style="margin:0 0 6px">Our family has a few hours to go for this time of year. These are open now${easy.some(it=>!it.date)?", including some that can be done from home":""}.</p>
           ${easy.map(it=>`<div class="small">${esc(it.title)}${it.hours?", counts for "+hrs(it.hours):""}</div>`).join("")}<div style="margin-top:8px"><button class="link small" id="pacegot">Close</button></div></section>`}}
     if(D.signed.length)h+=`<section class="card"><h2>Did you take part?</h2><p class="small muted" style="margin:0 0 6px">You signed up for these. Log each one once it is done.</p>
       ${D.signed.map(s=>`<div class="item"><div class="top"><div><b>${esc(s.title)}</b><div class="small muted">${esc(s.date?day(s.date):s.type==="wish"?"For the wish list":"")}${s.hours?" · counts for "+hrs(s.hours):""}</div></div><button class="btn sm" data-logit="${esc(s.id)}">Log it</button></div>

@@ -1286,6 +1286,7 @@ module.exports = function staffModule(o) {
     s78AccuracyOne: ['code:once/s78-accuracy-one.json', 'Accuracy check, first area, The Study of Play, Beyond Discipline and The Educator as Mentor, November 19, 2026'],
     s79AccuracyTwo: ['code:once/s79-accuracy-two.json', 'Accuracy check, the rest of the PD library, November 19, 2026'],
     s80LinkFixes: ['code:once/s80-link-fixes.json', 'Link check, the DRDP view link and date, two article links and two book links, November 20, 2026'],
+    s81SafetyWording: ['code:once/s81-safety-wording.json', 'Safety, licensing and money wording from the full check, December 4, 2026'],
     museums: ['code:once/museums.json', 'Museums and cultural places within about an hour and a half of Santa Rosa, checked October 27, 2026'],
     museums2: ['code:once/museums2.json', 'The museum list with its opening sections from the original document and a photo for each place that has one free to share'],
     parks2: ['code:once/parks2.json', 'The parks with every part of the director\'s guide and a photo for each park that has one free to share'],
@@ -1356,7 +1357,10 @@ module.exports = function staffModule(o) {
       const pre = to.slice(0, k), post = to.slice(k + from.length); let out = '', i = 0, j;
       while ((j = t.indexOf(from, i)) >= 0) { const done = t.slice(Math.max(0, j - pre.length), j) === pre && t.slice(j + from.length, j + from.length + post.length) === post; out += t.slice(i, j) + (done ? from : to); i = j + from.length; }
       return out + t.slice(i); };
-    const swap = (t, cs) => { for (const c of cs) { if (c.set || c.add || c.insert || c.append) continue; if (c.all) { if (t === c.from) { t = c.to; hit.add(c); } } else if (t.includes(c.from)) { const n = swapAll(t, c.from, c.to); if (n !== t) { t = n; hit.add(c); } } } return t; };
+    const swap = (t, cs) => { for (const c of cs) { if (c.set || c.add || c.insert || c.append) continue;
+      // a passage from one marker through the next (until), swapped whole, so the words between never have to be written in the list
+      if (typeof c.until === 'string' && c.until) { const i = t.indexOf(c.from); if (i >= 0) { const j = t.indexOf(c.until, i + c.from.length); if (j >= 0 && j - i - c.from.length <= 80) { t = t.slice(0, i) + c.to + t.slice(j + c.until.length); hit.add(c); } } continue; }
+      if (c.all) { if (t === c.from) { t = c.to; hit.add(c); } } else if (t.includes(c.from)) { const n = swapAll(t, c.from, c.to); if (n !== t) { t = n; hit.add(c); } } } return t; };
     const deep = (v, cs) => typeof v === 'string' ? swap(v, cs) : Array.isArray(v) ? v.map(x => deep(x, cs)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'history' ? x : deep(x, cs)])) : v;
     const sets = (doc, cs) => { const d = JSON.parse(JSON.stringify(doc)); for (const c of cs) { if (c.set && setAt(d, c.set, c.value === undefined ? null : c.value, c.expect)) hit.add(c);
       if (c.add) { const arr = c.add.split('.').reduce((t, k) => t && t[k], d); if (Array.isArray(arr) && !arr.some(x => x && String(x.id) === String(c.value.id))) { arr.push(JSON.parse(JSON.stringify(c.value))); hit.add(c); } }
