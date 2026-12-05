@@ -5468,7 +5468,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="00ba273b271b";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="72abd4d66298";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -16297,7 +16297,7 @@ function displayAtoms(doc,p,A,s){
        measure, then one row for each school year, with the photo at the left in its own shape and beside it the child's age then (the school year
        only when no birthday is on file), the level and what it means, the observation, and what was seen and where. A row never splits, the head stays with its first row, and a
        measure that runs onto the next sheet repeats its name there. */
-    else if(b.t==="evpath"){const cells=b.cells||[],fz=9.9*s,flh=13.4*s,tz=Z.item*.9,tlh=Z.ilh*.9,pz=92*s;
+    else if(b.t==="evpath"){const cells=b.cells||[],fz=9*s,flh=12.2*s,tz=Z.item*.9,tlh=Z.ilh*.9,pz=78*s;
       const MK=b.marks||[],n=MK.length,dstep=10.5*s,dotsW=n?n*dstep+6*s:0;
       const tl=wrap(b.title,"bs",tz,w-dotsW),dl=has(b.def)?wrap(b.def,"fr",Z.small*1.04,w):[],dlh=Z.slh*1.04,stl=has(b.stand)?wrap(b.stand,"fs",Z.small*1.04,w):[];
       const headH=8*s+tl.length*tlh+(dl.length?dl.length*dlh:0)+(stl.length?stl.length*dlh+2*s:0)+5*s;

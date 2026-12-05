@@ -1271,6 +1271,9 @@ Two accepted pieces read too high early on used to mark a child as solid too soo
 - New documentation that reads lower than where the child is solid is still left out and the next clearest measure offered, as before.
 - The DRDP printout reads each measure in date order and matches what TREE holds. Every accepted piece with its photo or work sample prints, one line says where the child is in the tool's own words (shown consistently, emerging), and nothing is listed without its evidence. A photo or a work sample is the evidence, so only a piece that has one makes a row.
 
+## The DRDP printout type size (December 5, 2026)
+Each piece in the DRDP printout is one row the full width, set in 9 point type with the photo 78 points wide. Renee chose this after seeing pages from the print code itself. On a child with 103 pieces it took the printout from 42 pages to 36. Two pieces side by side was tested and saved only 3 pages, so it was not built.
+
 ## Video clips and the DRDP (December 5, 2026)
 
 Video clips are left out of the DRDP for now. A clip has no still that shows the moment, so TREE does not read a clip only observation for DRDP, by hand or in the background. The clip and its observation are unchanged and still play. `DRDP_CLIPS` in `src/app.html` turns the reading back on. Pieces set aside for this reason say so, and pieces set aside for having no photo or work sample say that.
