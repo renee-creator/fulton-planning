@@ -38,7 +38,7 @@ test('two high pieces early on hold nothing back, and each piece is placed besid
   assert.deepStrictEqual([r.standNow, r.pd], ['Solid at Building Middle, beginning to show Integrating Earlier', 'Solid at Building Middle, beginning to show Building Later']);
   assert.deepStrictEqual(r.why, ['', 'behind', 'behind'], 'the level past where Sol is stays open, and new documentation that reads lower is still left out');
   assert.strictEqual(r.tidy, 0, 'nothing is tidied for reading lower');
-  assert.deepStrictEqual(r.levels, ['Exploring Later', 'Building Earlier', 'Building Middle'], 'a photo row each time Sol reaches a later level, in date order');
+  assert.deepStrictEqual(r.levels, ['Integrating Earlier', 'Integrating Earlier', 'Exploring Later', 'Building Earlier', 'Building Earlier', 'Building Middle', 'Building Middle'], 'every accepted piece prints, in date order, so the printout matches what TREE holds');
   assert.strictEqual(r.stand, 'Shown consistently at Building Middle.', 'where Sol is, in the tool\'s own words');
   assert.strictEqual(r.tables, 0, 'a photo or a work sample is the evidence, so nothing is listed without one');
   assert.doesNotMatch(r.text, /Early glimpse|Seen later|Every piece of evidence|Also seen/, 'no piece is given a category, and nothing is listed at the back');

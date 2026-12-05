@@ -5006,16 +5006,16 @@ function portfolioDrdpDoc(c,mode){
   const codes=[];for(const v of views)for(const k of Object.keys(DRDP_M[v]))if(!codes.includes(k)&&years.some(y=>best[y+"|"+k]))codes.push(k);
   const domOf=k=>{for(const v of views)if(DRDP_M[v][k])return DRDP_M[v][k].d;return""};const doms=[...new Set(codes.map(domOf))];
   const short=x=>x.level+(x.emerging?", emerging":"");
-  const blocks=[dText("About this page",`Each level is read from ${c.first}'s documentation and reviewed by an educator, against the DRDP (2025)${views.length===1?` ${DRDP_VIEW[views[0]]} View`:""}.${" Each measure reads in date order. A photo row appears each time "+c.first+" reaches a later level, with what the level means, the observation, and what was seen."}`)];
+  const blocks=[dText("About this page",`Each level is read from ${c.first}'s documentation and reviewed by an educator, against the DRDP (2025)${views.length===1?` ${DRDP_VIEW[views[0]]} View`:""}.${" Each measure reads in date order. Every piece accepted for "+c.first+" appears with its photo, what the level means, the observation, and what was seen."}`)];
   /* the progression in the printout (December 4, 2026), kept close to the tool: each measure reads in plain date order. A
      photo row appears each time the child reaches a later level, taken from the pieces on the line, so dates and levels
-     both move forward. A photo or a work sample is the evidence, so only a piece that has one makes a row, and nothing is
+     are shown as they happened. A photo or a work sample is the evidence, so only a piece that has one makes a row, and nothing is
      listed without it. One line says where the child is in the DRDP's own words. No piece is given a category. */
   const pst=drdpLevelState(c),place=x=>drdpPlace(pst,x);
   const hasPh=x=>{const sr=x.src;if(!sr)return false;if(sr.kind==="book")return !!sr.photo;if(sr.kind==="notices"){const ob=notices.get(sr.id);return !!(ob&&(momentPhotos(ob)||[])[0])}return false};
-  const pathOf=k=>{const L=drdpLadder(k),all=done.filter(x=>x.code===k&&hasPh(x)).sort((a,b)=>tOf(a)-tOf(b)),on=all.filter(x=>!place(x)),rows=[];let last=-1;
-    for(const x of (on.length?on:all)){const r=L.indexOf(x.level);if(r>last){rows.push(x);last=r}}
-    return {rows}};
+  // the printout matches what TREE holds (December 5, 2026): every accepted piece of the measure that has its photo or
+  // work sample prints, in date order, so nothing accepted is left out and nothing prints that is not accepted
+  const pathOf=k=>({rows:done.filter(x=>x.code===k&&hasPh(x)).sort((a,b)=>tOf(a)-tOf(b))});
   const standOf=k=>{const m=pst[k],L=drdpLadder(k);if(!m||!m.got||!m.got.length)return"";const so=drdpSolid(m);
     if(so<0)return m.got.length===1?"":`Shown at ${L[m.top]} so far.`;
     return `Shown consistently at ${L[so]}${L[so+1]&&(m.n[L[so+1]]||0)?`, emerging at ${L[so+1]}`:""}.`};
@@ -5468,7 +5468,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="f16eee000ef9";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="00ba273b271b";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
