@@ -1265,10 +1265,8 @@ Found in the site review. Record saves already wait and retry through the page's
 
 Two accepted pieces read too high early on used to mark a child as solid too soon, and the true evidence from that time was held back. Each measure's accepted pieces are now laid in date order and TREE finds the forward only line that fits the most of them (`drdpFit`).
 
-- A piece within one level of the line is on the progression.
-- A piece more than one level above it is marked Early glimpse. It holds nothing back.
-- A piece more than one level under it is marked Seen later, an earlier level that showed again after the child had moved on.
-- Nothing is set aside for either. The one time tidy now moves only doubles and pieces for a child an observation does not tag.
+- A piece within one level of the line is on the progression. One well above it holds nothing back, and one well under it is an earlier behavior seen later.
+- Nothing is set aside for either, and neither is given a label, since the DRDP has no such categories. The one time tidy now moves only doubles and pieces for a child an observation does not tag.
 - Solid is the line's latest level, held by two pieces at it or later.
 - New documentation that reads lower than where the child is solid is still left out and the next clearest measure offered, as before.
-- The DRDP printout lists each measure's levels along the progression, earliest first, one piece for each level, and every accepted piece in a table at the back with its note.
+- The DRDP printout reads each measure in date order. A photo row appears each time the child reaches a later level, one line says where the child is in the tool's own words (shown consistently, emerging), and the other accepted pieces of that measure are listed right under it by date.

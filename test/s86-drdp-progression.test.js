@@ -2,8 +2,8 @@
 // The progression (December 4, 2026). Two pieces read too high early on no longer mark a child as solid too soon. Each
 // measure's accepted pieces are laid in date order and the forward only line that fits the most of them is found. A piece
 // within one level of the line is on the progression, one well above it is an early glimpse, and one well under it is an
-// earlier behavior seen later. Nothing is set aside for either, the child's page marks them, and the printout shows the
-// progression in order with every piece listed at the back. Made-up names only.
+// earlier behavior seen later. Nothing is set aside for either and neither is given a label. The printout reads each
+// measure in date order, with the other pieces listed right under it. Made-up names only.
 const test = require('node:test');
 const assert = require('node:assert');
 const { start, browser, signedIn } = require('./fixture.js');
@@ -27,20 +27,21 @@ test('two high pieces early on hold nothing back, and each piece is placed besid
   const d = await signedIn(fx, br, 'Dee', 'director-pass-1', 1100); t.after(() => d.close());
   await d.p.evaluate(() => goView('children')); await d.p.waitForFunction(() => children.get('sol'), null, { timeout: 15000 });
   const r = await d.p.evaluate(() => { const c = children.get('sol'), st = drdpLevelState(c), I = c.drdp.items, D = 864e5, now = Date.now();
-    const doc = portfolioDrdpDoc(c, 'first'), ev = doc.blocks.find(x => x.t === 'evpath' && /Peers/.test(x.title)), tb = doc.blocks.find(x => x.t === 'table');
+    const doc = portfolioDrdpDoc(c, 'first'), ei = doc.blocks.findIndex(x => x.t === 'evpath' && /Peers/.test(x.title)), ev = doc.blocks[ei], tb = doc.blocks[ei + 1];
     return { place: ['h1', 'h2', 'e1', 'b1', 'b2', 'm1', 'm2', 'p1', 'p2', 'p3', 'p4'].map(k => drdpPlace(st, I[k])),
-      stand: drdpStandText(drdpStand(st, 'SED 4')), pd: drdpStandText(drdpStand(st, 'PD 2')),
+      standNow: drdpStandText(drdpStand(st, 'SED 4')), pd: drdpStandText(drdpStand(st, 'PD 2')),
       why: [drdpLevelWhy(st, 'SED 4', 'Building Later', now - 10 * D), drdpLevelWhy(st, 'SED 4', 'Exploring Later', now - 10 * D), drdpLevelWhy(st, 'PD 2', 'Exploring Later', now - 10 * D)],
-      tidy: drdpTidyPlan(c).length, levels: ev.cells.map(q => q.level), notes: tb.rows.map(x => x[4]).filter(Boolean).sort(), rows: tb.rows.length }; });
+      tidy: drdpTidyPlan(c).length, levels: ev.cells.map(q => q.level), stand: ev.stand, head: tb.head[0], rest: tb.rows.map(x => x[1]), text: JSON.stringify(doc.blocks) }; });
   assert.deepStrictEqual(r.place, ['ahead', 'ahead', '', '', '', '', '', '', '', '', 'later']);
-  assert.deepStrictEqual([r.stand, r.pd], ['Solid at Building Middle, beginning to show Integrating Earlier', 'Solid at Building Middle, beginning to show Building Later']);
+  assert.deepStrictEqual([r.standNow, r.pd], ['Solid at Building Middle, beginning to show Integrating Earlier', 'Solid at Building Middle, beginning to show Building Later']);
   assert.deepStrictEqual(r.why, ['', 'behind', 'behind'], 'the level past where Sol is stays open, and new documentation that reads lower is still left out');
   assert.strictEqual(r.tidy, 0, 'nothing is tidied for reading lower');
-  assert.deepStrictEqual(r.levels, ['Exploring Later', 'Building Earlier', 'Building Middle'], 'the printout follows the progression, earliest level first, without the early glimpses');
-  assert.deepStrictEqual([r.notes, r.rows], [['Early glimpse', 'Early glimpse', 'Seen later'], 11], 'every piece is listed at the back with its note');
+  assert.deepStrictEqual(r.levels, ['Exploring Later', 'Building Earlier', 'Building Middle'], 'a photo row each time Sol reaches a later level, in date order');
+  assert.strictEqual(r.stand, 'Shown consistently at Building Middle.', 'where Sol is, in the tool\'s own words');
+  assert.deepStrictEqual([r.head, r.rest], ['Also seen in SED 4, by date', ['Integrating Earlier', 'Integrating Earlier', 'Building Earlier', 'Building Middle']], 'the other pieces sit right under the measure by date');
+  assert.doesNotMatch(r.text, /Early glimpse|Seen later|Every piece of evidence/, 'no piece is given a category, and nothing is listed at the back');
   // the child's page marks them
   await d.p.evaluate(() => { kidOpen = 'sol'; kidTab = 'drdp'; goView('child'); }); await d.p.waitForSelector('[data-drrow="SED 4"]', { state: 'attached', timeout: 15000 });
-  assert.deepStrictEqual(await d.p.evaluate(() => [document.querySelectorAll('[data-drplace="ahead"]').length, document.querySelectorAll('[data-drplace="later"]').length]), [2, 1]);
-  assert.match(await d.p.innerText('#main'), /Early glimpse marks a piece that reads well past the pieces around it/);
+  assert.doesNotMatch(await d.p.innerText('#main'), /Early glimpse|Seen later/);
   assert.deepStrictEqual(d.errors, []);
 });

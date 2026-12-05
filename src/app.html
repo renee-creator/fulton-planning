@@ -311,7 +311,7 @@ span.pfstate{cursor:default;border-style:dashed}
 /* DRDP on slides, moments and a child's page */
 .dritem{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;background:var(--paper)}
 .drdpres{display:grid;gap:8px;margin-top:8px}
-.drplace{font-size:12.5px;border:1px solid var(--line);border-radius:10px;padding:0 7px;color:var(--muted);white-space:nowrap}.drst.wait{color:var(--marigold);font-weight:600}.drst.ok{color:var(--moss);font-weight:600}.drst.muted{color:var(--muted)}
+.drst.wait{color:var(--marigold);font-weight:600}.drst.ok{color:var(--moss);font-weight:600}.drst.muted{color:var(--muted)}
 .drdom{margin-top:12px}.drdomh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;border-bottom:2px solid var(--line);padding-bottom:4px;margin-bottom:2px}
 .drrow{border-bottom:1px solid var(--line)}.drrow>summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:9px 2px;cursor:pointer;list-style:none}
 .drrow>summary::-webkit-details-marker{display:none}.drrow[open]>summary{background:var(--sun-wash)}
@@ -2303,8 +2303,9 @@ const drdpTwo=(m,at)=>{if(!m||!m.got)return -1;let a=-1,b=-1;for(const [r,t] of 
    forward only line that fits the most of them is found: where a later piece reads lower than an earlier one, the pieces
    around them are taken together at their middle level. A couple of high pieces among many lower ones no longer set the
    level. Neighboring levels are hard to tell apart from one photo, so a piece within one level of the line is on the
-   progression. A piece more than one level above it is an early glimpse and holds nothing back. A piece more than one
-   level under it is an earlier behavior seen later. Nothing is deleted or set aside for either. */
+   progression. A piece more than one level above it holds nothing back, and a piece more than one level under it is
+   an earlier behavior seen later. Nothing is deleted or set aside for either, and neither is given a label anywhere,
+   since the DRDP has no such categories. The line works quietly, to keep a couple of high readings from blocking the rest. */
 const DRDP_GIVE=1;
 const drdpMid=a=>{const q=a.slice().sort((x,y)=>x-y);return q[(q.length-1)>>1]};
 // each accepted piece of a measure in date order, with the level of the line beside it
@@ -2321,10 +2322,9 @@ const drdpLineAt=(m,at)=>{let f=-1;for(const o of drdpFit(m))if(o.t<(at||0))f=o.
 const drdpReached=(m,at)=>Math.min(drdpTwo(m,at),drdpLineAt(m,at));
 // where the child is solid now: the line's latest level, held by two pieces at it or later
 const drdpSolid=m=>Math.min(drdpTwo(m,Infinity),drdpLineAt(m,Infinity));
-// where one accepted piece sits beside the line: "ahead" for an early glimpse, "later" for an earlier behavior seen later, or ""
+// where one accepted piece sits beside the line: "ahead" well above it, "later" well under it, or "" on the progression
 function drdpPlace(st,x){const m=st&&st[x.code];if(!m||!drdpDone(x))return"";const r=drdpLadder(x.code).indexOf(x.level),t=drdpSrcAt(x);if(r<0)return"";
   const o=drdpFit(m).find(q=>q.t===t&&q.r===r);if(!o)return"";return r-o.f>DRDP_GIVE?"ahead":o.f-r>DRDP_GIVE?"later":""}
-const DRDP_PLACE={ahead:"Early glimpse",later:"Seen later"};
 // why a level takes no more from documentation dated at. "behind", "level" for a level with its two pieces, or "" when open
 function drdpLevelWhy(st,code,level,at){const m=st[code];if(!m)return"";const r=drdpLadder(code).indexOf(level);
   if(r>=0&&r<drdpReached(m,at))return"behind";
@@ -2924,7 +2924,7 @@ function kidDrdpHtml(c){
     :`<div class="actions" style="margin-top:2px"><button class="linkbtn" data-drchange="${esc(x.id)}">Change</button><button class="linkbtn" data-draside="${esc(x.id)}">Set aside</button></div>`;
   // an accepted level shows the same detail as one waiting for review, what it means, the photo and words, What was seen,
   // the source and date, who accepted it, and every level to compare
-  const accRow=x=>`<div class="dritem drok" id="dr-${x.id}"><div class="drlvl"><button class="linkbtn" data-drdef="${esc([x.code,x.level,x.view||v,x.src?x.src.kind:"",x.src?x.src.id:""].join("|"))}">${esc(drdpLevelText(x.level,x.emerging))}</button> <span class="cnt">${x.status==="changed"?"changed":"accepted"} by ${esc(x.reviewedBy||"an educator")}${x.reviewedAt?", "+esc(shortDate(x.reviewedAt)):""}</span>${(p=>p?` <span class="drplace" data-drplace="${p}">${DRDP_PLACE[p]}</span>`:"")(drdpPlace(lst,x))}</div>
+  const accRow=x=>`<div class="dritem drok" id="dr-${x.id}"><div class="drlvl"><button class="linkbtn" data-drdef="${esc([x.code,x.level,x.view||v,x.src?x.src.kind:"",x.src?x.src.id:""].join("|"))}">${esc(drdpLevelText(x.level,x.emerging))}</button> <span class="cnt">${x.status==="changed"?"changed":"accepted"} by ${esc(x.reviewedBy||"an educator")}${x.reviewedAt?", "+esc(shortDate(x.reviewedAt)):""}</span></div>
       ${drdpEdit===x.id?"":`<div>${drdpMeanHtml(x.view||v,x.code,x.level,x.emerging)}</div>`}${drSourceHtml(x)}
       ${has(x.evidence)?`<div class="cnt"><b>What was seen.</b> ${esc(x.evidence)}</div>`:""}<div class="cnt">From ${srcBtn(x)}</div>
       ${drdpEdit===x.id?"":drdpCompareHtml(x.view||v,x.code,x.level,false)}${evEdit(x)}</div>`;
@@ -2959,8 +2959,6 @@ function kidDrdpHtml(c){
       <div class="cnt">Each level is read from documentation and reviewed by an educator.</div>
       <div class="cnt">Tap a measure to see its levels in order, with the moments behind each.</div>
       <div class="cnt">Solid means two pieces at a level. Beginning to show means one.</div>
-      <div class="cnt">Early glimpse marks a piece that reads well past the pieces around it. It holds nothing back.</div>
-      <div class="cnt">Seen later marks an earlier level that showed again after ${esc(c.first)} had moved on.</div>
       <details class="drset" data-drrow="__set" ${drdpOpen.has("__set")?"open":""}><summary class="cnt">The view and the measures that apply to ${esc(c.first)}</summary>
         <div class="kfields"><label>View<select data-drview="${esc(c.id)}"><option value="">By age, ${esc(drdpViewOf(Object.assign({},c,{drdp:Object.assign({},c.drdp,{view:""})})).v==="it"?"Infant and Toddler":"Preschool Transitional Kindergarten")}</option><option value="ptk" ${(c.drdp||{}).view==="ptk"?"selected":""}>Preschool Transitional Kindergarten</option><option value="it" ${(c.drdp||{}).view==="it"?"selected":""}>Infant and Toddler</option></select></label></div>
         <div class="cnt">Now read against the ${DRDP_VIEW[v]} View, ${esc(why)}.</div>
@@ -4643,14 +4641,18 @@ function portfolioDrdpDoc(c,mode){
   const codes=[];for(const v of views)for(const k of Object.keys(DRDP_M[v]))if(!codes.includes(k)&&years.some(y=>best[y+"|"+k]))codes.push(k);
   const domOf=k=>{for(const v of views)if(DRDP_M[v][k])return DRDP_M[v][k].d;return""};const doms=[...new Set(codes.map(domOf))];
   const short=x=>x.level+(x.emerging?", emerging":"");
-  const blocks=[dText("About this page",`Each level is read from ${c.first}'s documentation and reviewed by an educator, against the DRDP (2025)${views.length===1?` ${DRDP_VIEW[views[0]]} View`:""}.${" Each measure lists the levels along "+c.first+"'s progression in order, earliest first, with what each level means, the observation, and what was seen. Every accepted piece is listed at the back."}`)];
-  /* the progression (December 4, 2026): each measure prints one piece for each level along the child's line, earliest
-     level first, the earliest piece on the line at that level, so each level's evidence comes from its own time. An early
-     glimpse or an earlier behavior seen later is left out of these rows and named in the full list at the back. */
+  const blocks=[dText("About this page",`Each level is read from ${c.first}'s documentation and reviewed by an educator, against the DRDP (2025)${views.length===1?` ${DRDP_VIEW[views[0]]} View`:""}.${" Each measure reads in date order. A photo row appears each time "+c.first+" reaches a later level, with what the level means, the observation, and what was seen. The other pieces for that measure are listed under it by date."}`)];
+  /* the progression in the printout (December 4, 2026), kept close to the tool: each measure reads in plain date order. A
+     photo row appears each time the child reaches a later level, taken from the pieces on the line, so dates and levels
+     both move forward. Every other accepted piece of the measure is listed right under it by date, with its level and
+     where it came from. One line says where the child is in the DRDP's own words. No piece is given a category. */
   const pst=drdpLevelState(c),place=x=>drdpPlace(pst,x);
-  const pathOf=k=>{const L=drdpLadder(k),all=done.filter(x=>x.code===k),on=all.filter(x=>!place(x)),by=new Map();
-    for(const x of (on.length?on:all).sort((a,b)=>tOf(a)-tOf(b)))if(!by.has(x.level))by.set(x.level,x);
-    return [...by.values()].sort((a,b)=>L.indexOf(a.level)-L.indexOf(b.level)||tOf(a)-tOf(b))};
+  const pathOf=k=>{const L=drdpLadder(k),all=done.filter(x=>x.code===k).sort((a,b)=>tOf(a)-tOf(b)),on=all.filter(x=>!place(x)),rows=[];let last=-1;
+    for(const x of (on.length?on:all)){const r=L.indexOf(x.level);if(r>last){rows.push(x);last=r}}
+    return {rows,rest:all.filter(x=>!rows.includes(x))}};
+  const standOf=k=>{const m=pst[k],L=drdpLadder(k);if(!m||!m.got||!m.got.length)return"";const so=drdpSolid(m);
+    if(so<0)return m.got.length===1?"":`Shown at ${L[m.top]} so far.`;
+    return `Shown consistently at ${L[so]}${L[so+1]&&(m.n[L[so+1]]||0)?`, emerging at ${L[so+1]}`:""}.`};
   const txt=(v,k)=>(DRDP_TXT&&DRDP_TXT[v]&&DRDP_TXT[v][k])||null;
   const cell=x=>{const mean=drdpLevelDesc(x.v,x.code,x.level);const seen=forPrint(focusText(x.evidence||"",c));
     const ob=x.src&&x.src.kind==="notices"?notices.get(x.src.id):null;const t=tOf(x);
@@ -4660,16 +4662,12 @@ function portfolioDrdpDoc(c,mode){
     const words=ob?sentCut(forPrint(focusText([ob.noticed,ob.wonder].filter(Boolean).join(" "),c)),420):bk&&bk.words?sentCut(forPrint(focusText(String(bk.words),c)),420):"";
     return Object.assign({head:yw(x.yr),age:kidAgeAt(c,t)||"",level:drdpLevelText(x.level,x.emerging),mean:mean?mean.replace(/[.\s]*$/,"."):"",seen,by,date:shortDate(t),words:words&&words!==seen?words:""},ph&&ph.key&&ph.src?{key:ph.key,src:ph.src}:{})};
   for(const dm of doms){const ks=codes.filter(k=>domOf(k)===dm);blocks.push(dSub(DRDP_DOM[dm]||dm));
-    for(const k of ks){const xs=pathOf(k);const cs=xs.map(cell);
+    for(const k of ks){const po=pathOf(k),xs=po.rows;const cs=xs.map(cell);
       // the measure's whole path of levels, in the fuller view the child has been read against
       const lv=views.slice().reverse().find(v=>DRDP_M[v][k]),levels=drdpLevels(lv,k);const d=txt(lv,k)||views.map(v=>txt(v,k)).find(Boolean);
-      blocks.push({t:"evpath",title:drdpName(k),def:d&&d.def?String(d.def).replace(/[.\s]*$/,"."):"",marks:levels.map(l=>xs.some(x=>x.level===l)),cells:cs,
-        word:cs.map(q=>dItem(drdpName(k)+", "+(q.age||q.head),[q.mean?q.level+" means "+q.mean:"",q.words,q.seen?"What was seen. "+q.seen:""].filter(Boolean).join(" "),[q.by,q.date].filter(Boolean).join(", "),[q.level]))})}}
-  // every accepted piece, by measure and date, so the pages before it can stay a clean progression and nothing is left out
-  const every=done.filter(x=>codes.includes(x.code)).sort((a,b)=>codes.indexOf(a.code)-codes.indexOf(b.code)||tOf(a)-tOf(b));
-  if(every.length>codes.length){blocks.push(dSub("Every piece of evidence"));
-    blocks.push(dTable(`${every.length} accepted pieces, by measure and date`,every.map(x=>[x.code,shortDate(tOf(x)),short(x),focusText(String((x.src&&x.src.title)||"Documentation").replace(/[.\s]+$/,""),c).slice(0,70),DRDP_PLACE[place(x)]||""]),{head:["Measure","Date","Level","From","Note"],widths:[.11,.13,.24,.36,.16],small:true,muted:[4]}));
-    if(every.some(x=>place(x)))blocks.push(dText("About the notes",`Early glimpse marks a piece that reads well past the pieces around it. Seen later marks an earlier level that showed again after ${c.first} had moved on. Both are part of the record and are left out of the progression above.`))}
+      blocks.push({t:"evpath",title:drdpName(k),def:d&&d.def?String(d.def).replace(/[.\s]*$/,"."):"",stand:standOf(k),marks:levels.map(l=>xs.some(x=>x.level===l)),cells:cs,
+        word:cs.map(q=>dItem(drdpName(k)+", "+(q.age||q.head),[q.mean?q.level+" means "+q.mean:"",q.words,q.seen?"What was seen. "+q.seen:""].filter(Boolean).join(" "),[q.by,q.date].filter(Boolean).join(", "),[q.level]))});
+      if(po.rest.length)blocks.push(dTable("",po.rest.map(x=>[shortDate(tOf(x)),short(x),focusText(String((x.src&&x.src.title)||"Documentation").replace(/[.\s]+$/,""),c).slice(0,90)]),{head:["Also seen in "+k+", by date","Level","From"],widths:[.24,.26,.5],small:true,noRule:true,muted:[2]}))}}
   const name=mode==="none"?"":shownName(c.first,c.last||"",mode==="initials"?"initials":mode);
   return {display:true,packed:true,narrow:true,type:"report",acc:"story",title:multi?"Learning seen across the years":"Learning seen, "+yw(years[0]),meta:[name?["Child",name]:null,["View",views.map(v=>DRDP_VIEW[v]).join(" and ")],[multi?"Years":"Year",multi?yw(years[0])+" through "+yw(years[years.length-1]):yw(years[0])]].filter(Boolean),blocks};
 }
@@ -14960,13 +14958,14 @@ function displayAtoms(doc,p,A,s){
        measure that runs onto the next sheet repeats its name there. */
     else if(b.t==="evpath"){const cells=b.cells||[],fz=9.9*s,flh=13.4*s,tz=Z.item*.9,tlh=Z.ilh*.9,pz=92*s;
       const MK=b.marks||[],n=MK.length,dstep=10.5*s,dotsW=n?n*dstep+6*s:0;
-      const tl=wrap(b.title,"bs",tz,w-dotsW),dl=has(b.def)?wrap(b.def,"fr",Z.small*1.04,w):[],dlh=Z.slh*1.04;
-      const headH=8*s+tl.length*tlh+(dl.length?dl.length*dlh:0)+5*s;
+      const tl=wrap(b.title,"bs",tz,w-dotsW),dl=has(b.def)?wrap(b.def,"fr",Z.small*1.04,w):[],dlh=Z.slh*1.04,stl=has(b.stand)?wrap(b.stand,"fs",Z.small*1.04,w):[];
+      const headH=8*s+tl.length*tlh+(dl.length?dl.length*dlh:0)+(stl.length?stl.length*dlh+2*s:0)+5*s;
       const drawHead=y=>{doc.setDrawColor(...D_INK);doc.setLineWidth(.9);doc.line(m,y,m+w,y);let yy=y+8*s;
         pfont(doc,"bs",tz);doc.setTextColor(...D_INK);tl.forEach((l,i)=>doc.text(l,m,yy+base(tlh,tz)+i*tlh));
         if(n){const cy=yy+tlh/2,x0=m+w-(n-.5)*dstep;doc.setDrawColor(...D_HAIR);doc.setLineWidth(.8);doc.line(x0,cy,x0+(n-1)*dstep,cy);
           MK.forEach((on,i)=>{if(on){doc.setFillColor(...AT);doc.circle(x0+i*dstep,cy,3.1*s,"F")}else{doc.setFillColor(255,255,255);doc.setDrawColor(...D_HAIR);doc.circle(x0+i*dstep,cy,2.1*s,"FD")}})}
-        yy+=tl.length*tlh;if(dl.length){pfont(doc,"fr",Z.small*1.04);doc.setTextColor(...D_MUTED);dl.forEach((l,i)=>doc.text(l,m,yy+Z.small*1.04+i*dlh))}};
+        yy+=tl.length*tlh;if(dl.length){pfont(doc,"fr",Z.small*1.04);doc.setTextColor(...D_MUTED);dl.forEach((l,i)=>doc.text(l,m,yy+Z.small*1.04+i*dlh));yy+=dl.length*dlh}
+        if(stl.length){pfont(doc,"fs",Z.small*1.04);doc.setTextColor(...D_INK);stl.forEach((l,i)=>doc.text(l,m,yy+2*s+Z.small*1.04+i*dlh))}};
       gap(D_TIGHT?8:10);if(!cells.length)push({h:headH,draw:drawHead});
       const cl=wrap(b.title+", continued","bs",Z.small*1.1,w).slice(0,1);let A0=null;
       const RH={h:Z.slh*1.5,draw(y){pfont(doc,"bs",Z.small*1.1);doc.setTextColor(...D_INK);doc.text(cl[0],m,y+Z.small*1.1)}};
