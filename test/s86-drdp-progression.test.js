@@ -47,3 +47,19 @@ test('two high pieces early on hold nothing back, and each piece is placed besid
   assert.doesNotMatch(await d.p.innerText('#main'), /Early glimpse|Seen later/);
   assert.deepStrictEqual(d.errors, []);
 });
+
+test('a video clip with no photo is not read for the DRDP for now', async t => {
+  const b = await browser(); if (!b) { t.skip('Playwright is not installed here'); return; }
+  const fx = await start({ more: put => {
+    put('children/sol.json', { first: 'Sol', last: 'Test', classroom: 'West', status: 'active', dob: '2022-03-01' });
+    put('notices/v1.json', { id: 'v1', title: 'At the ramp', kind: 'note', at: Date.now() - DAY, children: ['sol'], noticed: 'Sol rolled the ball down the ramp.', author: 'Ann', clip: { id: 'abc123', fileId: 'file1234567890' } });
+    put('notices/p1.json', { id: 'p1', title: 'At the ramp again', kind: 'note', at: Date.now() - DAY, children: ['sol'], noticed: 'Sol rolled the ball down the ramp.', author: 'Ann', clip: { id: 'abc124', fileId: 'file1234567891' }, photo: { id: 'p1.jpg', w: 800, h: 600 } });
+  } }); t.after(() => fx.stop());
+  const br = await b.launch(); t.after(() => br.close());
+  const d = await signedIn(fx, br, 'Dee', 'director-pass-1', 1100); t.after(() => d.close());
+  await d.p.evaluate(() => goView('children')); await d.p.waitForFunction(() => children.get('sol') && notices.get('v1'), null, { timeout: 15000 });
+  assert.deepStrictEqual(await d.p.evaluate(() => [drdpClipOnly(notices.get('v1')), drdpClipOnly(notices.get('p1'))]), [true, false], 'a clip that also has a photo is still read');
+  await d.p.evaluate(() => drdpAnalyze('notices', 'v1'));
+  assert.match(await d.p.innerText('body'), /Video clips are not read for the DRDP for now/);
+  assert.strictEqual(await d.p.evaluate(() => !!notices.get('v1').drdp), false);
+});

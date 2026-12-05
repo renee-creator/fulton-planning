@@ -1270,3 +1270,7 @@ Two accepted pieces read too high early on used to mark a child as solid too soo
 - Solid is the line's latest level, held by two pieces at it or later.
 - New documentation that reads lower than where the child is solid is still left out and the next clearest measure offered, as before.
 - The DRDP printout reads each measure in date order. A photo row appears each time the child reaches a later level, one line says where the child is in the tool's own words (shown consistently, emerging), and nothing is listed without its evidence. A photo or a work sample is the evidence, so only a piece that has one makes a row.
+
+## Video clips and the DRDP (December 5, 2026)
+
+Video clips are left out of the DRDP for now. A clip has no still that shows the moment, so TREE does not read a clip only observation for DRDP, by hand or in the background. The clip and its observation are unchanged and still play. `DRDP_CLIPS` in `src/app.html` turns the reading back on. Pieces set aside for this reason say so, and pieces set aside for having no photo or work sample say that.

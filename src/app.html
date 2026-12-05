@@ -2417,8 +2417,14 @@ function drdpKeywords(v,cs,text){
   return out;
 }
 let drdpBusy={};
+/* Video clips are left out of the DRDP for now (December 5, 2026). A clip has no still that shows the moment, so a piece
+   read from one rests on a description with nothing to see beside it. The clip and its observation stay as they are and
+   still play. Set DRDP_CLIPS to true to have clips read again. */
+const DRDP_CLIPS=false;
+const drdpClipOnly=n=>!DRDP_CLIPS&&!!(n&&n.clip&&!(n.photo&&n.photo.w));
 async function drdpAnalyze(kind,id,mode,quiet){
-  const rec=kind==="slides"?slides.get(id):notices.get(id);if(!rec)return;const key=kind+":"+id;if(drdpBusy[key])return;
+  const rec=kind==="slides"?slides.get(id):notices.get(id);if(!rec)return;
+  if(kind!=="slides"&&drdpClipOnly(rec)){if(!quiet)toast("Video clips are not read for the DRDP for now.");return}const key=kind+":"+id;if(drdpBusy[key])return;
   const S=drdpSource(kind,rec);
   if(!S.kids.length){toast("Tag the children this documentation is about first. A level always belongs to one child.");return}
   if(!has(S.text)&&!S.photos.length){toast("There is nothing to read yet.");return}
@@ -2469,7 +2475,7 @@ async function drdpAutoKaymbu(){
   const when=n=>(n.kaymbu&&n.kaymbu.keptAt)||n.at||0;
   // a reading that did not finish is tried again after an hour, up to three times, so a failed one is never stuck
   const busyMark=x=>x.drdpAuto&&now-x.drdpAuto<3600e3;
-  const next=[...notices.values()].filter(n=>{if(!(n.children||[]).length||n.drdp||busyMark(n)||(n.drdpTries||0)>=3||when(n)<since)return false;
+  const next=[...notices.values()].filter(n=>{if(drdpClipOnly(n))return false;if(!(n.children||[]).length||n.drdp||busyMark(n)||(n.drdpTries||0)>=3||when(n)<since)return false;
     if(typeof noticeForm!=="undefined"&&noticeForm&&noticeForm.id===n.id)return false;if(now-(n.updatedAt||n.at||0)<120000)return false;
     if(!dir&&rm&&!momentIn(n,rm))return false;return !!n.photo||String(n.noticed||"").trim().length>=15})
     .sort((a,b)=>when(b)-when(a))
@@ -2969,7 +2975,7 @@ function kidDrdpHtml(c){
         const codes=Object.keys(DRDP_M[ov]).filter(k=>ex.some(x=>x.code===k));
         return `<details class="drset" data-drrow="__earlier" ${drdpOpen.has("__earlier")?"open":""}><summary class="cnt"><b>Levels in the ${DRDP_VIEW[ov]} View</b>, ${codes.length} measure${codes.length===1?"":"s"}, kept from before</summary>
           ${codes.map(k=>{const evs=ex.filter(x=>x.code===k).sort((a,b)=>(b.src?.at||0)-(a.src?.at||0));return `<div class="drrow" style="padding:8px 0"><div class="drcode"><b>${esc(k)}</b> ${esc(DRDP_M[ov][k].n)}</div><div class="drbody">${evs.map(evLine).join("")}</div></div>`}).join("")}</details>`})()}
-      ${aside.length?`<details><summary class="cnt" style="cursor:pointer">Set aside, ${aside.length}</summary>${aside.map(x=>`<div class="cnt">${esc(x.code)}, ${esc(drdpLevelText(x.level,x.emerging))}, set aside by ${esc(x.reviewedBy||"an educator")} on ${shortDate(x.reviewedAt)}${x.asideWhy==="level"?", since its level already has two pieces":x.asideWhy==="behind"?", since "+esc(c.first)+" was already past that level":x.asideWhy==="two"?", since its observation already counts for two measures":x.asideWhy==="twice"?", since the same observation already counts for this measure":x.asideWhy==="untagged"?", since "+esc(c.first)+" is not tagged in that observation":""}. ${srcBtn(x)} <button class="linkbtn" data-drback="${esc(x.id)}">${x.tidy&&x.was?"Put back":"Review again"}</button></div>`).join("")}</details>`:""}
+      ${aside.length?`<details><summary class="cnt" style="cursor:pointer">Set aside, ${aside.length}</summary>${aside.map(x=>`<div class="cnt">${esc(x.code)}, ${esc(drdpLevelText(x.level,x.emerging))}, set aside by ${esc(x.reviewedBy||"an educator")} on ${shortDate(x.reviewedAt)}${x.asideWhy==="level"?", since its level already has two pieces":x.asideWhy==="behind"?", since "+esc(c.first)+" was already past that level":x.asideWhy==="two"?", since its observation already counts for two measures":x.asideWhy==="twice"?", since the same observation already counts for this measure":x.asideWhy==="untagged"?", since "+esc(c.first)+" is not tagged in that observation":x.asideWhy==="video"?", since video clips are left out of the DRDP for now":x.asideWhy==="nophoto"?", since it has no photo or work sample":""}. ${srcBtn(x)} <button class="linkbtn" data-drback="${esc(x.id)}">${x.tidy&&x.was?"Put back":"Review again"}</button></div>`).join("")}</details>`:""}
     </section>`;
 }
 /* ---------- DRDP review ----------
