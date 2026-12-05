@@ -5000,15 +5000,16 @@ function portfolioDrdpDoc(c,mode){
   const codes=[];for(const v of views)for(const k of Object.keys(DRDP_M[v]))if(!codes.includes(k)&&years.some(y=>best[y+"|"+k]))codes.push(k);
   const domOf=k=>{for(const v of views)if(DRDP_M[v][k])return DRDP_M[v][k].d;return""};const doms=[...new Set(codes.map(domOf))];
   const short=x=>x.level+(x.emerging?", emerging":"");
-  const blocks=[dText("About this page",`Each level is read from ${c.first}'s documentation and reviewed by an educator, against the DRDP (2025)${views.length===1?` ${DRDP_VIEW[views[0]]} View`:""}.${" Each measure reads in date order. A photo row appears each time "+c.first+" reaches a later level, with what the level means, the observation, and what was seen. The other pieces for that measure are listed under it by date."}`)];
+  const blocks=[dText("About this page",`Each level is read from ${c.first}'s documentation and reviewed by an educator, against the DRDP (2025)${views.length===1?` ${DRDP_VIEW[views[0]]} View`:""}.${" Each measure reads in date order. A photo row appears each time "+c.first+" reaches a later level, with what the level means, the observation, and what was seen."}`)];
   /* the progression in the printout (December 4, 2026), kept close to the tool: each measure reads in plain date order. A
      photo row appears each time the child reaches a later level, taken from the pieces on the line, so dates and levels
-     both move forward. Every other accepted piece of the measure is listed right under it by date, with its level and
-     where it came from. One line says where the child is in the DRDP's own words. No piece is given a category. */
+     both move forward. A photo or a work sample is the evidence, so only a piece that has one makes a row, and nothing is
+     listed without it. One line says where the child is in the DRDP's own words. No piece is given a category. */
   const pst=drdpLevelState(c),place=x=>drdpPlace(pst,x);
-  const pathOf=k=>{const L=drdpLadder(k),all=done.filter(x=>x.code===k).sort((a,b)=>tOf(a)-tOf(b)),on=all.filter(x=>!place(x)),rows=[];let last=-1;
+  const hasPh=x=>{const sr=x.src;if(!sr)return false;if(sr.kind==="book")return !!sr.photo;if(sr.kind==="notices"){const ob=notices.get(sr.id);return !!(ob&&(momentPhotos(ob)||[])[0])}return false};
+  const pathOf=k=>{const L=drdpLadder(k),all=done.filter(x=>x.code===k&&hasPh(x)).sort((a,b)=>tOf(a)-tOf(b)),on=all.filter(x=>!place(x)),rows=[];let last=-1;
     for(const x of (on.length?on:all)){const r=L.indexOf(x.level);if(r>last){rows.push(x);last=r}}
-    return {rows,rest:all.filter(x=>!rows.includes(x))}};
+    return {rows}};
   const standOf=k=>{const m=pst[k],L=drdpLadder(k);if(!m||!m.got||!m.got.length)return"";const so=drdpSolid(m);
     if(so<0)return m.got.length===1?"":`Shown at ${L[m.top]} so far.`;
     return `Shown consistently at ${L[so]}${L[so+1]&&(m.n[L[so+1]]||0)?`, emerging at ${L[so+1]}`:""}.`};
@@ -5021,12 +5022,11 @@ function portfolioDrdpDoc(c,mode){
     const words=ob?sentCut(forPrint(focusText([ob.noticed,ob.wonder].filter(Boolean).join(" "),c)),420):bk&&bk.words?sentCut(forPrint(focusText(String(bk.words),c)),420):"";
     return Object.assign({head:yw(x.yr),age:kidAgeAt(c,t)||"",level:drdpLevelText(x.level,x.emerging),mean:mean?mean.replace(/[.\s]*$/,"."):"",seen,by,date:shortDate(t),words:words&&words!==seen?words:""},ph&&ph.key&&ph.src?{key:ph.key,src:ph.src}:{})};
   for(const dm of doms){const ks=codes.filter(k=>domOf(k)===dm);blocks.push(dSub(DRDP_DOM[dm]||dm));
-    for(const k of ks){const po=pathOf(k),xs=po.rows;const cs=xs.map(cell);
+    for(const k of ks){const po=pathOf(k),xs=po.rows;if(!xs.length)continue;const cs=xs.map(cell);
       // the measure's whole path of levels, in the fuller view the child has been read against
       const lv=views.slice().reverse().find(v=>DRDP_M[v][k]),levels=drdpLevels(lv,k);const d=txt(lv,k)||views.map(v=>txt(v,k)).find(Boolean);
       blocks.push({t:"evpath",title:drdpName(k),def:d&&d.def?String(d.def).replace(/[.\s]*$/,"."):"",stand:standOf(k),marks:levels.map(l=>xs.some(x=>x.level===l)),cells:cs,
-        word:cs.map(q=>dItem(drdpName(k)+", "+(q.age||q.head),[q.mean?q.level+" means "+q.mean:"",q.words,q.seen?"What was seen. "+q.seen:""].filter(Boolean).join(" "),[q.by,q.date].filter(Boolean).join(", "),[q.level]))});
-      if(po.rest.length)blocks.push(dTable("",po.rest.map(x=>[shortDate(tOf(x)),short(x),focusText(String((x.src&&x.src.title)||"Documentation").replace(/[.\s]+$/,""),c).slice(0,90)]),{head:["Also seen in "+k+", by date","Level","From"],widths:[.24,.26,.5],small:true,noRule:true,muted:[2]}))}}
+        word:cs.map(q=>dItem(drdpName(k)+", "+(q.age||q.head),[q.mean?q.level+" means "+q.mean:"",q.words,q.seen?"What was seen. "+q.seen:""].filter(Boolean).join(" "),[q.by,q.date].filter(Boolean).join(", "),[q.level]))});}}
   const name=mode==="none"?"":shownName(c.first,c.last||"",mode==="initials"?"initials":mode);
   return {display:true,packed:true,narrow:true,type:"report",acc:"story",title:multi?"Learning seen across the years":"Learning seen, "+yw(years[0]),meta:[name?["Child",name]:null,["View",views.map(v=>DRDP_VIEW[v]).join(" and ")],[multi?"Years":"Year",multi?yw(years[0])+" through "+yw(years[years.length-1]):yw(years[0])]].filter(Boolean),blocks};
 }
@@ -5462,7 +5462,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="c94b7c00a1c3";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="ccdf2ec9d1e2";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");

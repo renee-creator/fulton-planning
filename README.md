@@ -1269,4 +1269,4 @@ Two accepted pieces read too high early on used to mark a child as solid too soo
 - Nothing is set aside for either, and neither is given a label, since the DRDP has no such categories. The one time tidy now moves only doubles and pieces for a child an observation does not tag.
 - Solid is the line's latest level, held by two pieces at it or later.
 - New documentation that reads lower than where the child is solid is still left out and the next clearest measure offered, as before.
-- The DRDP printout reads each measure in date order. A photo row appears each time the child reaches a later level, one line says where the child is in the tool's own words (shown consistently, emerging), and the other accepted pieces of that measure are listed right under it by date.
+- The DRDP printout reads each measure in date order. A photo row appears each time the child reaches a later level, one line says where the child is in the tool's own words (shown consistently, emerging), and nothing is listed without its evidence. A photo or a work sample is the evidence, so only a piece that has one makes a row.
