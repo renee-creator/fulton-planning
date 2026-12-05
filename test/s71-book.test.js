@@ -30,10 +30,36 @@ test('the earlier Moments reach an educator for one child, and never the kitchen
   const r = await fx.as(ann.token, '/api/book/moments', { child: 'pip' });
   assert.strictEqual(r.status, 200); const j = r.json || r.body || r;
   const items = (j.items || (j.json && j.json.items)); assert.strictEqual(items.length, 3);
-  assert.deepStrictEqual(Object.keys(items[0]).sort(), ['at', 'batch', 'day', 'h', 'kids', 'm', 'notice', 'photo', 'room', 'w', 'words']);
+  assert.deepStrictEqual(Object.keys(items[0]).sort(), ['at', 'batch', 'day', 'h', 'kids', 'm', 'notice', 'photo', 'room', 'shows', 'w', 'words']);
   assert.strictEqual((await fx.as(ann.token, '/api/book/moments', { child: 'nobody' })).status, 404);
   assert.strictEqual((await fx.as(kit.token, '/api/book/moments', { child: 'pip' })).status, 403);
   const kd = await fx.as(kit.token, '/api/data', {}); assert.ok(!JSON.stringify(kd).includes('"books":{"'), 'no book is sent to the kitchen');
+});
+
+// December 4, 2026. The earlier photos TREE never read are read by hand, and the readings come in from a file the director
+// asks TREE to take. A suggestion waits as any earlier years suggestion does, and what a photo shows is kept with it.
+test('earlier photos read by hand come in from a file once, for the director alone, with what each photo shows', async t => {
+  const fx = await start({ more }); t.after(() => fx.stop());
+  const item = (code, m) => ({ code, view: 'ptk', level: 'Building Earlier', emerging: false, evidence: 'Pip held the slug in an open hand.', src: { kind: 'book', id: m, title: 'Pip found a slug', at: at(Y - 1, 10, 3), photo: 'p-' + m + '.jpg', words: 'Pip found a slug under the log.' } });
+  const file = { photos: [{ m: 'k1', kids: ['pip'], shows: 'A child holds a slug in an open hand beside a log.' }, { m: 'k3', kids: ['pip'], shows: 'A child pours water into a tub. Another child watches.' }],
+    items: { pip: { dabc1234x: item('SCI 2', 'k1'), dabc1234y: item('SCI 2', 'k1'), 'bad id': item('ATL 1', 'k1') }, nobody: { dabc1234z: item('ATL 1', 'k1') } } };
+  fs.mkdirSync(path.join(fx.dir, '_early-reading', 'take'), { recursive: true }); fs.writeFileSync(path.join(fx.dir, '_early-reading', 'take', 't1.json'), JSON.stringify(file));
+  const dee = (await fx.login('Dee', 'director-pass-1')).token, ann = (await fx.login('Ann', '1357')).token;
+  assert.strictEqual((await fx.as(ann, '/api/drdp/early/take', { file: 't1' })).status, 403, 'only the director');
+  assert.strictEqual((await fx.as(dee, '/api/drdp/early/take', { file: '../t1' })).status, 400);
+  assert.strictEqual((await fx.as(dee, '/api/drdp/early/take', { file: 'none' })).status, 404);
+  const r = await fx.as(dee, '/api/drdp/early/take', { file: 't1' }); assert.strictEqual(r.status, 200);
+  const j = r.json || r.body || r; const out = j.added === undefined && j.json ? j.json : j;
+  assert.deepStrictEqual([out.added, out.children, out.skipped, out.notes, out.marked], [1, 1, 3, 2, 2], 'one suggestion for a photo and measure, the rest left out');
+  const again = await fx.as(dee, '/api/drdp/early/take', { file: 't1' }); const a = (again.json && again.json.added !== undefined) ? again.json : (again.body || again);
+  assert.deepStrictEqual([a.added, a.notes, a.marked], [0, 0, 0], 'taking the file twice adds nothing twice');
+  const d = await fx.as(dee, '/api/data', {}); const text = JSON.stringify(d);
+  assert.ok(text.includes('"dabc1234x"') && !text.includes('"dabc1234y"'), 'the suggestion is on the child, once');
+  assert.ok(/"dabc1234x":\{[^}]*"status":"suggested"/.test(text.replace(/"src":\{[^}]*\},?/g, '')), 'it waits as a suggestion');
+  const m = await fx.as(ann, '/api/book/moments', { child: 'pip' }); const items = (m.json || m.body || m).items || ((m.json || {}).json || {}).items;
+  assert.strictEqual(items.find(x => x.m === 'k3').shows, 'A child pours water into a tub. Another child watches.');
+  assert.strictEqual(items.find(x => x.m === 'k3').words, '', 'the educator\'s words are left as they were');
+  assert.strictEqual(items.find(x => x.m === 'k2').shows, '');
 });
 
 test('a year is drafted from the educators’ words, checked, changed, read and printed', async t => {

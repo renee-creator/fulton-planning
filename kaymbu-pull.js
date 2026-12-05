@@ -772,6 +772,28 @@ Return JSON {"written": the name exactly as written on the page or "", "child": 
     saveEarly(Object.assign(d, { read, tries, found: (d.found || 0) + (ok ? Math.max(0, Number(found) || 0) : 0) }));
   }
 
+  /* ---------- earlier photos read by hand (December 4, 2026) ----------
+     The director chose to have the earlier photos TREE never read looked at by hand, so TREE's reader is not used. What
+     a photo shows is kept with the photo in each child's book collection, as shows, beside the educator's words and
+     never in their place. The photo is marked read, so the earlier years reading never reads it again. */
+  function earlyTake(photos) {
+    const d = earlyDoc(); const read = Object.assign({}, d.read); const byKid = new Map(); let marked = 0, notes = 0;
+    for (const p of Array.isArray(photos) ? photos : []) {
+      if (!p || typeof p.m !== 'string' || !p.m || p.m.length > 80) continue;
+      const shows = String(p.shows || '').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, 600);
+      if (shows) for (const kid of Array.isArray(p.kids) ? p.kids.slice(0, 40) : []) { if (typeof kid !== 'string') continue; if (!byKid.has(kid)) byKid.set(kid, new Map()); byKid.get(kid).set(p.m, shows); }
+      if (!read[p.m]) { read[p.m] = 3; marked++; }
+    }
+    for (const [kid, map] of byKid) {
+      const r = store.recs.kaymbu.get(bookId(kid)); const doc = r && !r.deleted && r.doc; if (!doc || !Array.isArray(doc.items)) continue;
+      let changed = false;
+      const items = doc.items.map(it => { const s = it && map.get(String(it.m)); if (!s || it.shows === s) return it; changed = true; notes++; return Object.assign({}, it, { shows: s }); });
+      if (changed) saveAside(Object.assign({}, doc, { items, savedAt: Date.now() }));
+    }
+    if (marked) saveEarly(Object.assign(d, { read }));
+    return { marked, notes };
+  }
+
   /* ---------- invitations, a setup photographed with no children in it (November 19, 2026) ----------
      A Kaymbu photo waiting to be tagged, with no child tagged or offered, is looked at once by the quick lane. With no
      child in it, it is kept as an invitation and leaves the to tag list. Each photo is read once, and its answer kept as
@@ -913,7 +935,7 @@ Return JSON {"written": the name exactly as written on the page or "", "child": 
     setInterval(() => asideInviteTick().catch(() => {}), 10 * 60e3 + 90e3).unref();
   }
 
-  return { start, hourly, startEstimate, estimate, startBookCount, bookCount, startBring, pauseBring, bringTick, bringMoment, bookDoc, earlyPlan, earlyView, earlyStart, earlyPause, earlyNext, earlyMark, approve, pause, lookbackTick, putBack, bringAll, acceptClass, view, statusLine, configured,
+  return { start, hourly, startEstimate, estimate, startBookCount, bookCount, startBring, pauseBring, bringTick, bringMoment, bookDoc, earlyPlan, earlyView, earlyStart, earlyPause, earlyNext, earlyMark, earlyTake, approve, pause, lookbackTick, putBack, bringAll, acceptClass, view, statusLine, configured,
     // for the tests
     inviteSweep, asideInviteTick, keyOf, matchChildren, takePost, posts, tallyBook, bookSummary, packAcc, unpackAcc, leaveNearCopies, kaymbuIds, enrolledKids, holding, quietHours, laMidnight, _setCookies: c => { cookies = new Map(c); }, _setApi: f => { apiStandIn = f; }, readSample };
 };

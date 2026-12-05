@@ -1879,6 +1879,30 @@ function guardPatch(list, now, patch, dev, ks = [], held = []) {
   }
   return held;
 }
+/* suggestions from earlier photos read by hand, put on each child's DRDP as waiting suggestions. A suggestion already
+   there, by its id or by the same photo and measure, is left alone, so a file can be taken twice (December 4, 2026). */
+function earlyTakeItems(items) {
+  let added = 0, children = 0, skipped = 0; const now = Date.now();
+  for (const [cid, list] of Object.entries(items && typeof items === 'object' ? items : {})) {
+    const cur = ID_RE.test(cid) ? store.recs.children.get(cid) : null;
+    if (!cur || cur.deleted || !cur.doc || !list || typeof list !== 'object') { skipped += Object.keys(list || {}).length; continue; }
+    const have = (cur.doc.drdp && cur.doc.drdp.items) || {}; const patch = {};
+    for (const [id, x] of Object.entries(list)) {
+      const src = (x && x.src) || {};
+      const ok = /^d[a-z0-9]{6,24}$/.test(id) && !have[id] && x && typeof x === 'object' && typeof x.code === 'string' && /^[A-Z]{2,5} \d{1,2}$/.test(x.code) && (x.view === 'it' || x.view === 'ptk')
+        && typeof x.level === 'string' && /^[A-Za-z ]{5,40}$/.test(x.level) && src.kind === 'book' && typeof src.id === 'string' && src.id && src.id.length <= 80
+        && !Object.values(have).concat(Object.values(patch)).some(o => o && o.src && o.src.kind === 'book' && o.src.id === src.id && o.code === x.code);
+      if (!ok) { skipped++; continue; }
+      const emerging = x.emerging === true;
+      patch[id] = { code: x.code, view: x.view, level: x.level, emerging, evidence: String(x.evidence || '').replace(/\s*[—–]\s*/g, ', ').slice(0, 600),
+        src: { kind: 'book', id: src.id, title: String(src.title || '').slice(0, 80), at: Number(src.at) || 0, photo: String(src.photo || '').slice(0, 120), words: String(src.words || '').slice(0, 1200) },
+        at: now, by: 'reading', early: true, status: 'suggested', suggested: { level: x.level, emerging } };
+    }
+    const n = Object.keys(patch).length; if (!n) continue;
+    deepMerge(cur.doc, { drdp: { items: patch } }); cur.local = true; noteChange('children', cid); scheduleSave('children', cid); added += n; children++;
+  }
+  return { added, children, skipped };
+}
 function deepMerge(target, patch) {
   for (const [k, v] of Object.entries(patch || {})) {
     if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
@@ -3533,8 +3557,25 @@ async function handle(req, res) {
   if (path === '/api/book/moments') {
     const kid = typeof body.child === 'string' ? body.child : ''; const cr = ID_RE.test(kid) ? store.recs.children.get(kid) : null;
     if (!cr || cr.deleted) { err(req, res, 404, 'That child is not on the roster.'); return; }
-    const items = (kaymbuPull.bookDoc(kid).items || []).filter(x => x && x.m && x.at).map(x => ({ m: String(x.m), at: x.at, day: String(x.day || ''), words: String(x.words || '').slice(0, 4000), kids: Array.isArray(x.kids) ? x.kids.slice(0, 40) : [], room: String(x.room || ''), photo: String(x.photo || ''), w: Number(x.w) || 0, h: Number(x.h) || 0, batch: String(x.batch || ''), notice: String(x.notice || '') }));
+    const items = (kaymbuPull.bookDoc(kid).items || []).filter(x => x && x.m && x.at).map(x => ({ m: String(x.m), at: x.at, day: String(x.day || ''), words: String(x.words || '').slice(0, 4000), kids: Array.isArray(x.kids) ? x.kids.slice(0, 40) : [], room: String(x.room || ''), photo: String(x.photo || ''), w: Number(x.w) || 0, h: Number(x.h) || 0, batch: String(x.batch || ''), notice: String(x.notice || ''), shows: String(x.shows || '').slice(0, 600) }));
     json(req, res, 200, { items }); return;
+  }
+  /* earlier photos read by hand. The readings are kept as a file on the early-reading branch of the records, which TREE
+     never loads. The director asks TREE to take one file. Each suggestion waits for the director as any earlier years
+     suggestion does, what each photo shows is kept with the photo for the book, and nothing here uses TREE's reader.
+     Taking the same file twice adds nothing twice (December 4, 2026). */
+  if (path === '/api/drdp/early/take') {
+    if (!isDirector(me.name)) { err(req, res, 403, 'Only the director takes in the earlier years readings.'); return; }
+    const name = String(body.file || ''); if (!/^[a-z0-9-]{1,40}$/.test(name)) { err(req, res, 400, 'That readings file name is not valid.'); return; }
+    let doc = null;
+    {
+      const r = await gh('GET', `/repos/${RECORDS_REPO}/contents/_early-reading/take/${name}.json?ref=early-reading&fresh=${Date.now()}`);
+      if (r.status !== 200 || !r.json || typeof r.json.content !== 'string') { err(req, res, 404, 'That readings file was not found.'); return; }
+      try { doc = JSON.parse(Buffer.from(r.json.content, 'base64').toString('utf8')); } catch (e) { err(req, res, 400, 'That readings file could not be read.'); return; }
+    }
+    const out = earlyTakeItems(doc && doc.items); const kept = kaymbuPull.earlyTake(doc && doc.photos);
+    log('Earlier years readings taken from', name, 'by', me.name, out.added, 'suggestions for', out.children, 'children,', out.skipped, 'left out,', kept.notes, 'photo notes,', kept.marked, 'photos marked read');
+    json(req, res, 200, Object.assign({ ok: true }, out, kept)); return;
   }
   // the earlier years' photos, read for DRDP evidence on the director's computer, one at a time (November 13, 2026)
   if (path === '/api/drdp/early/next' || path === '/api/drdp/early/done') {

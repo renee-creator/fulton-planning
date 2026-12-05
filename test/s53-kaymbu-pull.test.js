@@ -257,6 +257,19 @@ test('earlier photos are kept once in Drive for each child they belong to, never
   assert.strictEqual(x.store.recs.notices.size, 0);
 });
 
+// December 4, 2026. Earlier photos read by hand. What a photo shows is kept with the photo, and the photo is marked read.
+test('what an earlier photo shows is kept with the photo for each child, beside the words, and the photo is marked read', () => {
+  const x = setup();
+  x.store.recs.kaymbu.set('book-c1', { doc: { id: 'book-c1', child: 'c1', items: [{ m: 'e1', at: 1, day: '2024-10-02', words: 'Ramps', kids: ['c1', 'c3'], photo: 'p1' }, { m: 'e2', at: 2, day: '2024-10-03', words: '', kids: ['c1'], photo: 'p2' }] } });
+  x.store.recs.kaymbu.set('book-c3', { doc: { id: 'book-c3', child: 'c3', items: [{ m: 'e1', at: 1, day: '2024-10-02', words: 'Ramps', kids: ['c1', 'c3'], photo: 'p1' }] } });
+  const out = x.pull.earlyTake([{ m: 'e1', kids: ['c1', 'c3'], shows: 'Two children roll a ball  down a ramp.' }, { m: 'e2', kids: ['c1'], shows: '' }, { m: '', kids: ['c1'], shows: 'x' }, null]);
+  assert.deepStrictEqual(out, { marked: 2, notes: 2 });
+  const a = x.pull.bookDoc('c1').items, b = x.pull.bookDoc('c3').items;
+  assert.deepStrictEqual([a[0].shows, a[0].words, a[1].shows, b[0].shows], ['Two children roll a ball down a ramp.', 'Ramps', undefined, 'Two children roll a ball down a ramp.']);
+  assert.deepStrictEqual(x.pull.earlyTake([{ m: 'e1', kids: ['c1', 'c3'], shows: 'Two children roll a ball down a ramp.' }]), { marked: 0, notes: 0 }, 'a second time changes nothing');
+  assert.strictEqual(x.store.recs.kaymbu.get('drdpearly').doc.read.e1, 3);
+});
+
 // November 19, 2026. A setup photographed with no children in it is kept as an invitation, off the to tag list.
 const says = o => async () => ({ status: 200, text: JSON.stringify({ content: [{ text: JSON.stringify(o) }] }) });
 test('a photo with no children in it comes in as an invitation', async () => {
