@@ -248,7 +248,7 @@ test('one line for each measure, the one time tidy, review by exception and a ch
     return { stand: drdpStandText(drdpStand(st, 'SCI 1')), one: drdpStandText(drdpStand(st, 'PD 2')), none: drdpStandText(drdpStand(st, 'MATH 1')),
       plan: drdpTidyPlan(c).map(o => o.x.id + ' ' + o.why).sort(), eye: ['w1', 'w2', 'w3'].map(id => drdpEye(c, c.drdp.items[id], st)) }; });
   assert.deepStrictEqual([r.stand, r.one, r.none], ['Solid at Building Earlier, beginning to show Building Later', 'Beginning to show Building Earlier', '']);
-  assert.deepStrictEqual(r.plan, ['d2 twice', 'k4 behind', 'u1 untagged'], 'the lower copy of a double goes, and the higher one stays');
+  assert.deepStrictEqual(r.plan, ['d2 twice', 'u1 untagged'], 'the lower copy of a double goes, the higher one stays, and a lower piece dated later is no longer tidied (December 4, 2026)');
   assert.deepStrictEqual(r.eye, ['', '3 levels above what is accepted for Kit in this measure.', 'From an observation of 6 children. Check that it shows Kit.']);
   // review. The clean one is ticked and counted, the other two say why and start unticked.
   await d.p.evaluate(() => { drpKid = ''; goView('drdpreview'); }); await d.p.waitForSelector('#dr-w2', { timeout: 15000 });
@@ -267,20 +267,20 @@ test('one line for each measure, the one time tidy, review by exception and a ch
   assert.strictEqual(await d.p.evaluate(() => drpEyeOnly), false);
   // the open levels page shows the tidy with its counts, and Kit's span
   await d.p.evaluate(() => goView('drdpopen')); await d.p.waitForSelector('[data-drotidycard]');
-  const card = await d.p.innerText('[data-drotidycard]'); assert.match(card, /3 accepted pieces of 1 child would move to Set aside/); assert.match(card, /1 dated after a later level and reading lower/);
+  const card = await d.p.innerText('[data-drotidycard]'); assert.match(card, /2 accepted pieces of 1 child would move to Set aside/); assert.doesNotMatch(card, /dated after a later level/);
   assert.match(card, /1 counting one observation twice for one measure/); assert.match(card, /1 for a child the observation does not tag/); assert.match(card, /Levels with two pieces now, 1\. After the tidy, 1\./);
   assert.match(card, /A tidied piece also leaves the DRDP lines in the child's portfolio and is no longer offered as conference evidence\./);
   await d.p.click('[data-drokid="kit"] summary'); await d.p.waitForSelector('[data-drokid="kit"] .dol');
   const marks = await d.p.evaluate(() => { const row = [...document.querySelectorAll('[data-drokid="kit"] .dol')].find(x => /SCI 1/.test(x.textContent)); return [...row.querySelectorAll('.dc')].map(x => x.textContent + (x.classList.contains('out') ? '-' : '') + (x.classList.contains('full') ? '*' : '')); });
   assert.deepStrictEqual(marks, ['RE-', 'RL-', 'EE-', 'EL', 'BE*', 'BM', 'BL', 'IE', 'IM-', 'IL-'], 'the span runs from the earliest level with evidence to one past where Kit is');
-  await d.p.click('[data-drotidy="run"]'); await d.p.waitForFunction(() => children.get('kit').drdp.items.k4.status === 'aside');
-  const after = await d.p.evaluate(() => { const i = children.get('kit').drdp.items; return [i.k4.asideWhy, i.k4.was.status, i.k4.was.by, i.d2.asideWhy, i.d1.status, i.u1.asideWhy, drdpTidyCount().pieces]; });
-  assert.deepStrictEqual(after, ['behind', 'accepted', 'Ann', 'twice', 'accepted', 'untagged', 0]);
+  await d.p.click('[data-drotidy="run"]'); await d.p.waitForFunction(() => children.get('kit').drdp.items.d2.status === 'aside');
+  const after = await d.p.evaluate(() => { const i = children.get('kit').drdp.items; return [i.k4.status, i.d2.was.status, i.d2.was.by, i.d2.asideWhy, i.d1.status, i.u1.asideWhy, drdpTidyCount().pieces]; });
+  assert.deepStrictEqual(after, ['accepted', 'accepted', 'Ann', 'twice', 'accepted', 'untagged', 0]);
   // with the tidy done, the span starts at Building Earlier
-  await d.p.waitForSelector('[data-drotidy="back"]'); assert.match(await d.p.innerText('[data-drotidycard]'), /3 pieces were tidied on/);
+  await d.p.waitForSelector('[data-drotidy="back"]'); assert.match(await d.p.innerText('[data-drotidycard]'), /2 pieces were tidied on/);
   // Put them back restores each as the educator left it
-  await d.p.click('[data-drotidy="back"]'); await d.p.waitForFunction(() => children.get('kit').drdp.items.k4.status === 'accepted');
-  assert.deepStrictEqual(await d.p.evaluate(() => { const x = children.get('kit').drdp.items.k4; return [x.reviewedBy, drdpTidyCount().pieces]; }), ['Ann', 0], 'one put back is left alone by the tidy');
+  await d.p.click('[data-drotidy="back"]'); await d.p.waitForFunction(() => children.get('kit').drdp.items.d2.status === 'accepted');
+  assert.deepStrictEqual(await d.p.evaluate(() => { const x = children.get('kit').drdp.items.d2; return [x.reviewedBy, drdpTidyCount().pieces]; }), ['Ann', 0], 'one put back is left alone by the tidy');
   // the child's page says where Kit is in one line
   await d.p.evaluate(() => { kidOpen = 'kit'; kidTab = 'drdp'; goView('child'); }); await d.p.waitForSelector('[data-drrow="dom:SCI"] > summary', { timeout: 15000 });
   await d.p.evaluate(() => { const d = document.querySelector('[data-drrow="dom:SCI"]'); if (!d.open) d.querySelector('summary').click(); }); assert.match(await d.p.innerText('[data-drstand="SCI 1"]'), /Solid at Building Earlier, beginning to show Building Later/);

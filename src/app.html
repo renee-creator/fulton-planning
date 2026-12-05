@@ -311,7 +311,7 @@ span.pfstate{cursor:default;border-style:dashed}
 /* DRDP on slides, moments and a child's page */
 .dritem{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;background:var(--paper)}
 .drdpres{display:grid;gap:8px;margin-top:8px}
-.drst.wait{color:var(--marigold);font-weight:600}.drst.ok{color:var(--moss);font-weight:600}.drst.muted{color:var(--muted)}
+.drplace{font-size:12.5px;border:1px solid var(--line);border-radius:10px;padding:0 7px;color:var(--muted);white-space:nowrap}.drst.wait{color:var(--marigold);font-weight:600}.drst.ok{color:var(--moss);font-weight:600}.drst.muted{color:var(--muted)}
 .drdom{margin-top:12px}.drdomh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;border-bottom:2px solid var(--line);padding-bottom:4px;margin-bottom:2px}
 .drrow{border-bottom:1px solid var(--line)}.drrow>summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:9px 2px;cursor:pointer;list-style:none}
 .drrow>summary::-webkit-details-marker{display:none}.drrow[open]>summary{background:var(--sun-wash)}
@@ -2297,7 +2297,34 @@ function drdpLevelState(c,exceptKey,withWaiting){const from=drdpPeriodStart(),st
    fills its own level, which is how the earlier years show where a child was at the time. */
 // the level a child was solid at in a measure before a date, as a place in the measure's levels, or -1. It is the second
 // latest level among the accepted pieces dated before then.
-const drdpReached=(m,at)=>{if(!m||!m.got)return -1;let a=-1,b=-1;for(const [r,t] of m.got)if(t<(at||0)){if(r>a){b=a;a=r}else if(r>b)b=r}return b};
+const drdpTwo=(m,at)=>{if(!m||!m.got)return -1;let a=-1,b=-1;for(const [r,t] of m.got)if(t<(at||0)){if(r>a){b=a;a=r}else if(r>b)b=r}return b};
+/* The progression (December 4, 2026). Two pieces read too high early on could mark a child as solid too soon, and then
+   the true evidence from that time was held back. So each measure's accepted pieces are laid in date order and the
+   forward only line that fits the most of them is found: where a later piece reads lower than an earlier one, the pieces
+   around them are taken together at their middle level. A couple of high pieces among many lower ones no longer set the
+   level. Neighboring levels are hard to tell apart from one photo, so a piece within one level of the line is on the
+   progression. A piece more than one level above it is an early glimpse and holds nothing back. A piece more than one
+   level under it is an earlier behavior seen later. Nothing is deleted or set aside for either. */
+const DRDP_GIVE=1;
+const drdpMid=a=>{const q=a.slice().sort((x,y)=>x-y);return q[(q.length-1)>>1]};
+// each accepted piece of a measure in date order, with the level of the line beside it
+function drdpFit(m){if(!m||!m.got)return [];if(m.fit&&m.fitN===m.got.length)return m.fit;
+  const a=m.got.map(([r,t])=>({r,t,f:r})).sort((x,y)=>x.t-y.t||x.r-y.r),B=[];
+  for(const o of a){B.push([o.r]);while(B.length>1&&drdpMid(B[B.length-2])>drdpMid(B[B.length-1])){const b=B.pop();B[B.length-1]=B[B.length-1].concat(b)}}
+  let i=0;for(const b of B){const f=drdpMid(b);for(let k=0;k<b.length;k++)a[i++].f=f}
+  m.fit=a;m.fitN=m.got.length;return a}
+// the level of the line just before a date, or -1
+const drdpLineAt=(m,at)=>{let f=-1;for(const o of drdpFit(m))if(o.t<(at||0))f=o.f;return f};
+// the level a child was solid at before a date: two pieces at it or later, and the line at it or later. New documentation
+// that reads lower than this is still left out and the next clearest measure offered, as before. The give is for judging
+// the pieces already accepted, never for taking in new ones.
+const drdpReached=(m,at)=>Math.min(drdpTwo(m,at),drdpLineAt(m,at));
+// where the child is solid now: the line's latest level, held by two pieces at it or later
+const drdpSolid=m=>Math.min(drdpTwo(m,Infinity),drdpLineAt(m,Infinity));
+// where one accepted piece sits beside the line: "ahead" for an early glimpse, "later" for an earlier behavior seen later, or ""
+function drdpPlace(st,x){const m=st&&st[x.code];if(!m||!drdpDone(x))return"";const r=drdpLadder(x.code).indexOf(x.level),t=drdpSrcAt(x);if(r<0)return"";
+  const o=drdpFit(m).find(q=>q.t===t&&q.r===r);if(!o)return"";return r-o.f>DRDP_GIVE?"ahead":o.f-r>DRDP_GIVE?"later":""}
+const DRDP_PLACE={ahead:"Early glimpse",later:"Seen later"};
 // why a level takes no more from documentation dated at. "behind", "level" for a level with its two pieces, or "" when open
 function drdpLevelWhy(st,code,level,at){const m=st[code];if(!m)return"";const r=drdpLadder(code).indexOf(level);
   if(r>=0&&r<drdpReached(m,at))return"behind";
@@ -2309,7 +2336,7 @@ const drdpLevelOpen=(st,code,level,at)=>!drdpLevelWhy(st,code,level,at);
    pieces at that level or a later one, and Beginning to show is the one piece past it. A measure with a single piece
    reads as beginning to show it. */
 function drdpStand(st,code){const m=st[code],L=drdpLadder(code);if(!m||!m.got||!m.got.length)return {solid:"",begin:"",so:-1,be:-1};
-  const so=drdpReached(m,Infinity),be=m.top;return {solid:so>=0?L[so]:"",begin:be>so?L[be]:"",so,be:be>so?be:-1}}
+  const so=drdpSolid(m),be=m.top;return {solid:so>=0?L[so]:"",begin:be>so?L[be]:"",so,be:be>so?be:-1}}
 // the place in a measure's levels where the child is now, solid if they are, or else the one piece they have
 const drdpNowRank=(st,code)=>{const o=drdpStand(st,code);return o.so>=0?o.so:o.be};
 const drdpStandText=o=>o.solid?`Solid at ${o.solid}${o.begin?`, beginning to show ${o.begin}`:""}`:o.begin?`Beginning to show ${o.begin}`:"";
@@ -2320,8 +2347,7 @@ const drdpStandText=o=>o.solid?`Solid at ${o.solid}${o.begin?`, beginning to sho
 function drdpTidyPlan(c){const st=drdpLevelState(c),out=[],seen=new Map();
   const items=kidDrdpItems(c).filter(drdpDone).sort((a,b)=>drdpLadder(b.code).indexOf(b.level)-drdpLadder(a.code).indexOf(a.level)||(b.reviewedAt||0)-(a.reviewedAt||0));
   for(const x of items){let why="";if(x.back)continue;
-    if(drdpLevelWhy(st,x.code,x.level,drdpSrcAt(x))==="behind")why="behind";
-    else if(x.src&&x.src.kind==="notices"){const n=notices.get(x.src.id);if(n&&!(n.children||[]).includes(c.id))why="untagged"}
+    if(x.src&&x.src.kind==="notices"){const n=notices.get(x.src.id);if(n&&!(n.children||[]).includes(c.id))why="untagged"}
     if(!why&&x.src){const k=(x.src.kind||"")+"|"+x.src.id+"|"+x.code;if(seen.has(k))why="twice";else seen.set(k,1)}
     if(why)out.push({x,why})}
   return out}
@@ -2898,7 +2924,7 @@ function kidDrdpHtml(c){
     :`<div class="actions" style="margin-top:2px"><button class="linkbtn" data-drchange="${esc(x.id)}">Change</button><button class="linkbtn" data-draside="${esc(x.id)}">Set aside</button></div>`;
   // an accepted level shows the same detail as one waiting for review, what it means, the photo and words, What was seen,
   // the source and date, who accepted it, and every level to compare
-  const accRow=x=>`<div class="dritem drok" id="dr-${x.id}"><div class="drlvl"><button class="linkbtn" data-drdef="${esc([x.code,x.level,x.view||v,x.src?x.src.kind:"",x.src?x.src.id:""].join("|"))}">${esc(drdpLevelText(x.level,x.emerging))}</button> <span class="cnt">${x.status==="changed"?"changed":"accepted"} by ${esc(x.reviewedBy||"an educator")}${x.reviewedAt?", "+esc(shortDate(x.reviewedAt)):""}</span></div>
+  const accRow=x=>`<div class="dritem drok" id="dr-${x.id}"><div class="drlvl"><button class="linkbtn" data-drdef="${esc([x.code,x.level,x.view||v,x.src?x.src.kind:"",x.src?x.src.id:""].join("|"))}">${esc(drdpLevelText(x.level,x.emerging))}</button> <span class="cnt">${x.status==="changed"?"changed":"accepted"} by ${esc(x.reviewedBy||"an educator")}${x.reviewedAt?", "+esc(shortDate(x.reviewedAt)):""}</span>${(p=>p?` <span class="drplace" data-drplace="${p}">${DRDP_PLACE[p]}</span>`:"")(drdpPlace(lst,x))}</div>
       ${drdpEdit===x.id?"":`<div>${drdpMeanHtml(x.view||v,x.code,x.level,x.emerging)}</div>`}${drSourceHtml(x)}
       ${has(x.evidence)?`<div class="cnt"><b>What was seen.</b> ${esc(x.evidence)}</div>`:""}<div class="cnt">From ${srcBtn(x)}</div>
       ${drdpEdit===x.id?"":drdpCompareHtml(x.view||v,x.code,x.level,false)}${evEdit(x)}</div>`;
@@ -2933,6 +2959,8 @@ function kidDrdpHtml(c){
       <div class="cnt">Each level is read from documentation and reviewed by an educator.</div>
       <div class="cnt">Tap a measure to see its levels in order, with the moments behind each.</div>
       <div class="cnt">Solid means two pieces at a level. Beginning to show means one.</div>
+      <div class="cnt">Early glimpse marks a piece that reads well past the pieces around it. It holds nothing back.</div>
+      <div class="cnt">Seen later marks an earlier level that showed again after ${esc(c.first)} had moved on.</div>
       <details class="drset" data-drrow="__set" ${drdpOpen.has("__set")?"open":""}><summary class="cnt">The view and the measures that apply to ${esc(c.first)}</summary>
         <div class="kfields"><label>View<select data-drview="${esc(c.id)}"><option value="">By age, ${esc(drdpViewOf(Object.assign({},c,{drdp:Object.assign({},c.drdp,{view:""})})).v==="it"?"Infant and Toddler":"Preschool Transitional Kindergarten")}</option><option value="ptk" ${(c.drdp||{}).view==="ptk"?"selected":""}>Preschool Transitional Kindergarten</option><option value="it" ${(c.drdp||{}).view==="it"?"selected":""}>Infant and Toddler</option></select></label></div>
         <div class="cnt">Now read against the ${DRDP_VIEW[v]} View, ${esc(why)}.</div>
@@ -4615,7 +4643,14 @@ function portfolioDrdpDoc(c,mode){
   const codes=[];for(const v of views)for(const k of Object.keys(DRDP_M[v]))if(!codes.includes(k)&&years.some(y=>best[y+"|"+k]))codes.push(k);
   const domOf=k=>{for(const v of views)if(DRDP_M[v][k])return DRDP_M[v][k].d;return""};const doms=[...new Set(codes.map(domOf))];
   const short=x=>x.level+(x.emerging?", emerging":"");
-  const blocks=[dText("About this page",`Each level is read from ${c.first}'s documentation and reviewed by an educator, against the DRDP (2025)${views.length===1?` ${DRDP_VIEW[views[0]]} View`:""}.${multi?" Each measure lists the level seen in each school year, what that level means, the observation, and what was seen.":" Each measure lists the level seen, what that level means, the observation, and what was seen."}`)];
+  const blocks=[dText("About this page",`Each level is read from ${c.first}'s documentation and reviewed by an educator, against the DRDP (2025)${views.length===1?` ${DRDP_VIEW[views[0]]} View`:""}.${" Each measure lists the levels along "+c.first+"'s progression in order, earliest first, with what each level means, the observation, and what was seen. Every accepted piece is listed at the back."}`)];
+  /* the progression (December 4, 2026): each measure prints one piece for each level along the child's line, earliest
+     level first, the earliest piece on the line at that level, so each level's evidence comes from its own time. An early
+     glimpse or an earlier behavior seen later is left out of these rows and named in the full list at the back. */
+  const pst=drdpLevelState(c),place=x=>drdpPlace(pst,x);
+  const pathOf=k=>{const L=drdpLadder(k),all=done.filter(x=>x.code===k),on=all.filter(x=>!place(x)),by=new Map();
+    for(const x of (on.length?on:all).sort((a,b)=>tOf(a)-tOf(b)))if(!by.has(x.level))by.set(x.level,x);
+    return [...by.values()].sort((a,b)=>L.indexOf(a.level)-L.indexOf(b.level)||tOf(a)-tOf(b))};
   const txt=(v,k)=>(DRDP_TXT&&DRDP_TXT[v]&&DRDP_TXT[v][k])||null;
   const cell=x=>{const mean=drdpLevelDesc(x.v,x.code,x.level);const seen=forPrint(focusText(x.evidence||"",c));
     const ob=x.src&&x.src.kind==="notices"?notices.get(x.src.id):null;const t=tOf(x);
@@ -4625,11 +4660,16 @@ function portfolioDrdpDoc(c,mode){
     const words=ob?sentCut(forPrint(focusText([ob.noticed,ob.wonder].filter(Boolean).join(" "),c)),420):bk&&bk.words?sentCut(forPrint(focusText(String(bk.words),c)),420):"";
     return Object.assign({head:yw(x.yr),age:kidAgeAt(c,t)||"",level:drdpLevelText(x.level,x.emerging),mean:mean?mean.replace(/[.\s]*$/,"."):"",seen,by,date:shortDate(t),words:words&&words!==seen?words:""},ph&&ph.key&&ph.src?{key:ph.key,src:ph.src}:{})};
   for(const dm of doms){const ks=codes.filter(k=>domOf(k)===dm);blocks.push(dSub(DRDP_DOM[dm]||dm));
-    for(const k of ks){const xs=years.map(y=>best[y+"|"+k]).filter(Boolean);const cs=xs.map(cell);
+    for(const k of ks){const xs=pathOf(k);const cs=xs.map(cell);
       // the measure's whole path of levels, in the fuller view the child has been read against
       const lv=views.slice().reverse().find(v=>DRDP_M[v][k]),levels=drdpLevels(lv,k);const d=txt(lv,k)||views.map(v=>txt(v,k)).find(Boolean);
       blocks.push({t:"evpath",title:drdpName(k),def:d&&d.def?String(d.def).replace(/[.\s]*$/,"."):"",marks:levels.map(l=>xs.some(x=>x.level===l)),cells:cs,
         word:cs.map(q=>dItem(drdpName(k)+", "+(q.age||q.head),[q.mean?q.level+" means "+q.mean:"",q.words,q.seen?"What was seen. "+q.seen:""].filter(Boolean).join(" "),[q.by,q.date].filter(Boolean).join(", "),[q.level]))})}}
+  // every accepted piece, by measure and date, so the pages before it can stay a clean progression and nothing is left out
+  const every=done.filter(x=>codes.includes(x.code)).sort((a,b)=>codes.indexOf(a.code)-codes.indexOf(b.code)||tOf(a)-tOf(b));
+  if(every.length>codes.length){blocks.push(dSub("Every piece of evidence"));
+    blocks.push(dTable(`${every.length} accepted pieces, by measure and date`,every.map(x=>[x.code,shortDate(tOf(x)),short(x),focusText(String((x.src&&x.src.title)||"Documentation").replace(/[.\s]+$/,""),c).slice(0,70),DRDP_PLACE[place(x)]||""]),{head:["Measure","Date","Level","From","Note"],widths:[.11,.13,.24,.36,.16],small:true,muted:[4]}));
+    if(every.some(x=>place(x)))blocks.push(dText("About the notes",`Early glimpse marks a piece that reads well past the pieces around it. Seen later marks an earlier level that showed again after ${c.first} had moved on. Both are part of the record and are left out of the progression above.`))}
   const name=mode==="none"?"":shownName(c.first,c.last||"",mode==="initials"?"initials":mode);
   return {display:true,packed:true,narrow:true,type:"report",acc:"story",title:multi?"Learning seen across the years":"Learning seen, "+yw(years[0]),meta:[name?["Child",name]:null,["View",views.map(v=>DRDP_VIEW[v]).join(" and ")],[multi?"Years":"Year",multi?yw(years[0])+" through "+yw(years[years.length-1]):yw(years[0])]].filter(Boolean),blocks};
 }

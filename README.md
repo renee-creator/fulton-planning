@@ -1260,3 +1260,15 @@ Found in the site review. Record saves already wait and retry through the page's
 - An observation photo or a work sample added in TREE while the server restarts is held on the device and goes by itself (`storeMomentPhoto`, a one minute retry of `wsFlush`). The test is in `test/s94-restart-upload.test.js`.
 - Kitchen TREE tries a save again by itself for about a minute before asking the person to try again (`send` in `kitchen.html`).
 - Observe TREE lets go of a draft that TREE no longer has only when the server says it read every record at its start (`full` in `/api/observe/boot`). Otherwise it lets go only of drafts whose observation is kept.
+
+## The DRDP progression (December 4, 2026)
+
+Two accepted pieces read too high early on used to mark a child as solid too soon, and the true evidence from that time was held back. Each measure's accepted pieces are now laid in date order and TREE finds the forward only line that fits the most of them (`drdpFit`).
+
+- A piece within one level of the line is on the progression.
+- A piece more than one level above it is marked Early glimpse. It holds nothing back.
+- A piece more than one level under it is marked Seen later, an earlier level that showed again after the child had moved on.
+- Nothing is set aside for either. The one time tidy now moves only doubles and pieces for a child an observation does not tag.
+- Solid is the line's latest level, held by two pieces at it or later.
+- New documentation that reads lower than where the child is solid is still left out and the next clearest measure offered, as before.
+- The DRDP printout lists each measure's levels along the progression, earliest first, one piece for each level, and every accepted piece in a table at the back with its note.
