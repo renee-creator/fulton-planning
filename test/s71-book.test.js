@@ -74,6 +74,13 @@ test('a year is drafted from the educators’ words, checked, changed, read and 
   const yNow = Y + '-' + String(Y + 1).slice(2), yOld = (Y - 1) + '-' + String(Y).slice(2);
   assert.deepStrictEqual(shape.years, [[yOld, 'North', 1], [yNow, 'West', 3]], 'each school year with its class, and a Moment without words is no entry');
   assert.deepStrictEqual(shape.early, [2], 'two photos with the same words on one day are one entry');
+  // a thin month. Days in educators' words always stay, and days told from their photos bring a month up to three.
+  const thin = await s.p.evaluate(() => { const E = (k, ym, words, n) => ({ k, ym, at: +k.slice(1), words, shows: words ? '' : 'A child pours water.', photos: Array(n).fill({}) });
+    const pick = list => bkChoices(list).map(e => e.k).join(' ');
+    return [pick([E('a1', '2025-01', 'w', 1), E('a2', '2025-01', '', 1), E('a3', '2025-01', '', 3), E('a4', '2025-01', '', 2)]),
+      pick([E('b1', '2025-02', 'w', 0), E('b2', '2025-02', 'w', 0), E('b3', '2025-02', 'w', 0), E('b4', '2025-02', '', 5)]),
+      pick([E('c1', '2025-03', '', 1), E('c2', '2025-03', '', 1), E('c3', '2025-03', '', 1), E('c4', '2025-03', '', 1)])]; });
+  assert.deepStrictEqual(thin, ['a1 a3 a4', 'b1 b2 b3', 'c1 c2 c3'], 'one day in words takes two days of photos, three days in words take none, and an empty month takes three');
   // the answer that comes back. One true quote, and then one that no educator wrote.
   const asked = [];
   await s.p.exposeFunction('bkAsked', (text, opts) => { asked.push({ text, opts }); });
