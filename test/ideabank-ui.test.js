@@ -56,6 +56,13 @@ test('the Idea bank in TREE', async t => {
   await t.test('the card view, its order, the two sides and printing', async () => {
     const s = await signedIn(fx, br, 'Ann', '1357', 1280);
     await s.p.evaluate(() => goView('ideabank')); await s.p.waitForFunction(() => ib && ib.cards, null, { timeout: 15000 });
+    // Proofread waits until a box can be written in, so it does not float over the ideas (December 6, 2026)
+    await wait(300); assert.strictEqual(await s.p.$eval('#tproof', b => b.hidden), true, 'no Proofread over a page for reading');
+    const fold = await s.p.$('#main details:has(textarea)');
+    assert.ok(fold, 'Suggest a new idea is on the page');
+    { await s.p.evaluate(() => { const d = document.querySelector('#main details:has(textarea)'); d.open = true; }); await wait(200);
+      assert.strictEqual(await s.p.$eval('#tproof', b => b.hidden), false, 'Proofread shows once a fold with a box is opened');
+      await s.p.evaluate(() => { document.querySelector('#main details:has(textarea)').open = false; }); await wait(200); }
     await s.p.evaluate(() => ibOpen('watercolor', 'edu')); await wait(300);
     const txt = await s.p.$eval('#ibright', el => el.innerText);
     const at = w => txt.indexOf(w);

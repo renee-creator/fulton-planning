@@ -81,6 +81,7 @@ test('a family opens the places under Learning and the plants under Our school, 
   assert.deepStrictEqual(qe, []);
   // turned off, the public page says so
   await sw('public', false); await q.reload(); await q.waitForSelector('text=This page is not open yet');
+  assert.match(await q.innerText('#main'), /shared here soon[\s\S]*Please come back later/, 'a visitor is told when to come back');
 });
 
 test('the director turns each part on in Settings, Releases', async t => {

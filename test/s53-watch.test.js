@@ -23,6 +23,10 @@ test('repeated trouble becomes findings with a plan, and the morning report reac
   // a page's trouble message with a child's name, and a message that tells of something done
   for (const who of ['Ann', 'Bea', 'Cal']) assert.ok(w.fromPage({ kind: 'message', text: 'Mia could not be added to the group. Try again.', view: 'plans' }, who));
   assert.ok(!w.fromPage({ kind: 'message', text: 'Saved.', view: 'plans' }, 'Ann'));
+  // good news from the DRDP review is not trouble, and a clip streaming on a display is not slow (December 6, 2026)
+  for (const text of ['3 accepted. 2 set aside, no longer needed.', '1 accepted.', 'Accepted for ATL-REG 1. 1 more set aside, no longer needed.', 'Set aside, since that level is no longer needed.'])
+    assert.ok(!w.fromPage({ kind: 'message', text, view: 'drdp' }, 'Ann'), text);
+  for (let i = 0; i < 3; i++) w.slow('/clip/abc123', 25000);
 
   const f = w.findings();
   const kinds = f.map(x => x.kind).sort();

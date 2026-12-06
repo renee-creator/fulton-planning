@@ -53,3 +53,36 @@ test('the looks in one night are capped', async () => {
     askClaude: async () => { n++; return { status: 200, text: JSON.stringify({ content: [{ text: '{"fits":true,"quality":8,"why":"ok"}' }] }) }; } });
   const r = await f.run(); assert.strictEqual(r.looks, 12); assert.strictEqual(n, 12);
 });
+
+// December 6, 2026. The fill stopped the whole night after 3 answers with no JSON, and then did not try again for a
+// day. A failed look now moves on to the next card, is tried again the next night, and is let go after two nights.
+test('a look with no JSON moves on to the next card, and is tried again the next night', async () => {
+  let P = { map: {}, flags: [] }; const asked = [], logs = [];
+  const cards = [card('a', 'Water'), card('b', 'Clay')];
+  const notices = [obs('n1', { noticed: 'water play' }), obs('n2', { noticed: 'clay coils' })];
+  const askClaude = async content => { const id = Buffer.from(content.find(c => c.type === 'image').source.data, 'base64').toString(); asked.push(id);
+    const text = id === 'p-n1' ? 'This photo shows children pouring water at the table, and' : '{"fits":true,"quality":8,"why":"clay in use"}';
+    return { status: 200, text: JSON.stringify({ content: [{ text }], stop_reason: id === 'p-n1' ? 'max_tokens' : 'end_turn' }) }; };
+  const f = make({ cards: () => cards, photos: () => JSON.parse(JSON.stringify(P)), save: d => { P = d; }, notices: () => notices, readOriginal: async id => Buffer.from(id), askClaude, sharp: null, log: (...a) => logs.push(a.join(' ')) });
+  const r = await f.run({ day: '2026-12-06' });
+  assert.deepStrictEqual(r, { looks: 1, added: 1 }, 'the clay card is still filled');
+  assert.deepStrictEqual(P.map.b.map(x => x.obs), ['n2']);
+  assert.strictEqual(P.looked['a|n1'].failed, 1);
+  assert.ok(logs.some(l => /stopped by max_tokens, began "This photo shows/.test(l)), 'the log says why');
+  assert.strictEqual(P.filledDay, '2026-12-06', 'a night where a look worked counts as done');
+  await f.run({ day: '2026-12-07' });
+  assert.strictEqual(P.looked['a|n1'].failed, 2, 'tried again the next night');
+  await f.run({ day: '2026-12-08' });
+  assert.deepStrictEqual(asked, ['p-n1', 'p-n2', 'p-n1'], 'let go after two failed nights, and the clay photo is never paid for twice');
+});
+
+test('a night where every look fails is not counted as done, and stops when the reader is in trouble', async () => {
+  let P = { map: {}, flags: [] }; let n = 0;
+  const cards = Array.from({ length: 10 }, (_, i) => card('c' + i, 'Water'));
+  const notices = Array.from({ length: 3 }, (_, i) => obs('n' + (i + 1), { noticed: 'water' }));
+  const f = make({ cards: () => cards, photos: () => JSON.parse(JSON.stringify(P)), save: d => { P = d; }, notices: () => notices, readOriginal: async id => Buffer.from(id), sharp: null, log: () => {},
+    askClaude: async () => { n++; return { status: 200, text: JSON.stringify({ content: [{ text: 'I cannot say.' }] }) }; } });
+  await f.run({ day: '2026-12-06' });
+  assert.strictEqual(n, 3, 'three failures in a row with none working stop the night');
+  assert.notStrictEqual(P.filledDay, '2026-12-06');
+});

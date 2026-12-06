@@ -53,7 +53,7 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
   const SERVER= local? want : DEFAULT_SERVER;
   const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
   const Auth={token:LS.get("fp-token"), name:LS.get("fp-name"), director:LS.get("fp-director")==="1", kitchen:LS.get("fp-kitchen")==="1"};
-  const Store={data:{plans:{},threads:{},scans:{},settings:{},projects:{},notices:{},children:{},conferences:{},slides:{},stories:{}}, rev:0, bootId:"", listeners:new Set(), ready:null, fileKey:"", fileKeyAt:0, wroteAt:{}};
+  const Store={data:{plans:{},threads:{},scans:{},settings:{},projects:{},notices:{},children:{},conferences:{},slides:{},stories:{}}, rev:0, bootId:"", listeners:new Set(), ready:null, fileKey:"", fileKeyAt:0, wroteAt:{}, inflight:{}};
   // a photo link carries a key that lasts twelve hours, so it is renewed only after six, and pictures already loaded are not fetched again
   function takeFileKey(k){ if(k && (!Store.fileKey || Date.now()-Store.fileKeyAt>6*36e5)){ Store.fileKey=k; Store.fileKeyAt=Date.now(); } }
   window.FP_HOSTED=true;
@@ -124,7 +124,7 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
       if(j.reload||!!j.newHire!==(LS.get("fp-newhire")==="1")){ await loadAll(); return; }
       let any=false;
       for(const [kind,docs] of Object.entries(j.changes||{})) for(const [id,doc] of Object.entries(docs)){
-        if((Store.wroteAt[kind+"/"+id]||0)>=sent) continue;   // this browser saved it after the check left, so its copy is newer
+        if((Store.wroteAt[kind+"/"+id]||0)>=sent||Store.inflight[kind+"/"+id]) continue;   // this browser saved it after the check left, or is saving it now, so its copy is newer
         any=true; Store.data[kind]=Store.data[kind]||{}; if(doc) Store.data[kind][id]=doc; else delete Store.data[kind][id]; }
       if(j.rev>Store.rev) Store.rev=j.rev; takeFileKey(j.fileKey); saveBanner(j.saveError||j.saveWarn, !j.saveError); if(any) notify();
     }catch(e){} finally{ polling=false; }
@@ -259,13 +259,20 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
       const before=(await obAll()).filter(x=>!x.sent&&x.kind===kind&&x.id===id);
       await obPut(e);
       if(before.length){ await obSend(); if(OB.mem.has(sid)&&!OB.mem.get(sid).sent){ obLocal(e); obChanged(); notify(); obSoon(); return Store.data[kind]?.[id]??null; } return Store.data[kind]?.[id]??null; }
+      /* while the save is on its way, the page's copy of the records holds it, and a check for changes leaves this record
+         alone. Before, a check that answered in that moment put back the server's older copy, so an observation could
+         lose the thread it had just started (December 6, 2026). */
+      const key=kind+"/"+id, had=Store.data[kind]&&(id in Store.data[kind])?Store.data[kind][id]:undefined;
+      obLocal(e); Store.inflight[key]=(Store.inflight[key]||0)+1;
       let r;
       try{ r=await api("/api/write",{op,kind,id,...extra,sid}); }
       catch(err){
-        if(!obKeep(err)){ await obDel(sid); throw err; }
+        const undo=()=>{ Store.data[kind]=Store.data[kind]||{}; if(had===undefined) delete Store.data[kind][id]; else Store.data[kind][id]=had; };
+        if(!obKeep(err)){ await obDel(sid); undo(); throw err; }
         // a draft keeps its own copy and sends it under the same save id, so only one of them is kept here
-        if(extra&&extra.cid){ await obDel(sid); throw err; }
+        if(extra&&extra.cid){ await obDel(sid); undo(); throw err; }
         obWait(err); e.failed=Date.now(); await obPut(e); obLocal(e); obChanged(); notify(); obSoon(); return Store.data[kind]?.[id]??null; }
+      finally{ Store.inflight[key]--; if(!Store.inflight[key]) delete Store.inflight[key]; }
       if(r.written) await obDel(sid); else { e.sent=Date.now(); await obPut(e); obSoon(20000); }
       Store.wroteAt[kind+"/"+id]=Date.now(); Store.data[kind]=Store.data[kind]||{}; if(r.doc) Store.data[kind][id]=r.doc; else delete Store.data[kind][id]; notify(); obChanged(); return r.doc; };
     return { id, path,

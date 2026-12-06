@@ -50,7 +50,8 @@ const FALLBACK_RE = /\bin one go\b|in time, so the server starts without it|from
 const ERROR_RE = /^(Request error|Unexpected (error|rejection))/;
 // a message shown on a page that tells of trouble rather than of something done
 const TROUBLE_RE = /could not|couldn't|did not|didn't|try again|not allowed|too (large|long|big)|first\b|needs? |missing|no longer|has expired|isn't|is not|can't|cannot|choose |pick |fill in|add (a|an|the|at least) /i;
-const DONE_RE = /^(saved|copied|sent|added|kept|removed|done|deleted|moved|updated|marked|printed|shared|signed)\b/i;
+// a message that starts with a count, such as "3 accepted. 2 set aside, no longer needed.", is good news too (December 6, 2026)
+const DONE_RE = /^(\d+ )?(saved|copied|sent|added|kept|removed|done|deleted|moved|updated|marked|printed|shared|signed|accepted|set aside)\b/i;
 
 const secs = ms => Math.round((ms || 0) / 100) / 10;
 function planFor(f) {
@@ -210,7 +211,8 @@ module.exports = function watch(o) {
     if (status >= 500) { note('error', message || ('The server answered ' + status), { where: p }); return; }
     note('user', message || ('The server answered ' + status), { where: p, who, status });
   }
-  function slow(path, ms) { note('slow', 'Slow ' + pathOf(path), { where: pathOf(path), ms }); }
+  // a video clip is sent as a stream, so its time is how long it played, not how long a person waited (December 6, 2026)
+  function slow(path, ms) { if (/^\/clip\//.test(String(path || ''))) return; note('slow', 'Slow ' + pathOf(path), { where: pathOf(path), ms }); }
   // from a page. kind is error or message, view the page that was open.
   function fromPage(b, who) {
     const view = norm(b && b.view, 40);

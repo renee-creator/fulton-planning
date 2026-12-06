@@ -35,8 +35,12 @@ html{text-wrap:pretty}h1,h2,h3,h4,h5,summary,button{text-wrap:balance}</style>
   const s=document.createElement("style");s.textContent=C.CSS;document.head.appendChild(s);
   const draw=()=>{el.innerHTML=C.html(data,st,SERVER)||`<section class="card"><p class="muted" style="margin:0">Nothing is shared here yet.</p></section>`};
   C.bind(el,st,draw);
-  fetch(SERVER+"/public/community",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"This page is not open yet.");data=j;draw()})
-    .catch(e=>{el.innerHTML=`<section class="card"><p style="margin:0">${String(e.message||"This page is not open yet.").replace(/[<>&]/g,"")}</p></section>`});
+  /* while the director has the page turned off, a visitor sees a short welcome and when to come back, not one bare line.
+     When the server cannot be reached, the page says to try again (December 6, 2026). */
+  const closed=`<section class="card"><h2>Welcome</h2><p style="margin:0 0 8px">This page is not open yet. The museums, cultural places and plants near our school will be shared here soon.</p><p class="muted" style="margin:0">Please come back later.</p></section>`;
+  const away=`<section class="card"><p style="margin:0">This page could not be opened just now. Please try again in a minute.</p></section>`;
+  fetch(SERVER+"/public/community",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(async r=>{const j=await r.json().catch(()=>({}));if(r.status===403){el.innerHTML=closed;return}if(!r.ok)throw new Error(j.error||"");data=j;draw()})
+    .catch(()=>{el.innerHTML=away});
 })();
 </script>
 </body>

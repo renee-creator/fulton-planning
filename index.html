@@ -953,7 +953,7 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
   const SERVER= local? want : DEFAULT_SERVER;
   const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
   const Auth={token:LS.get("fp-token"), name:LS.get("fp-name"), director:LS.get("fp-director")==="1", kitchen:LS.get("fp-kitchen")==="1"};
-  const Store={data:{plans:{},threads:{},scans:{},settings:{},projects:{},notices:{},children:{},conferences:{},slides:{},stories:{}}, rev:0, bootId:"", listeners:new Set(), ready:null, fileKey:"", fileKeyAt:0, wroteAt:{}};
+  const Store={data:{plans:{},threads:{},scans:{},settings:{},projects:{},notices:{},children:{},conferences:{},slides:{},stories:{}}, rev:0, bootId:"", listeners:new Set(), ready:null, fileKey:"", fileKeyAt:0, wroteAt:{}, inflight:{}};
   // a photo link carries a key that lasts twelve hours, so it is renewed only after six, and pictures already loaded are not fetched again
   function takeFileKey(k){ if(k && (!Store.fileKey || Date.now()-Store.fileKeyAt>6*36e5)){ Store.fileKey=k; Store.fileKeyAt=Date.now(); } }
   window.FP_HOSTED=true;
@@ -1024,7 +1024,7 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
       if(j.reload||!!j.newHire!==(LS.get("fp-newhire")==="1")){ await loadAll(); return; }
       let any=false;
       for(const [kind,docs] of Object.entries(j.changes||{})) for(const [id,doc] of Object.entries(docs)){
-        if((Store.wroteAt[kind+"/"+id]||0)>=sent) continue;   // this browser saved it after the check left, so its copy is newer
+        if((Store.wroteAt[kind+"/"+id]||0)>=sent||Store.inflight[kind+"/"+id]) continue;   // this browser saved it after the check left, or is saving it now, so its copy is newer
         any=true; Store.data[kind]=Store.data[kind]||{}; if(doc) Store.data[kind][id]=doc; else delete Store.data[kind][id]; }
       if(j.rev>Store.rev) Store.rev=j.rev; takeFileKey(j.fileKey); saveBanner(j.saveError||j.saveWarn, !j.saveError); if(any) notify();
     }catch(e){} finally{ polling=false; }
@@ -1159,13 +1159,20 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
       const before=(await obAll()).filter(x=>!x.sent&&x.kind===kind&&x.id===id);
       await obPut(e);
       if(before.length){ await obSend(); if(OB.mem.has(sid)&&!OB.mem.get(sid).sent){ obLocal(e); obChanged(); notify(); obSoon(); return Store.data[kind]?.[id]??null; } return Store.data[kind]?.[id]??null; }
+      /* while the save is on its way, the page's copy of the records holds it, and a check for changes leaves this record
+         alone. Before, a check that answered in that moment put back the server's older copy, so an observation could
+         lose the thread it had just started (December 6, 2026). */
+      const key=kind+"/"+id, had=Store.data[kind]&&(id in Store.data[kind])?Store.data[kind][id]:undefined;
+      obLocal(e); Store.inflight[key]=(Store.inflight[key]||0)+1;
       let r;
       try{ r=await api("/api/write",{op,kind,id,...extra,sid}); }
       catch(err){
-        if(!obKeep(err)){ await obDel(sid); throw err; }
+        const undo=()=>{ Store.data[kind]=Store.data[kind]||{}; if(had===undefined) delete Store.data[kind][id]; else Store.data[kind][id]=had; };
+        if(!obKeep(err)){ await obDel(sid); undo(); throw err; }
         // a draft keeps its own copy and sends it under the same save id, so only one of them is kept here
-        if(extra&&extra.cid){ await obDel(sid); throw err; }
+        if(extra&&extra.cid){ await obDel(sid); undo(); throw err; }
         obWait(err); e.failed=Date.now(); await obPut(e); obLocal(e); obChanged(); notify(); obSoon(); return Store.data[kind]?.[id]??null; }
+      finally{ Store.inflight[key]--; if(!Store.inflight[key]) delete Store.inflight[key]; }
       if(r.written) await obDel(sid); else { e.sent=Date.now(); await obPut(e); obSoon(20000); }
       Store.wroteAt[kind+"/"+id]=Date.now(); Store.data[kind]=Store.data[kind]||{}; if(r.doc) Store.data[kind][id]=r.doc; else delete Store.data[kind][id]; notify(); obChanged(); return r.doc; };
     return { id, path,
@@ -2144,6 +2151,8 @@ function autoGrow(t){t.style.height="auto";t.style.height=Math.min(t.scrollHeigh
 function sizeBoxes(root){if(!root)return;const tas=[...root.querySelectorAll("textarea")].filter(t=>t.offsetParent!==null||t.getClientRects().length);
   for(const t of tas)t.style.height="auto";const hs=tas.map(t=>t.scrollHeight);tas.forEach((t,i)=>{t.style.height=Math.min(hs[i]+2,600)+"px"})}
 document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.tagName==="DETAILS"&&d.open)sizeBoxes(d)},true);
+// a fold opened or closed can show or hide the boxes Proofread looks at
+document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.tagName==="DETAILS"&&d.closest&&d.closest("#main")&&d.querySelector("textarea"))proofBtn()},true);
 
 /* Curriculum web editor */
 function webEditor(p){
@@ -2458,7 +2467,8 @@ function proofBtn(){try{document.body.classList.toggle("planopen",view==="plans"
   // on Conferences the boxes are inside its page, so Proofread shows only on a conference form, never on the list
   let cdoc=null;if(view==="conferences"){try{const f=$("#tembed-conferences");cdoc=f&&f.contentDocument}catch(er){}}
   // Today has no form to proofread, so Proofread never shows there (November 3, 2026)
-  b.hidden=!m||isKitchenUser()||view==="moments"||view==="today"||![...(cdoc||m).querySelectorAll("textarea")].some(t=>!t.closest(".proof,[data-noproof]"));
+  // a box inside a closed fold cannot be written in, so it does not count, as on the Idea bank (December 6, 2026)
+  b.hidden=!m||isKitchenUser()||view==="moments"||view==="today"||![...(cdoc||m).querySelectorAll("textarea")].some(t=>!t.closest(".proof,[data-noproof],details:not([open])"));
   // on a phone a plan's The evidence button takes the same corner, so Proofread sits just above it
   requestAnimationFrame(()=>{const ev=$("#evbtn");b.classList.toggle("up",!!ev&&!ev.hidden&&ev.getClientRects().length>0)})}
 function applyLock(){try{foldIntros()}catch(e){}try{proofBtn()}catch(e){}
@@ -2592,10 +2602,14 @@ async function fetchPhoto(u){
   const go=x=>fetch(x+(x.includes("?")?"&":"?")+"use=print"+(window.TREE_BG>0?"&bg=1":""),{cache:"no-store",mode:"cors"});
   // a link made with a key that has run out, or nearly, is made again with a fresh key first
   if(id&&window.FP_ORIGINAL_URL&&window.FP_FRESH_KEY){const t=(u.match(/[?&]t=([^&]+)/)||[])[1],e=t?parseInt(decodeURIComponent(t).split(".")[0],36):0;if(e&&e<Date.now()+5*60e3){await window.FP_FRESH_KEY();u=window.FP_ORIGINAL_URL(id)}}
-  let r=await go(u);
+  /* a photo for a printout or a reading is shrunk to 1600 pixels here anyway, so the 1920 pixel copy the server keeps on
+     disk is asked for first, and the full-size original only when that fails (December 6, 2026) */
+  const isPic=id&&/\.(jpe?g|png|webp)$/i.test(id);let r=null;
+  if(isPic&&window.FP_PHOTO_URL){const s=window.FP_PHOTO_URL(id,1920);if(s){try{r=await go(s)}catch(e){r=null}if(r&&!r.ok)r=null}}
+  if(!r)r=await go(u);
   if(!r.ok&&r.status===403&&window.FP_RENEW_KEY){await window.FP_RENEW_KEY();if(id&&window.FP_ORIGINAL_URL)r=await go(window.FP_ORIGINAL_URL(id))}
   if(!r.ok)throw new Error("photo "+r.status);
-  if(id&&/\.(jpe?g|png|webp)$/i.test(id)){const blob=await r.blob();photoKeep(id,blob);return new Response(blob,{headers:{"Content-Type":blob.type||"image/jpeg"}})}
+  if(isPic){const blob=await r.blob();photoKeep(id,blob);return new Response(blob,{headers:{"Content-Type":blob.type||"image/jpeg"}})}
   return r;
 }
 // a picture on a card that does not load is asked for again once, with a fresh key
@@ -5468,7 +5482,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="72abd4d66298";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="958bfaa1187b";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -15700,13 +15714,16 @@ async function decodeImage(blob){
 async function loadPhotos(docs,quiet){const say=quiet?()=>{}:progress;
   const want=[];for(const d of docs)for(const b of [...(d.blocks||[]).flatMap(b=>b.t==="photos"?(b.items||[]).filter(x=>x.src&&x.key).map(x=>({t:"photo",key:x.key,src:x.src})):b.t==="evpath"?(b.cells||[]).filter(x=>x.src&&x.key).map(x=>({t:"photo",key:x.key,src:x.src})):b.t==="grid"||b.t==="stages"||b.t==="stagegrid"?(b.tiles||[]).filter(x=>x.src&&x.key).map(x=>({t:"photo",key:x.key,src:x.src})):[b]),...(d.photos||[]).map(x=>Object.assign({t:"photo"},x))])if(b.t==="photo"&&b.src&&!photoCache.has(b.key)&&!want.some(w=>w.key===b.key))want.push(b);
   let missed=0,got=0;const n=want.length;if(n)say(n===1?"Getting the photo":`Getting photos, 0 of ${n}`);
-  await Promise.all(want.map(async b=>{try{
+  /* four photos at a time, not every one at once, so a printout of many photos does not hold up the photos educators
+     are opening (December 6, 2026) */
+  const one=async b=>{try{
     const r=await fetchPhoto(b.src);const blob=await r.blob();
     const bmp=await decodeImage(blob);const sc=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement("canvas");c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
     const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
     const jb=await new Promise(res=>c.toBlob(res,"image/jpeg",.88));
     photoCache.set(b.key,{url:c.toDataURL("image/jpeg",.88),bytes:await jb.arrayBuffer(),w:c.width,h:c.height})}catch(e){missed++}
-    got++;if(n>1)say(`Getting photos, ${got} of ${n}`)}));
+    got++;if(n>1)say(`Getting photos, ${got} of ${n}`)};
+  let next=0;await Promise.all(Array.from({length:Math.min(4,n)},async()=>{while(next<n)await one(want[next++])}));
   if(n&&!missed)say("Making the file");
   if(missed&&!quiet)toast(`${missed} photo${missed>1?"s":""} could not be loaded, so the printout leaves ${missed>1?"them":"it"} out.`);
 }

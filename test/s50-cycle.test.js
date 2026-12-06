@@ -47,7 +47,7 @@ test('an observation starts a thread or a plan, remarks wait three weeks, a draf
   await a.p.click('#nw-n9 [data-nwedit]'); await a.p.waitForSelector('#nf-thread');
   assert.match(await a.p.$eval('#nf-thread', s => s.innerText), /Start a new thread from this/);
   await a.p.selectOption('#nf-thread', '__new'); await a.p.click('#nf-save');
-  await a.p.waitForFunction(() => view === 'threads' && [...threads.values()].some(t => t.name === 'Rolled the big tyre across the yard.'), null, { timeout: 15000 });
+  await a.p.waitForFunction(() => { const t = view === 'threads' && [...threads.values()].find(t => t.name === 'Rolled the big tyre across the yard.'); return !!t && notices.get('n9').threadId === t.id; }, null, { timeout: 15000 });
   const nt = await a.p.evaluate(() => { const t = [...threads.values()].find(t => t.name === 'Rolled the big tyre across the yard.'); return { q: t.question, ev: t.evidence.map(e => [e.planId, e.via]), room: t.classroom, obs: notices.get('n9').threadId === t.id, hand: !!(t.origin && t.origin.hand) }; });
   assert.deepStrictEqual(nt, { q: '', ev: [['n9', 'hand']], room: 'West', obs: true, hand: true });
   // Start a plan from the card's More menu, the words dropped into the Observation rationale, the observation linked

@@ -1785,6 +1785,8 @@ function autoGrow(t){t.style.height="auto";t.style.height=Math.min(t.scrollHeigh
 function sizeBoxes(root){if(!root)return;const tas=[...root.querySelectorAll("textarea")].filter(t=>t.offsetParent!==null||t.getClientRects().length);
   for(const t of tas)t.style.height="auto";const hs=tas.map(t=>t.scrollHeight);tas.forEach((t,i)=>{t.style.height=Math.min(hs[i]+2,600)+"px"})}
 document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.tagName==="DETAILS"&&d.open)sizeBoxes(d)},true);
+// a fold opened or closed can show or hide the boxes Proofread looks at
+document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.tagName==="DETAILS"&&d.closest&&d.closest("#main")&&d.querySelector("textarea"))proofBtn()},true);
 
 /* Curriculum web editor */
 function webEditor(p){
@@ -2099,7 +2101,8 @@ function proofBtn(){try{document.body.classList.toggle("planopen",view==="plans"
   // on Conferences the boxes are inside its page, so Proofread shows only on a conference form, never on the list
   let cdoc=null;if(view==="conferences"){try{const f=$("#tembed-conferences");cdoc=f&&f.contentDocument}catch(er){}}
   // Today has no form to proofread, so Proofread never shows there (November 3, 2026)
-  b.hidden=!m||isKitchenUser()||view==="moments"||view==="today"||![...(cdoc||m).querySelectorAll("textarea")].some(t=>!t.closest(".proof,[data-noproof]"));
+  // a box inside a closed fold cannot be written in, so it does not count, as on the Idea bank (December 6, 2026)
+  b.hidden=!m||isKitchenUser()||view==="moments"||view==="today"||![...(cdoc||m).querySelectorAll("textarea")].some(t=>!t.closest(".proof,[data-noproof],details:not([open])"));
   // on a phone a plan's The evidence button takes the same corner, so Proofread sits just above it
   requestAnimationFrame(()=>{const ev=$("#evbtn");b.classList.toggle("up",!!ev&&!ev.hidden&&ev.getClientRects().length>0)})}
 function applyLock(){try{foldIntros()}catch(e){}try{proofBtn()}catch(e){}
@@ -2233,10 +2236,14 @@ async function fetchPhoto(u){
   const go=x=>fetch(x+(x.includes("?")?"&":"?")+"use=print"+(window.TREE_BG>0?"&bg=1":""),{cache:"no-store",mode:"cors"});
   // a link made with a key that has run out, or nearly, is made again with a fresh key first
   if(id&&window.FP_ORIGINAL_URL&&window.FP_FRESH_KEY){const t=(u.match(/[?&]t=([^&]+)/)||[])[1],e=t?parseInt(decodeURIComponent(t).split(".")[0],36):0;if(e&&e<Date.now()+5*60e3){await window.FP_FRESH_KEY();u=window.FP_ORIGINAL_URL(id)}}
-  let r=await go(u);
+  /* a photo for a printout or a reading is shrunk to 1600 pixels here anyway, so the 1920 pixel copy the server keeps on
+     disk is asked for first, and the full-size original only when that fails (December 6, 2026) */
+  const isPic=id&&/\.(jpe?g|png|webp)$/i.test(id);let r=null;
+  if(isPic&&window.FP_PHOTO_URL){const s=window.FP_PHOTO_URL(id,1920);if(s){try{r=await go(s)}catch(e){r=null}if(r&&!r.ok)r=null}}
+  if(!r)r=await go(u);
   if(!r.ok&&r.status===403&&window.FP_RENEW_KEY){await window.FP_RENEW_KEY();if(id&&window.FP_ORIGINAL_URL)r=await go(window.FP_ORIGINAL_URL(id))}
   if(!r.ok)throw new Error("photo "+r.status);
-  if(id&&/\.(jpe?g|png|webp)$/i.test(id)){const blob=await r.blob();photoKeep(id,blob);return new Response(blob,{headers:{"Content-Type":blob.type||"image/jpeg"}})}
+  if(isPic){const blob=await r.blob();photoKeep(id,blob);return new Response(blob,{headers:{"Content-Type":blob.type||"image/jpeg"}})}
   return r;
 }
 // a picture on a card that does not load is asked for again once, with a fresh key
@@ -14365,13 +14372,16 @@ async function decodeImage(blob){
 async function loadPhotos(docs,quiet){const say=quiet?()=>{}:progress;
   const want=[];for(const d of docs)for(const b of [...(d.blocks||[]).flatMap(b=>b.t==="photos"?(b.items||[]).filter(x=>x.src&&x.key).map(x=>({t:"photo",key:x.key,src:x.src})):b.t==="evpath"?(b.cells||[]).filter(x=>x.src&&x.key).map(x=>({t:"photo",key:x.key,src:x.src})):b.t==="grid"||b.t==="stages"||b.t==="stagegrid"?(b.tiles||[]).filter(x=>x.src&&x.key).map(x=>({t:"photo",key:x.key,src:x.src})):[b]),...(d.photos||[]).map(x=>Object.assign({t:"photo"},x))])if(b.t==="photo"&&b.src&&!photoCache.has(b.key)&&!want.some(w=>w.key===b.key))want.push(b);
   let missed=0,got=0;const n=want.length;if(n)say(n===1?"Getting the photo":`Getting photos, 0 of ${n}`);
-  await Promise.all(want.map(async b=>{try{
+  /* four photos at a time, not every one at once, so a printout of many photos does not hold up the photos educators
+     are opening (December 6, 2026) */
+  const one=async b=>{try{
     const r=await fetchPhoto(b.src);const blob=await r.blob();
     const bmp=await decodeImage(blob);const sc=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement("canvas");c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
     const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
     const jb=await new Promise(res=>c.toBlob(res,"image/jpeg",.88));
     photoCache.set(b.key,{url:c.toDataURL("image/jpeg",.88),bytes:await jb.arrayBuffer(),w:c.width,h:c.height})}catch(e){missed++}
-    got++;if(n>1)say(`Getting photos, ${got} of ${n}`)}));
+    got++;if(n>1)say(`Getting photos, ${got} of ${n}`)};
+  let next=0;await Promise.all(Array.from({length:Math.min(4,n)},async()=>{while(next<n)await one(want[next++])}));
   if(n&&!missed)say("Making the file");
   if(missed&&!quiet)toast(`${missed} photo${missed>1?"s":""} could not be loaded, so the printout leaves ${missed>1?"them":"it"} out.`);
 }

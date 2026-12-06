@@ -1277,3 +1277,11 @@ Each piece in the DRDP printout is one row the full width, set in 9 point type w
 ## Video clips and the DRDP (December 5, 2026)
 
 Video clips are left out of the DRDP for now. A clip has no still that shows the moment, so TREE does not read a clip only observation for DRDP, by hand or in the background. The clip and its observation are unchanged and still play. `DRDP_CLIPS` in `src/app.html` turns the reading back on. Pieces set aside for this reason say so, and pieces set aside for having no photo or work sample say that.
+
+## Corrections from the program watch (December 6, 2026)
+- A save on its way to the server is held in the page's copy of the records, and a check for changes leaves that record alone until the save answers. Before, a check that answered in that moment put back the server's older copy, so an observation could lose the thread it had just started, or a work sample its check mark (src/shim.html).
+- The Idea bank photo fill gives the reader room to answer and asks for the JSON only. A look that fails moves on to the next card, is tried again the next night and is let go after two nights. A night where every look failed is tried again, and the log says why a look failed.
+- A printout gets its photos four at a time, and asks for the 1920 pixel copy kept on the server before the full-size original, so it no longer holds up the photos educators are opening.
+- The public places page, while it is turned off, welcomes a visitor and asks them to come back later.
+- The program watch does not count a video clip streaming on a display as slow, and does not count "3 accepted" or "Set aside" on the DRDP review as trouble.
+- Proofread does not show while the only box on the page is inside a closed fold, as on the Idea bank.
