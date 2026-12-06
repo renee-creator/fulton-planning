@@ -361,3 +361,27 @@ test('an answer with more text after its JSON, braces and all, is still read', a
   y.store.recs.notices.set('m1', { doc: { id: 'm1', noticed: '', classroom: 'North', children: [], kaymbu: { v: 3, check: true, src: 'https://d1.cloudfront.net/w2.jpg' } } });
   assert.strictEqual(await y.pull.inviteSweep(), 1);
 });
+
+test('Kaymbu Moments leaves out finished jobs and shows only what still waits', async t => {
+  const { start, browser, signedIn } = require('./fixture.js');
+  const b = await browser(); if (!b) { t.skip('Playwright is not installed here'); return; }
+  const fx = await start({}); t.after(() => fx.stop());
+  const br = await b.launch(); t.after(() => br.close());
+  const s = await signedIn(fx, br, 'Dee', 'director-pass-1', 1100); t.after(() => s.close());
+  const html = await s.p.evaluate(() => {
+    const est = { at: Date.now(), before: '2026-08-15', oldest: '2024-03-01', moments: 6464, photos: 6283, videos: 181, held: 19, mb: 2200, rooms: { North: { children: 22, withMoments: 21, moments: 4761, first: '2025-06-01' } }, kids: [] };
+    const base = { configured: true, lastRun: Date.now(), lastCounts: { read: 0, kept: 0, merged: 0, aside: 0 }, aside: [],
+      lookback: { since: '2026-08-15', status: 'done', finishedAt: Date.now(), done: { kept: 2035, merged: 679, aside: 146, videos: 52 } },
+      book: { status: 'ready', estimate: est, bring: { status: 'done', done: { kept: 6261, inTree: 19 } } },
+      early: { status: 'done', finishedAt: Date.now(), done: 1007, found: 685, photos: 6261, children: 40 } };
+    kpInfo = base; const done = kaymbuPullHtml();
+    kpInfo = Object.assign({}, base, { lookback: Object.assign({}, base.lookback, { status: 'running' }), book: Object.assign({}, base.book, { bring: { status: 'running', done: { kept: 10 } } }), early: Object.assign({}, base.early, { status: 'reading', left: 5 }) });
+    const going = kaymbuPullHtml(); kpInfo = null; return { done, going };
+  });
+  assert.match(html.done, /Every hour/, 'the hourly look stays');
+  assert.match(html.done, /Look now/);
+  assert.doesNotMatch(html.done, /The look back|Earlier years, for the books|Count again|Every earlier photo is kept|photos read|Earlier years, for DRDP evidence/, 'finished jobs say nothing');
+  assert.match(html.going, /The look back/, 'a look back that is running still shows');
+  assert.match(html.going, /Earlier years, for the books/, 'keeping photos that is still running shows');
+  assert.match(html.going, /Reading the earlier years/, 'a reading that is still running shows');
+});

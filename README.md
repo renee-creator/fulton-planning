@@ -1288,3 +1288,7 @@ Video clips are left out of the DRDP for now. A clip has no still that shows the
 - The public places page, while it is turned off, welcomes a visitor and asks them to come back later.
 - The program watch does not count a video clip streaming on a display as slow, and does not count "3 accepted" or "Set aside" on the DRDP review as trouble.
 - Proofread does not show while the only box on the page is inside a closed fold, as on the Idea bank.
+
+## Kaymbu Moments in Settings shows only what is still in use (December 6, 2026)
+
+Renee asked for the finished jobs to come off the Kaymbu Moments card. A finished look back says nothing. Once every earlier photo is kept in Drive, the earlier years counts for the books (the class lines, the Drive estimate, Each child, Count again) are left out. Once the earlier years are read for DRDP evidence, the card shows only how many suggestions are waiting, with Review them, and nothing when none wait. Any of these shows again while its job is counting, running or paused. The hourly look, Look now and Set aside are unchanged. Nothing in the records changes. Test in test/s53-kaymbu-pull.test.js.
