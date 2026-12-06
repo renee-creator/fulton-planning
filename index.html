@@ -5468,7 +5468,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="72abd4d66298";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="14f873ce4dde";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -8073,6 +8073,15 @@ function bkEntries(c){const out=[],by=new Map(),inTree=new Set();
     if(!e){e={k:"m:"+it.m,at:it.at,day,ym:day.slice(0,7),room:it.room||"",words:String(it.words).trim(),wonder:"",kids:(it.kids||[]).map(name).filter(Boolean),photos:[]};by.set(key,e);out.push(e)}
     if(it.photo&&!e.photos.some(p=>p.k==="m:"+it.m))e.photos.push({k:"m:"+it.m,id:it.photo,w:it.w||4,h:it.h||3})}
   return out.sort((a,b)=>a.at-b.at)}
+/* a month's choices. Days an educator wrote about always come first. A month with fewer than three of them is thin, and
+   days told only from what their photos show bring it up to three, the days with the most photos first. A month with
+   three or more days in educators' words offers no day without words (December 6, 2026). */
+const BK_THIN=3;
+function bkChoices(ents){const by=new Map();for(const e of ents){if(!by.has(e.ym))by.set(e.ym,[]);by.get(e.ym).push(e)}
+  const keep=new Set();
+  for(const list of by.values()){const w=list.filter(e=>has(e.words));w.forEach(e=>keep.add(e));
+    if(w.length<BK_THIN)list.filter(e=>!has(e.words)).sort((a,b)=>b.photos.length-a.photos.length||a.at-b.at).slice(0,BK_THIN-w.length).forEach(e=>keep.add(e))}
+  return ents.filter(e=>keep.has(e))}
 // where a photo is, by its key. n:<observation> is the observation's photo, m:<Moment> is a photo kept for the book.
 function bkUrl(c,k){if(!k)return"";if(k.startsWith("n:")){const n=notices.get(k.slice(2));return n?photoSrc(n):""}
   const it=(BK.mom.get(c.id)||[]).find(x=>"m:"+x.m===k);return it&&it.photo&&window.FP_ORIGINAL_URL?window.FP_ORIGINAL_URL(it.photo):""}
@@ -8106,7 +8115,7 @@ Write about ${first} in the third person, for ${first} and the family to read to
 
 Truth rules.
 Use only what the educators wrote. Never add an event, a place, a feeling, a friend, a quote or a reason they did not write.
-An entry that says no educator wrote about the day has only what its photos show. Choose it only for a month with no entry in an educator's words. Tell only what the photos show, and write nothing about what ${first} thought, felt or said.
+An entry that says no educator wrote about the day has only what its photos show. The educators' words come first. Tell a page from it only when the month has no entry in an educator's words, or when none of the month's entries in educators' words makes a page about ${first}. Otherwise it may only be named in others. Tell only what the photos show, and write nothing about what ${first} thought, felt or said.
 Describe the days and never ${first}'s character. Do not write that ${first} always or never does something, loves something, is known for something, or is a kind of child. Do not turn one day into a trait.
 Do not write that ${first} taught, led or reminded others unless an entry says so in those words.
 If an entry describes something hard for ${first}, leave it out and choose another story.
@@ -8155,8 +8164,9 @@ async function bkDraftYear(c,year){
       if(err&&(err.code==="truncated"||err.code==="prompt_too_large")&&ms.length>1){const cut=ms[Math.ceil(ms.length/2)];await part(ents.filter(e=>e.ym<cut));await part(ents.filter(e=>e.ym>=cut));return}
       lastErr=err;failed.push(...ms)}};
   try{const ms=monthsOf(yr.entries);
-    if(ms.length>6){const jan=(+year.slice(0,4)+1)+"-01";const a=yr.entries.filter(e=>e.ym<jan),z=yr.entries.filter(e=>e.ym>=jan);if(a.length)await part(a);if(z.length)await part(z)}
-    else await part(yr.entries);
+    const pool=bkChoices(yr.entries);
+    if(ms.length>6){const jan=(+year.slice(0,4)+1)+"-01";const a=pool.filter(e=>e.ym<jan),z=pool.filter(e=>e.ym>=jan);if(a.length)await part(a);if(z.length)await part(z)}
+    else await part(pool);
     if(!made.length){toast(lastErr?assistError(lastErr,"Nothing was changed."):"No pages came back. Try again in a moment.");return}
     // a month that came back takes the place of its page. A month that did not keeps the page it had.
     const cur=bkBook(c);const lost=new Set(failed);cur.pages=[...cur.pages.filter(p=>p.year!==year||p.edited||lost.has(p.ym)),...made].sort((a,b)=>a.ym<b.ym?-1:a.ym>b.ym?1:0);
@@ -8274,7 +8284,8 @@ function bkSheets(c,b){const plan=bkPlan(c,b);const out=[{t:"cover"}];out.plan=p
 function bkThumb(c,k,cls){const u=bkUrl(c,k);return u?`<img class="${cls||"bkth"}" src="${esc(u)}" alt="" loading="lazy" onerror="this.style.visibility=&#39;hidden&#39;">`:`<span class="${cls||"bkth"} bkno">No photo</span>`}
 function bkPageHtml(c,b,p,ents){const plan=BK.plan||(BK.plan=bkPlan(c,b));const shown=p.hidden?p.photos:(plan.pages.get(p.id)||[]);if(!bkCan())return bkPageRead(c,b,Object.assign({},p,{photos:shown}),ents);const busy=!!BK.busy;const src=p.sources.map(k=>ents.find(e=>e.k===k)).filter(Boolean);const flags=p.hidden?[]:bkFlags(c,p);
   const cand=[...new Set([...p.photos,...src.flatMap(e=>e.photos.map(x=>x.k)),...ents.filter(e=>e.ym===p.ym).flatMap(e=>e.photos.map(x=>x.k))])].slice(0,36);
-  const others=[...new Set([...(p.others||[]),...ents.filter(e=>e.ym===p.ym&&!p.sources.includes(e.k)).map(e=>e.k)])].map(k=>ents.find(e=>e.k===k)).filter(Boolean).slice(0,12);
+  const offer=new Set(bkChoices(ents.filter(e=>e.ym===p.ym)).map(e=>e.k));
+  const others=[...new Set([...(p.others||[]),...ents.filter(e=>e.ym===p.ym&&!p.sources.includes(e.k)).map(e=>e.k)])].filter(k=>offer.has(k)&&!p.sources.includes(k)).map(k=>ents.find(e=>e.k===k)).filter(Boolean).sort((a,b)=>(has(a.words)?0:1)-(has(b.words)?0:1)).slice(0,12);
   return `<section class="card bkpage${p.hidden?" bkout":""}" id="bk-${p.id}" data-bkpage="${p.id}">
     <div class="secthead"><span class="eyebrow">${esc(bkYmLabel(p.ym))}${p.edited?" · changed by an educator":""}${p.hidden?" · left out of the book":""}</span>
       <span class="actions"><button class="linkbtn" data-bkpick="${p.id}">${BK.pick===p.id?"Close photos":"Photos"}</button><button class="linkbtn" data-bkadd="${p.id}">${BK.add===p.id?"Close stories":"Another story"}</button><button class="linkbtn" data-bkhide="${p.id}">${p.hidden?"Put back":"Leave out"}</button></span></div>
@@ -8286,7 +8297,7 @@ function bkPageHtml(c,b,p,ents){const plan=BK.plan||(BK.plan=bkPlan(c,b));const 
         ${has(p.quote)?`<div class="actions"><button class="linkbtn" data-bkopen="${p.id}">${b.opening&&b.opening.page===p.id?"These words open the book":"Open the book with these words"}</button></div>`:""}
         <div data-bkflags="${p.id}">${flags.map(f=>`<div class="bkflag">${esc(f)}</div>`).join("")}</div>${bkNotesHtml(b,p.id,c.first)}</div></div>
     ${BK.pick===p.id?`<div class="bkpick"><div class="cnt">Choose the large photo and up to two more. A photo can also go on the cover, the back cover or the last page. Each photo prints once in the book, so one marked as used elsewhere moves here if you choose it.</div><div class="bkgrid">${cand.map(k=>{const i=p.photos.indexOf(k);return `<figure>${bkThumb(c,k,"bkcand")}<figcaption><button class="pill" aria-pressed="${i===0}" data-bkmain="${p.id}" data-k="${esc(k)}">Large</button><button class="pill" aria-pressed="${i>0}" data-bksup="${p.id}" data-k="${esc(k)}">${i>0?"Remove":"Add"}</button><button class="pill" aria-pressed="${b.cover===k}" data-bkcover="${esc(k)}">Cover</button><button class="pill" aria-pressed="${b.back===k}" data-bkback="${esc(k)}">Back cover</button><button class="pill" aria-pressed="${b.last===k}" data-bklast="${esc(k)}">Last page</button>${plan.used.has(k)&&plan.used.get(k)!==p.id?`<span class="cnt">Used ${plan.used.get(k)==="cover"?"on the cover":plan.used.get(k)==="back"?"on the back cover":plan.used.get(k)==="last"?"on the last page":"elsewhere in the book"}</span>`:""}</figcaption></figure>`}).join("")||`<div class="empty">No photos are kept for this month.</div>`}</div></div>`:""}
-    ${BK.add===p.id?`<div class="bkpick"><div class="cnt">Other days in ${esc(bkYmLabel(p.ym))}. TREE writes a page from the one you choose, only from these words.</div>${others.map(e=>`<div class="bkother"><div><b>${esc(longDate(e.day))}</b> ${esc(firstLine(e.words,160))}</div><span class="actions"><button class="btn small ghost" data-bkuse="${esc(e.k)}" data-bkfor="${p.id}" ${busy?"disabled":""}>Tell this one here</button><button class="btn small ghost" data-bkuse="${esc(e.k)}" ${busy?"disabled":""}>Add as another page</button></span></div>`).join("")||`<div class="empty">Nothing else is written for this month.</div>`}</div>`:""}
+    ${BK.add===p.id?`<div class="bkpick"><div class="cnt">Other days in ${esc(bkYmLabel(p.ym))}. TREE writes a page from the one you choose, only from these words.</div>${others.map(e=>`<div class="bkother"><div><b>${esc(longDate(e.day))}</b> ${has(e.words)?esc(firstLine(e.words,160)):`<span class="cnt">No educator wrote about this day. The photos show.</span> ${esc(firstLine(e.shows||"",160))}`}</div><span class="actions"><button class="btn small ghost" data-bkuse="${esc(e.k)}" data-bkfor="${p.id}" ${busy?"disabled":""}>Tell this one here</button><button class="btn small ghost" data-bkuse="${esc(e.k)}" ${busy?"disabled":""}>Add as another page</button></span></div>`).join("")||`<div class="empty">Nothing else is written for this month.</div>`}</div>`:""}
     <details class="bksrc"><summary>What educators wrote</summary>${src.map(e=>`<p><b>${esc(longDate(e.day))}${e.room?", "+esc(e.room)+" class":""}</b><br>${has(e.words)?esc(e.words):`<span class="cnt">No educator wrote about this day. The photos show.</span> ${esc(e.shows||"")}`}${e.wonder?`<br><i>${esc(e.wonder)}</i>`:""}</p>`).join("")||`<p class="empty">The observations for this page are no longer here.</p>`}</details>
   </section>`}
 function bkSrcHtml(src){return `<details class="bksrc"><summary>What educators wrote</summary>${src.map(e=>`<p><b>${esc(longDate(e.day))}${e.room?", "+esc(e.room)+" class":""}</b><br>${has(e.words)?esc(e.words):`<span class="cnt">No educator wrote about this day. The photos show.</span> ${esc(e.shows||"")}`}${e.wonder?`<br><i>${esc(e.wonder)}</i>`:""}</p>`).join("")||`<p class="empty">The observations for this page are no longer here.</p>`}</details>`}
@@ -8321,7 +8332,7 @@ function bookHtml(c){BK.plan=null;bkLoad(c);const b=bkBook(c),ents=bkEntries(c),
   const body=[...new Set(b.pages.map(p=>p.year))].map(y=>{const ps=b.pages.filter(p=>p.year===y);const yr=years.find(v=>v.year===y);const have=new Set(ps.map(p=>p.ym));
     const gaps=yr?[...new Set(yr.entries.map(e=>e.ym))].filter(m=>!have.has(m)):[];
     return `<div class="sethead">${esc((ps[0].room?ps[0].room+" class, ":"")+yearLabel(y))}</div>${ps.map(p=>bkPageHtml(c,b,p,ents)).join("")}
-      ${can&&gaps.length?`<div class="cnt bkgaps">No page yet for ${gaps.map(m=>{const e=yr.entries.find(x=>x.ym===m);return `<button class="linkbtn" data-bkuse="${esc(e.k)}" ${busy?"disabled":""}>${esc(bkYmLabel(m))}</button>`}).join(", ")}. Choosing a month writes a page from its first day, and Another story on that page offers the rest.</div>`:""}${bkClosingHtml(c,b,y,multi)}`}).join("");
+      ${can&&gaps.length?`<div class="cnt bkgaps">No page yet for ${gaps.map(m=>{const e=yr.entries.find(x=>x.ym===m&&has(x.words))||bkChoices(yr.entries.filter(x=>x.ym===m))[0]||yr.entries.find(x=>x.ym===m);return `<button class="linkbtn" data-bkuse="${esc(e.k)}" ${busy?"disabled":""}>${esc(bkYmLabel(m))}</button>`}).join(", ")}. Choosing a month writes a page from its first day, and Another story on that page offers the rest.</div>`:""}${bkClosingHtml(c,b,y,multi)}`}).join("");
   const closing=bkClosingHtml(c,b,"",multi);
   if(!can)return head+body+closing+(has(b.letter)?`<div class="sethead">The last page</div><section class="card">${String(b.letter).split(/\n+/).filter(has).map(t=>`<p style="margin:0">${esc(t)}</p>`).join("")}<p style="margin:0">With love,${signs.length?" "+esc(signs.join("")):""}</p>${bkNotesHtml(b,"letter",c.first)}</section>`:"");
   const letter=`<div class="sethead">The last page</div><section class="card"><div class="cnt">A letter to ${esc(c.first)} from the educators, beside the photo chosen for the last page. It ends with the school's name.</div>

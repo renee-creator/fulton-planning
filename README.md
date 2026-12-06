@@ -1271,6 +1271,9 @@ Two accepted pieces read too high early on used to mark a child as solid too soo
 - New documentation that reads lower than where the child is solid is still left out and the next clearest measure offered, as before.
 - The DRDP printout reads each measure in date order and matches what TREE holds. Every accepted piece with its photo or work sample prints, one line says where the child is in the tool's own words (shown consistently, emerging), and nothing is listed without its evidence. A photo or a work sample is the evidence, so only a piece that has one makes a row.
 
+## A thin month in the Book (December 6, 2026)
+Every earlier years photo now has a short reading of what it shows, written by hand. Days an educator wrote about always come first in the Book. A month with fewer than three days in educators' words is thin, and days told only from what their photos show bring that month up to three choices, the days with the most photos first. A month with three or more days in educators' words offers no day without words. Renee chose three. `bkChoices` and `BK_THIN` in `src/book-ui.js` hold the rule, and it is used by Draft for a year, by Another story on a page and by No page yet. A page is told from a day without words only when the month has no day in an educator's words, or when none of those days makes a page about the child. Such a page tells only what the photos show. In Another story, a day without words now shows its reading under "No educator wrote about this day. The photos show."
+
 ## The DRDP printout type size (December 5, 2026)
 Each piece in the DRDP printout is one row the full width, set in 9 point type with the photo 78 points wide. Renee chose this after seeing pages from the print code itself. On a child with 103 pieces it took the printout from 42 pages to 36. Two pieces side by side was tested and saved only 3 pages, so it was not built.
 
