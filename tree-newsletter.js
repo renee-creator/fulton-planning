@@ -372,7 +372,8 @@ async function nlEmail(x,forSend,short){await nlPhotos(x);const images=[],seen=n
 function nlFarmLinks(h){const L=nlFarmSites();for(const [name,url] of Object.entries(L)){if(!name||!url)continue;const re=new RegExp("(^|[^\\w>])("+name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")(?![^<]*</a>)","g");h=h.replace(re,(m,a,n)=>`${a}<a href="${esc(url)}" style="color:${NL_C.link}">${n}</a>`)}return h}
 const nlFarmSites=()=>(nlLib().farmSites)||{};
 // the mid-month note's photos, up to four from the last two weeks of observations, never from a team inquiry
-function nlMidOffer(x){const r=nlRangeT(nlRange(x)),inq=shareInquiryIds();return [...notices.values()].filter(n=>n&&!n.deleted&&n.photo&&n.photo.id&&(n.at||0)>=r.a&&(n.at||0)<r.b&&!inq.has(n.id)).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,24).map(n=>n.id)}
+// the photos offered for the note, an even share from each class, newest first within each
+function nlMidOffer(x){const r=nlRangeT(nlRange(x)),inq=shareInquiryIds();return nlEven([...notices.values()].filter(n=>n&&!n.deleted&&n.photo&&n.photo.id&&(n.at||0)>=r.a&&(n.at||0)<r.b&&!inq.has(n.id)).sort((a,b)=>(a.at||0)-(b.at||0)),24,true).map(n=>n.id)}
 function nlMidPhotosHtml(x){const L=x.photos||[],offer=nlMidOffer(x);
   return `<section class="card nlcard"><div class="nlstep">2</div><h3>Photos from the last two weeks</h3><p class="muted nlhint">Up to four, from the last two weeks of observations. Tap a photo to add it or take it out.</p>
     ${(r=>r.length?`<div class="nlphotos">${r.map(id=>nlThumb(id,L.some(p=>p.notice===id),`data-nlmph="${id}"`)).join("")}</div>`:`<p class="muted">No observation photos from these dates yet.</p>`)(nlRowIds(offer,L))}
@@ -382,7 +383,7 @@ function nlMidPhotosHtml(x){const L=x.photos||[],offer=nlMidOffer(x);
    monthly newsletter know what the other said, so the note never repeats the newsletter's topics and the newsletter's
    topics go deeper than the note's highlights. Every suggested article is opened by the server before it is offered. */
 // an even share of the observations from each class, newest first within each, with empty places filled from the rest
-function nlEven(list,n,mixed){if(!mixed&&list.length<=n)return list;const g=new Map();list.forEach((o,i)=>{const k=o.room||"";if(!g.has(k))g.set(k,[]);g.get(k).push(i)});
+function nlEven(list,n,mixed){if(!mixed&&list.length<=n)return list;const g=new Map();list.forEach((o,i)=>{const k=o.room||o.classroom||"";if(!g.has(k))g.set(k,[]);g.get(k).push(i)});
   const pick=[];for(;;){let took=false;for(const a of g.values())if(a.length&&pick.length<n){pick.push(a.pop());took=true}if(!took||pick.length>=n)break}
   if(mixed)return pick.map(i=>list[i]);const keep=new Set(pick);return list.filter((_,i)=>keep.has(i))}
 function nlRecentObs(days,rng){const R=rng?nlRangeT(rng):{a:Date.now()-(days||14)*864e5,b:Infinity},seen=new Map(),inq=shareInquiryIds();
@@ -434,9 +435,7 @@ Return a JSON object with one key "fits", an array of objects with "book" (like 
 // changes until she chooses Use this
 let nlStrong=null;
 async function nlStrengthen(x){const mine=String(x.note||"").trim();if(!mine){toast("Write your note first, then TREE can strengthen it.");return}
-  const prompt=`${nlRules(false)}
-
-Below is the director's own note to families, in her words. Strengthen it and keep it hers. Keep her meaning, her facts, her warmth and her way of speaking, in the first person as she wrote it. Make every line a complete sentence with a subject and a verb. Fix spelling, grammar and punctuation, cut repeated words, and make each sentence clear and easy to read. Keep about the same length and the same paragraphs, with a blank line between paragraphs. Do not add new facts, events, names or ideas, and do not add a greeting or a sign-off.
+  const prompt=`Below is the director's own note to families of young children, in her words. Strengthen it and keep it hers. Rework the wording so the note lands. Choose more exact and vivid words, join short choppy sentences where they belong together, cut repeated words, and bring her main feeling forward. The stronger version must read clearly different from hers, with more changed than a word moved here or there. Keep her meaning, her facts, her warmth and the first person as she wrote it. Keep every point she made, at about the same length and in the same paragraphs, with a blank line between paragraphs. Add no new facts, events, children, names, moments or ideas, and no greeting or sign-off. Fix spelling, grammar and punctuation. Never use colons, semicolons, em dashes or en dashes. Never use analogies or "not this but that" framing. Say "educator", never "teacher", and never use the word toddler.
 
 Her note.
 ${mine}
