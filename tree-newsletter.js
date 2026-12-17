@@ -444,19 +444,22 @@ async function nlDraftNote(x,btn){const idea=String(x.noteIdea||"").trim();if(!i
   if((x.note||"").trim()&&!confirm("Replace your note with a new one from your words?"))return;
   const mid=nlIsMid(x),obs=mid?nlRecentObs(14,nlRange(x)).slice(-30):nlRecentObs(31).slice(-30);
   const ctx=[...(x.highlights||[]).map(h=>h.text),...(x.topics||[]).map(t=>t.title+". "+(t.happening||""))].filter(Boolean);
-  const prompt=`${nlRules(false)}
+  const prompt=`Write the director's note to families of young children from her own words below, in her voice as "we" and "I" the way she wrote them. Her words come first. Fix spelling, capitals, punctuation and typing slips, finish a sentence her typing left broken, and smooth the flow. Every point of hers stays, in her order, and her wording stays wherever it works. Add no points, opening line or closing line of your own. Never use colons, semicolons, em dashes or en dashes. Do not sign it.
 
-Write the director's note to families from her own words below, warm and personal, in her voice as "we" and "I" the way she wrote them. Open with her own point. Then add one or two specific moments from the last weeks that show what she means, what the children did, said or discovered, told with care so families can picture it. End with one warm line to families. Every point of hers stays, in her order, and her wording stays where it works. Do not summarize the rest of the ${mid?"note":"newsletter"}, do not list books, ideas or dates, and do not add points she did not make. Four or five short sentences in all. Do not sign it.
+A moment from school may be added in two cases only.
+1. She mentions one or asks for one. She names a child, an event, a project or a subject from school, or asks for an example. Then find it in the school notes below and tell it in one or two short sentences.
+2. A moment in the school notes is plainly about the very subject she is writing about, so a family would see at once why it is there.
+A moment that only shares a general word or feeling with her note, such as community, kindness, gratitude, growth or the holidays, does not count. A general thank you, a greeting or a seasonal note gets no moment. When in doubt, add nothing. Add one moment at most unless she asks for more. Use children's first names as the educators wrote them and never a last name. Tell only what the school notes say and invent nothing.
 
 Her words.
 ${idea}
 
-What happened at school, to draw a detail from only if it helps.
+School notes, to be used only under the two cases above.
 ${[...ctx,...obs.map(o=>o.noticed.replace(/\n+/g," "))].join(" / ").slice(0,5000)}
 
-Return a JSON object with one key "note".`;
+Return a JSON object with two keys. "note" is the note. "added" is the moment you added, word for word as it appears in the note, or an empty string when you added none.`;
   const out=await nlAsk(prompt,btn,"Writing");if(!out){renderNewsletter();return}
-  x=newsletters.get(x.id)||x;const t=nlShort(nlClean(out.note));if(t){x.note=t;x.noteDraft=true;nlSave(x,true);toast("Your note is written from your words. Change anything you like.")}renderNewsletter()}
+  x=newsletters.get(x.id)||x;const t=nlShort(nlClean(out.note));if(t){x.note=t;x.noteDraft=true;nlSave(x,true);toast(String(out.added||"").trim()?"Your note is written from your words, with one moment from school that fits. Take it out if you like.":"Your note is written from your words. Nothing was added.")}renderNewsletter()}
 function nlHomeCards(x){const cards=(typeof ibCards==="function"?ibCards():[]).filter(c=>c&&c.home&&c.home.title);
   const ws=bagWords([...(x.highlights||[]).map(h=>h.text),...(x.books||[]).map(b=>b.title+" "+(b.fits||""))].join(" "));
   return cards.map(c=>{let s=0;for(const w of bagWords([c.title,c.home.title,c.group||""].join(" ")))if(ws.has(w))s++;return {c,s}}).sort((a,b)=>b.s-a.s||a.c.home.title.localeCompare(b.c.home.title))}
