@@ -537,6 +537,16 @@ Both are in TREE in full, every section, table and picture, brought in word for 
 - **The next edition.** The 2026 Family Handbook is current. The 2027 draft starts as the 2026 edition and the director edits it section by section while families keep reading 2026. She chooses a publish date, and on that date the server treats 2027 as current, with no job to run, and each family acknowledges it at their next enrollment or re-enrollment. The 2026 edition stays readable as an earlier edition. Once an edition is current, Start the draft on the Family Handbook page begins the following year's.
 - **The public link.** handbook.html shows the current Family Handbook read only, with no sign-in, for prospective families and the website. It stays closed until the director reads TREE's list of what in the handbook names a staff member, a child or a family member, or gives a phone number, an email address or a street address other than the school's own, chooses any sections to leave out, and turns it on. A new edition that becomes current needs its own list read before the link opens again.
 
+## Book TREE
+
+Book TREE is the director's own writing desk, on its own page, book.html, beside Observe TREE and Kitchen TREE. It was the separate Book Studio page until December 17, 2026, when the director asked for it to move here. It holds her shelf of books, the idea pile, each book's notes, outline and sections, the Trajectory tab, the photo essays and the Mock-up.
+
+- **Who opens it.** The director only. TREE's header shows Book TREE to her and to no one else, and the server refuses everyone else.
+- **Where it is kept.** Each piece is one small file in the records under bookstudio/, such as bookstudio/index.json and bookstudio/book_ID.json. None of it is sent to TREE's own pages. The server reads and writes one file at a time when Book TREE asks (bookstudio.js), so TREE itself opens no slower. Her books are her own writing and stay apart from the children's records.
+- **Photos.** A photo is asked for by its name. A name TREE already keeps is read from where TREE keeps it, so nothing is copied. A photo brought in from outside TREE is its own file under bookstudio/.
+- **Writing help.** The questions, the framework, the vetting and the proofreading are asked of TREE's reader, which the director agreed to.
+- **The page.** book.html is the Book Studio page as it was, with one part at its top that stands where the old page's storage, writing help, file saving and dictation stood.
+
 ## How it runs
 
 - **Web page** `index.html`, published with GitHub Pages at https://renee-creator.github.io/fulton-planning/

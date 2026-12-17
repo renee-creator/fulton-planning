@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book TREE</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout idea: a white writing desk. shelf first, then one book with six steady tabs and a wide, quiet page for her words */
+  --paper:#ffffff; --ink:#17201d; --soft:#56635e; --line:#dfe5e2; --wash:#f3f6f5;
+  --leaf:#1f5a4d; --leaf-ink:#ffffff; --leaf-wash:#e6f0ec; --flag:#a3401a; --flag-wash:#ffffff; --stop:#9b2330;
+  --display:"Newsreader","Iowan Old Style",Georgia,serif; --body:"Public Sans","Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink)}
+body{font:16px/1.55 var(--body);text-wrap:pretty;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--display);font-weight:500;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:34px;line-height:1.12} h2{font-size:25px;line-height:1.2} h3{font-size:19px;line-height:1.3}
+p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+.top{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:20}
+.brand{font-family:var(--display);font-size:20px;font-weight:600;white-space:nowrap}
+.crumb{font-size:14px;color:var(--soft);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.status{font-size:13px;color:var(--soft);white-space:nowrap}
+.status.warn{color:var(--stop);font-weight:600}
+main{max-width:1120px;margin:0 auto;padding:26px 20px 90px}
+.lede{color:var(--soft);max-width:62ch;margin-top:8px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.stack{display:flex;flex-direction:column;gap:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px}
+.side{display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px}
+@media(max-width:820px){.two,.side{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){.secs{flex-direction:row;overflow-x:auto;padding-bottom:6px}.sec{flex:none;max-width:70vw}}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--paper);display:flex;flex-direction:column;gap:8px;min-width:0}
+.card.pick{cursor:pointer;text-align:left}
+.card.pick:hover{border-color:var(--leaf)}
+.card small,.meta{font-size:13px;color:var(--soft)}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--leaf)}
+.btn{border:1px solid var(--leaf);background:var(--leaf);color:var(--leaf-ink);border-radius:8px;padding:9px 14px;font-weight:600;font-size:15px;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:var(--paper);color:var(--leaf)}
+.btn.quiet{border-color:var(--line);background:var(--paper);color:var(--ink);font-weight:500}
+.btn.small{padding:6px 10px;font-size:13.5px}
+.btn.danger{border-color:var(--stop);background:var(--paper);color:var(--stop)}
+.btn[disabled]{opacity:.5;cursor:default}
+.link{background:none;border:0;padding:0;color:var(--leaf);text-decoration:underline;cursor:pointer;font-size:14px}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin:18px 0 24px;scrollbar-width:none}
+.tab{border:0;background:none;padding:10px 14px;font-weight:600;color:var(--soft);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--leaf);border-bottom-color:var(--leaf)}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:600;color:var(--soft)}
+input[type=text],textarea,select{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--paper);width:100%;color:var(--ink);font-weight:400}
+textarea{resize:vertical;min-height:90px;line-height:1.6}
+textarea.words{font-family:var(--display);font-size:19px;line-height:1.7;min-height:420px;padding:18px 20px}
+textarea.dump{min-height:150px}
+.hint{font-size:13.5px;color:var(--soft)}
+.box{border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.box.help{background:var(--leaf-wash);border-color:transparent}
+.box.flag{background:var(--paper);border-color:var(--flag)}
+.q{font-family:var(--display);font-size:21px;line-height:1.35}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:10px 12px;text-align:left;cursor:pointer;display:flex;gap:10px}
+.opt b{color:var(--leaf);flex:none}
+.opt[aria-pressed="true"]{border-color:var(--leaf);box-shadow:inset 0 0 0 1px var(--leaf)}
+.note{border-left:3px solid var(--leaf);padding:6px 0 6px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.note.studio{border-left-color:var(--line)}
+.note p{white-space:pre-wrap;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--wash);color:var(--soft)}
+.tag.mine{background:var(--leaf-wash);color:var(--leaf)}
+.tag.flag{background:var(--paper);color:var(--flag);box-shadow:inset 0 0 0 1px var(--flag)}
+.secs{display:flex;flex-direction:column;gap:4px}
+.sec{border:1px solid transparent;background:none;border-radius:8px;padding:8px 10px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:1px}
+.sec[aria-current="true"]{background:var(--leaf-wash);border-color:transparent}
+.sec span{font-weight:600} .sec small{color:var(--soft);font-size:12.5px}
+.finding{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-top:1px solid var(--line)}
+.finding q{quotes:none;font-family:var(--display);font-size:17px}
+mark{background:none;color:var(--flag);font-weight:600;border-bottom:2px solid var(--flag)}
+ins{background:var(--leaf-wash);text-decoration:none;border-bottom:2px solid var(--leaf)}
+del{color:var(--stop)}
+.manu{font-family:var(--display);font-size:18px;line-height:1.7;max-width:66ch;white-space:pre-wrap;overflow-wrap:anywhere}
+.manu h2{margin:1.6em 0 .5em}
+.fab{position:fixed;right:18px;bottom:18px;z-index:30;box-shadow:0 6px 20px rgba(23,32,29,.18)}
+.sheet{position:fixed;inset:0;background:rgba(23,32,29,.35);z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.sheet>div{background:var(--paper);border-radius:14px;padding:20px;width:min(640px,100%);display:flex;flex-direction:column;gap:12px;max-height:90%;overflow:auto}
+.busy{font-size:14px;color:var(--soft)}
+.busy::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--leaf);margin-right:8px;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.busy::before{animation:none}}
+.num{font-family:var(--display);font-size:30px;font-variant-numeric:tabular-nums}
+ul.plain{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+
+/* mock-up: the book as open spreads on a pale desk. every size inside a page is in cqw so a page reads the same at any width */
+.mock{background:var(--wash);border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:26px}
+.mlabel{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);max-width:900px;margin:0 auto -18px;width:100%}
+.spread{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px;max-width:900px;margin:0 auto;width:100%}
+.spread{content-visibility:auto;contain-intrinsic-size:auto 620px}
+.spread.single{grid-template-columns:minmax(0,1fr);max-width:450px}
+.pg{container-type:inline-size;aspect-ratio:8.25/11;background:var(--paper);border:1px solid var(--line);overflow:hidden;position:relative;min-width:0}
+.pg>div{position:absolute;inset:0;padding:10cqw 9cqw 9cqw;display:flex;flex-direction:column;gap:2.2cqw;font-size:3.1cqw;line-height:1.6}
+.pg.bleed>div{padding:0;gap:0}
+.pg .pt{font-family:var(--display);font-size:10cqw;line-height:1.06;letter-spacing:-.01em;text-wrap:balance}
+.pg .pt.sm{font-size:6.4cqw;line-height:1.12}
+.pg .pe{font-size:2.3cqw;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--leaf)}
+.pg .pw{font-family:var(--display);font-size:3.3cqw;line-height:1.62;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;flex:1;min-height:0}
+.pg .pq{font-family:var(--display);font-size:4.1cqw;line-height:1.4;text-wrap:pretty}
+.pg .pm{font-size:2.5cqw;color:var(--soft)}
+.pg .pf{position:absolute;left:0;right:0;bottom:3.4cqw;text-align:center;font-size:2.1cqw;color:var(--soft);font-variant-numeric:tabular-nums}
+.pg .open{border:1px dashed var(--line);border-radius:2cqw;padding:5cqw;display:flex;flex-direction:column;gap:3cqw;align-items:flex-start;color:var(--soft)}
+.pg .open .link{font-size:2.9cqw}
+.ph{background:var(--wash);color:var(--soft);display:flex;align-items:center;justify-content:center;text-align:center;font-size:2.5cqw;line-height:1.4;padding:5cqw;flex:1;min-height:0;overflow:hidden}
+.ph.has{padding:0}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.phrow{display:grid;grid-template-columns:1fr 1fr;gap:2cqw;height:34cqw;flex:none}
+.spacer{flex:1}
+.cb{font-size:2.65cqw;line-height:1.5;overflow-wrap:anywhere}
+.cb.li{padding-left:3cqw;text-indent:-3cqw}
+.pg.bleed .cap{position:absolute;left:0;right:0;bottom:0;margin:0;padding:1.8cqw 4cqw;background:var(--paper);font-size:2.2cqw;color:var(--soft)}
+.cph{display:flex;flex-direction:column;gap:1cqw;height:44cqw;flex:none}
+.cph .ph{font-size:2cqw}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:3cqw;flex:1;min-height:0}
+.cgrid .cph{height:auto;min-height:0}
+.mpick{max-width:900px;margin:0 auto;width:100%}
+/* trajectory: what TREE holds for this book, as lines through time */
+.tl{border-left:3px solid var(--leaf-wash);padding-left:14px;display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.wk{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--leaf)}
+.tl p{overflow-wrap:anywhere}
+details.line{border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+details.line>summary{cursor:pointer;font-family:var(--display);font-size:19px;line-height:1.3}
+details.line>summary small{font-family:var(--body);font-size:13px;color:var(--soft);display:block;margin-top:2px}
+details.line[open]>summary{margin-bottom:12px}
+.tph{display:block;width:min(260px,100%);border-radius:6px;margin-top:6px}
+.pcard{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px 6px 6px;font-size:14px;max-width:340px;min-width:0}
+.pcard img{width:56px;height:56px;object-fit:cover;border-radius:5px;flex:none}
+.langs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--soft)}
+.steps{display:flex;flex-direction:column;gap:3.2cqw;border-left:.5cqw solid var(--leaf-wash);padding-left:3.5cqw;margin-top:1cqw}
+.step{display:grid;grid-template-columns:27cqw minmax(0,1fr);gap:3cqw;align-items:start}
+.step .ph{height:27cqw;flex:none;font-size:1.9cqw;padding:1cqw}
+.step .ph.has{padding:0}
+.sd{font-size:2.5cqw;font-weight:700;color:var(--leaf)}
+.sd span{font-weight:500;color:var(--soft);margin-left:2cqw}
+.sw{font-family:var(--display);font-size:2.9cqw;line-height:1.42;margin-top:.8cqw;text-wrap:pretty}
+@media(max-width:640px){.spread{grid-template-columns:minmax(0,1fr);gap:10px}.mock{padding:12px}.mlabel{margin-bottom:-14px}}
+[hidden]{display:none!important}
+
+</style>
+</head>
+<body>
+<header class="top"><span class="brand">Book TREE</span><a href="tree.html" style="margin-left:10px;font-size:13px;color:inherit;opacity:.75">Open TREE</a><span class="crumb" id="crumb"></span><span class="status" id="status"></span></header>
+<main id="app"></main>
+<button class="btn fab" id="fab" data-act="fab" hidden>Add a thought</button>
+<div class="sheet" id="sheet" hidden><div><h3>Add a thought to this book</h3><textarea class="dump" id="sheet-dump" placeholder="Put it down before it goes. It joins your notes on the Brainstorm tab."></textarea><div class="row"><button class="btn" data-act="sheetadd">Add to my notes</button><button class="btn quiet" data-act="sheetclose">Close</button></div></div></div>
+<script>
+/* Book TREE is the Book Studio page, moved onto TREE's server and TREE's sign-in on December 17, 2026.
+   This part stands where the old page's storage, writing help, file saving and dictation stood, so the desk itself is
+   the same page it was. The sign-in is TREE's own, kept under the same names, so a browser signed in to TREE is signed in here. */
+(function(){
+"use strict";
+const qs=new URLSearchParams(location.search);
+const want=(qs.get("server")||"").replace(/\/+$/,"");
+const local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(want);
+const SERVER=local?want:"https://fulton-planning.onrender.com";
+const token=()=>{try{return localStorage.getItem("fp-token")}catch(e){return null}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let gated=false;
+function gate(msg){if(gated)return;gated=true;const d=document.createElement("div");
+  d.style.cssText="position:fixed;inset:0;background:#fff;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;font:17px/1.5 Georgia,serif;color:#1f2a24";
+  d.innerHTML='<div style="max-width:460px;text-align:center"><p style="font-size:24px;margin:0 0 10px">Book TREE</p><p id="bt-gate"></p><p><a href="tree.html" style="color:#2f5d46;font-weight:600">Open TREE</a></p></div>';
+  const put=()=>{document.body.appendChild(d);d.querySelector("#bt-gate").textContent=msg};
+  if(document.body)put();else document.addEventListener("DOMContentLoaded",put)}
+// a server that is restarting, or a connection that dropped for a moment, is tried again by itself for about a minute
+async function api(path,body,tries){
+  if(!token()){gate("Sign in to TREE in this browser, then open Book TREE again.");throw {code:"session"}}
+  for(let t=0;;t++){
+    let r=null;
+    try{r=await fetch(SERVER+"/api/booktree/"+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token()},body:JSON.stringify(body||{})})}catch(e){}
+    if(r&&r.ok)return r.json();
+    if(r&&r.status===401){gate("Your sign-in ended. Sign in to TREE again, then open Book TREE.");throw {code:"session"}}
+    if(r&&r.status===403){gate("Book TREE is the director's own desk.");throw {code:"refused"}}
+    const again=(!r||[502,503,504].includes(r.status))&&t<(tries==null?12:tries);
+    if(!again){let j={};try{j=await r.json()}catch(e){}throw Object.assign(new Error(j.error||"The TREE server could not be reached."),{code:r?"refused":"unavailable",status:r&&r.status})}
+    await sleep(5000);
+  }
+}
+const docRef=k=>({
+  get:async()=>{const j=await api("get",{k});return {exists:!!j.exists,data:()=>j.data}},
+  set:async d=>{await api("set",{k,data:d})},
+  delete:async()=>{await api("del",{k})}
+});
+const db={
+  collection(p){
+    if(p==="starters")return {get:async()=>{const j=await api("list",{prefix:"starters_"},1);return {docs:(j.docs||[]).map(x=>({id:x.id,data:()=>x.data}))}}};
+    return {doc:k=>docRef(k)};
+  },
+  doc(p){return docRef(String(p).replace(/\//g,"_"))}
+};
+const user={id:async()=>"director"};
+const sample={json:async(prompt,opt)=>{const j=await api("ask",{prompt,tier:(opt&&opt.modelTier)||"default"},1);return j.value}};
+const downloads={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:/\.html$/.test(filename)?"text/html":"text/plain"}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}};
+// speaking an entry, where the browser can listen
+function dictation(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  let rec=null,fin=()=>{},state=()=>{};
+  return {onFinal(f){fin=f},onState(f){state=f},
+    start:async()=>{rec=new SR();rec.continuous=true;rec.interimResults=false;rec.lang="en-US";
+      rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)fin({text:e.results[i][0].transcript})};
+      rec.onend=()=>{rec=null;state({state:"idle"})};rec.onerror=()=>{};rec.start();state({state:"listening"})},
+    stop:async()=>{if(rec)rec.stop()}};
+}
+const parts={db:async()=>{await api("boot",{});return db},user:async()=>user,sample:async()=>sample,downloads:async()=>downloads,
+  dictation:async()=>{const d=dictation();if(!d)throw new Error("no dictation");return d}};
+// with no sign-in the desk does not open at all, so nothing is ever written only to this device by mistake
+window.claude={use:n=>parts[n]?parts[n]().catch(e=>{if(n==="db"){gate("TREE's server could not be reached. Try again in a few minutes.");return new Promise(()=>{})}throw e}):Promise.reject(new Error("unknown"))};
+})();
+</script>
+<script>
+/* Book frameworks. Each section is [title, purpose, [starter questions]]. */
+const S = (t, p, q) => ({ title: t, purpose: p, questions: q });
+const TYPES = [
+  { id: "practice", name: "Professional practice book", blurb: "One argument about practice, shown through documented moments.",
+    frame: ["What is the one argument this book makes?", "What did you see that made you need to write it?", "Who is at the center of this book?", "What should a reader do differently after reading it?"],
+    sections: [
+      S("The argument", "State the claim of the whole book in your own words, plainly, before anything else.", ["What do you believe that many people in your field do not act on?", "What happens when this is ignored?", "Say it in one sentence. Then say it again a second way."]),
+      S("Where it began", "Tell what you saw that started this thinking.", ["What was happening in front of you?", "What did you first think it meant?", "What changed your mind or sharpened it?"]),
+      S("The idea, defined", "Name your terms and say what each one means to you.", ["Which words carry this book?", "How is each one different from the word people confuse it with?", "Where did your definition come from?"]),
+      S("Chapter one", "One part of the argument, told through moments you witnessed.", ["What is the child seeking here?", "What does it look like when the child has it?", "What does it look like when the child takes it?", "What can the adults around the child offer?"]),
+      S("The adult's part", "What this asks of the adults, said honestly.", ["What is hardest for adults about this?", "What do you do now that you did not do ten years ago?", "What would you say to an adult who is afraid to try?"]),
+      S("Closing", "What you want to stay with the reader.", ["What is the last thing you want them to hear?", "What question are you still holding?"]),
+    ] },
+  { id: "study", name: "Study of children's work", blurb: "A close look at one idea across a year of documentation.",
+    frame: ["What idea are you studying?", "Where did you first notice it?", "What do you hold to be true that runs through every page?", "What should a reader see differently afterward?"],
+    sections: [
+      S("Opening note", "Speak to the reader directly about why this study matters to you.", ["Why this, and why now?", "What do you want the reader to carry while reading?"]),
+      S("Where it began", "The first moments that made you look closer.", ["What did you see?", "Who was there?", "What did you wonder?"]),
+      S("What it is", "Define the idea in your own terms.", ["How would you explain it to a new educator?", "What is it often mistaken for?"]),
+      S("What we saw", "The moments, told one at a time.", ["Which moment do you return to most?", "What was the child trying to make happen?", "What did you almost miss?"]),
+      S("What connects them", "The thread you see across the moments.", ["What repeats?", "What surprised you once you saw them together?"]),
+      S("How we value children's work", "What this study asks of adults.", ["What do we overvalue?", "What do we fail to see?", "What would change if we believed this?"]),
+      S("Closing page", "Your last words to the reader.", ["What remains unanswered?", "What do you hope the reader notices tomorrow?"]),
+    ] },
+  { id: "photo", name: "Photo journal or visual reference", blurb: "Images lead. Your words set them in place.",
+    frame: ["What is this book a record of?", "What should a person feel when they open it at any page?", "How are the pictures grouped?", "How many words belong on a page?"],
+    sections: [
+      S("Introduction", "A short welcome that says what this book holds and how to use it.", ["What is gathered here?", "How do you hope it is used?"]),
+      S("First group", "Name the group, list its images and write the few words each one needs.", ["Which images belong here?", "What does each one show that words cannot?", "What one line sets this group in place?"]),
+      S("Closing", "A brief last page.", ["What do you want to leave the reader looking at?"]),
+    ] },
+  { id: "stories", name: "Read-aloud story collection", blurb: "Stories meant to be heard, grounded in what is true.",
+    frame: ["Who is listening, and who is reading aloud?", "What place or world do these stories live in?", "What must always be true in every story?", "How long is each story when read aloud?"],
+    sections: [
+      S("Author's introduction", "Why these stories exist and how you hope they are read.", ["Why stories without pictures, or with them?", "What do you trust children to understand?"]),
+      S("How to tell these stories", "Short guidance for the adult reading aloud.", ["How slowly should they be read?", "What should the adult do when a child interrupts?"]),
+      S("First story", "One story, start to finish.", ["Where does it happen, and when?", "Who is the child, and what are they doing?", "What do they notice?", "What true thing about the world is inside this story?", "How does it end without a lesson?"]),
+    ] },
+  { id: "picture", name: "Illustrated children's book", blurb: "A story told in words and pictures together, page turn by page turn.",
+    frame: ["What is the story in one sentence?", "Whose story is it, and what is true in it?", "Who reads it, and who listens?", "What does the child feel or know on the last page?"],
+    sections: [
+      S("The story in brief", "Say the whole story in a few sentences, in your own words, before writing any page.", ["What happens, from start to finish?", "Why does this story matter to a child?", "What is the one feeling it leaves?"]),
+      S("Who it is for", "Name the child who listens and the adult who reads, and how the book is used.", ["How old is the child?", "Is it read aloud, read together or read alone?", "How long should one reading take?"]),
+      S("The people and the place", "Who is in the story and where it happens, with what is true about each.", ["Who is the child or the main figure?", "Where are we, and in what season or time of day?", "Which plants, animals or things appear, and what is true about them?", "What must never happen, such as an animal acting as a person?"]),
+      S("The story, start to finish", "Tell it plainly as you would tell it aloud, with no thought yet for pages.", ["How does it open?", "What does the child try, notice or wonder?", "What changes?", "How does it end without a lesson?"]),
+      S("Page by page", "The words for each spread. Most picture books have 12 to 14 spreads across 32 pages.", ["What belongs on its own page?", "Where should the reader have to turn the page to find out?", "Which pages need only a few words, or none?"]),
+      S("What each picture shows", "For each spread, say what the picture carries that the words leave out.", ["What do we see on this spread?", "What does the picture tell that the words do not say?", "What small detail could a child find on a second reading?"]),
+      S("The look of the pictures", "The feel of the art, so an illustrator or art tool can follow it.", ["Drawn, painted, photographed or a mix?", "What colors and what mood?", "How are children shown, and how are animals and plants shown?", "Who makes the pictures?"]),
+      S("At the back of the book", "A note for the adult, true facts, and things to wonder about together.", ["What do you want the adult to know?", "What true facts stand behind the story?", "What would you wonder aloud with a child after reading?"]),
+    ] },
+  { id: "nature", name: "Nature or field book", blurb: "Subjects from the natural world, each with what is true about it.",
+    frame: ["What place or theme gathers these subjects?", "Who will use it, and where?", "What does every subject page always include?", "Which sources will you check each fact against?"],
+    sections: [
+      S("Opening page", "What this book is and how to use it outdoors.", ["What do you hope the reader goes and looks for?", "What agreements belong here, such as leaving creatures where they live?"]),
+      S("Subject list", "Every subject, in order, with nothing repeated.", ["Which subjects belong?", "Which are you unsure about?"]),
+      S("First subject", "One subject, with its name, what you notice and what you wonder.", ["What is its common name and its scientific name?", "Where is it found, and in what conditions?", "What is one true thing a person can notice?", "What would you wonder aloud beside it?"]),
+      S("References", "Where each fact came from.", ["Which sources did you use?", "Who do you want to thank?"]),
+    ] },
+  { id: "cook", name: "Cookbook", blurb: "Recipes with the life around them.",
+    frame: ["What does food mean in this book?", "Who is cooking, and with whom?", "What makes a recipe belong here?", "What does every recipe page include?"],
+    sections: [
+      S("Why we cook this way", "Your food beliefs, in your own words.", ["What do you believe about food and children?", "What do you want to be gentle about?"]),
+      S("How to use this book", "What a cook needs to know before starting.", ["What tools matter?", "What can a child do at each step?"]),
+      S("First recipe", "One recipe with its story.", ["Where does this recipe come from?", "What are the ingredients and amounts?", "What are the steps?", "What is the child's part?", "How is it stored and cleaned up?"]),
+    ] },
+  { id: "memoir", name: "Family history or memoir", blurb: "A true account of people and what happened.",
+    frame: ["Whose story is this, and why are you the one telling it?", "Who is it for?", "What hard truths will it tell plainly?", "What records and photographs hold it up?"],
+    sections: [
+      S("Why I am telling this", "Your reason, said directly.", ["What made you start?", "What do you want your children to know?"]),
+      S("The people", "Who is in this account and how they connect.", ["Who must be named?", "Where do the records disagree?"]),
+      S("First chapter", "One stretch of the story.", ["Where and when does it open?", "What happened?", "How do you know?", "What is still unknown?"]),
+      S("What I carry", "What this history means to you now.", ["What changed in you as you learned it?"]),
+    ] },
+  { id: "guide", name: "How-to guide or toolkit", blurb: "Steps a reader can follow to get something done.",
+    frame: ["What will the reader be able to do at the end?", "Who is the reader, and what do they already know?", "What do most people get wrong?", "What must be checked against current rules or sources?"],
+    sections: [
+      S("Who this is for", "Name the reader and what they are trying to do.", ["What is their situation?", "What are they worried about?"]),
+      S("Before you begin", "What to gather and decide first.", ["What do they need in hand?", "What decision comes before all the others?"]),
+      S("Step one", "One step, with what to do and how to know it is done.", ["What exactly do they do?", "What does done look like?", "What goes wrong here most often?"]),
+      S("Where to turn", "Resources and who to call.", ["Which sources do you trust?", "What changes often and needs rechecking?"]),
+    ] },
+  { id: "journal", name: "Reflective journal or workbook", blurb: "Prompts and space for the reader's own thinking.",
+    frame: ["Who is reflecting, and on what?", "How often will they open it?", "What should a prompt never do?", "What do you hope shifts for them over time?"],
+    sections: [
+      S("How to use this journal", "A short note on rhythm and honesty.", ["How long should one sitting take?", "What do you want to release them from?"]),
+      S("First theme", "A theme with its prompts.", ["What is this theme?", "What questions open it without leading?", "What would you ask a colleague you respect?"]),
+      S("Looking back", "Prompts for reading earlier pages.", ["What should they look for in their own words?"]),
+    ] },
+  { id: "custom", name: "Something else", blurb: "Start from your idea. The studio helps you build the framework.",
+    frame: ["What is this book?", "Who is it for?", "What holds it together?", "What should a reader have at the end?"],
+    sections: [
+      S("Opening", "How the book begins.", ["What does the reader need first?"]),
+      S("First part", "The first piece of the book.", ["What belongs here?"]),
+      S("Closing", "How the book ends.", ["What stays with the reader?"]),
+    ] },
+];
+
+/* Writing rules. Each rule finds a pattern in her own words and says why it is flagged. Quoted speech is skipped. */
+const RULES = [
+  { id: "dash", sets: ["school", "family", "light"], label: "Dash", why: "No em dashes or en dashes. Use a comma or a period.", re: /[—–]/g },
+  { id: "colon", sets: ["school", "family"], label: "Colon", why: "No colons in sentences. Make two sentences. Clock times are fine.", re: /:(?!\d\d)/g },
+  { id: "notbut", sets: ["school", "family"], label: "Not this, but that", why: "This reads as a not X but Y contrast. Say what it is.", re: /\bnot\b[^.?!\n]{0,70}\bbut\b/gi },
+  { id: "isnot", sets: ["school", "family"], label: "It is not this, it is that", why: "This reads as an it is not X, it is Y contrast. Say what it is.", re: /\b(?:is|are|was|were)\s+not\b[^.?!\n]{0,70}[,.]\s*(?:it|they|this|that)\s+(?:is|are|was|were)\b/gi },
+  { id: "never", sets: ["school", "family"], label: "This, never that", why: "A short X, never Y phrase is the same contrast.", re: /,\s*never\s+\w+/gi },
+  { id: "inplace", sets: ["school"], label: "In place of", why: "As a value contrast this is out. A plain swap of a material is fine.", re: /\bin place of\b/gi },
+  { id: "analogy", sets: ["school"], label: "Possible analogy", why: "Check whether this is an analogy. Say the thing itself.", re: /\b(?:like an?|as if|as though|is a kind of|akin to)\b/gi },
+  { id: "and", sets: ["school"], label: "Sentence starts with And", why: "Never start a sentence with And.", re: /(?:^|[.?!]\s+|\n)And\b/g },
+  { id: "long", sets: ["school", "family"], label: "Long sentence", why: "Over 40 words. Check that it is one idea and reads cleanly.", long: 40 },
+  { id: "real", sets: ["school"], label: "Real", why: "Use real only for a true object set apart from a toy or picture.", re: /\breal(?:ly)?\b/gi },
+  { id: "activities", sets: ["school"], label: "Activities", why: "We do not say activities. Try ideas, invitations or the work itself.", re: /\bactivit(?:y|ies)\b/gi },
+  { id: "teacher", sets: ["school"], label: "Teacher", why: "We say educator.", re: /\bteachers?\b/gi },
+  { id: "toddler", sets: ["school"], label: "Toddler", why: "Name the age range, such as twos and threes.", re: /\btoddlers?\b/gi },
+  { id: "kids", sets: ["school", "family"], label: "Kids", why: "Say children or your child.", re: /\bkids?\b/gi },
+  { id: "fulton", sets: ["school"], label: "Fulton alone", why: "Never Fulton alone. Use we, our, or Fulton Community School.", re: /\bFulton\b(?!\s+(?:Community|Road))/g },
+  { id: "class", sets: ["school"], label: "Class with a capital C", why: "Write West class, with a small c.", re: /\b(?:North|South|West)\s+Class\b/g },
+  { id: "promise", sets: ["school"], label: "Promise", why: "Softer words fit better, such as commitments.", re: /\bpromis(?:e|es|ed|ing)\b/gi },
+  { id: "teepee", sets: ["school"], label: "Teepee", why: "The garden structure is a bean house.", re: /\btee?pees?\b|\btipis?\b/gi },
+  { id: "overwhelmed", sets: ["school"], label: "Overwhelmed", why: "Do not reduce dysregulation to being overwhelmed. Describe what you saw.", re: /\boverwhelm(?:ed|ing)?\b/gi },
+  { id: "apology", sets: ["school", "family"], label: "Apology", why: "No apologies in the writing.", re: /\b(?:sorry|apologi[sz]e[sd]?|apolog(?:y|ies))\b/gi },
+];
+const RULE_SETS = [
+  { id: "school", name: "School and professional writing", note: "All of your writing rules." },
+  { id: "family", name: "Family and wider audience", note: "A looser set for books written for families." },
+  { id: "light", name: "Light", note: "Dashes only, plus any words you add." },
+];
+
+/* ---------- small helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const words = t => (String(t || "").trim().match(/\S+/g) || []).length;
+const clone = o => JSON.parse(JSON.stringify(o));
+const when = t => { if (!t) return ""; const d = new Date(t); return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
+const typeOf = id => TYPES.find(t => t.id === id) || TYPES[TYPES.length - 1];
+const cut = (t, n) => { t = String(t || ""); return t.length > n ? t.slice(0, n) + " ..." : t; };
+
+/* ---------- state ---------- */
+const st = {
+  ready: false, mode: "local", view: "home", tab: "brainstorm", status: "", warn: false,
+  settings: { author: "", voice: "", custom: [] },
+  index: [], starters: [], book: null, secs: {}, notes: [], pile: [], curSec: null, essays: [], photos: {},
+  ui: {}, ai: {}, sheet: false,
+};
+let db = null, uid = null, sample = null, downloads = null, dict = null, dictTarget = null;
+
+/* ---------- storage: her private space, with this device as a backup ---------- */
+const LS = "bookstudio:";
+const lsGet = k => { try { const v = localStorage.getItem(LS + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch (e) {} };
+const lsDel = k => { try { localStorage.removeItem(LS + k); } catch (e) {} };
+const ref = k => db.collection("data/users/" + uid).doc(k);
+const pend = {}, timers = {}, writing = {};
+function setStatus(text, warn) { st.status = text; st.warn = !!warn; const el = $("#status"); if (el) { el.textContent = text; el.className = "status" + (warn ? " warn" : ""); } }
+/* reads fail loudly so an empty answer is never saved over her writing. saves merge with what is in her account first, since other writers change these documents too */
+const base = {}, retry = {}, DIRTY = "bookstudio-dirty:";
+const tracked = k => /^(index$|settings$|notes_|book_|sec_)/.test(k);
+const dirtySet = (k, on) => { try { if (on) localStorage.setItem(DIRTY + k, "1"); else localStorage.removeItem(DIRTY + k); } catch (e) {} };
+const isDirty = k => { try { return !!localStorage.getItem(DIRTY + k); } catch (e) { return false; } };
+const clock = () => new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+async function readRemote(k) { for (let t = 0; ; t++) { try { const s = await ref(k).get(); return s.exists ? clone(s.data()) : null; } catch (e) { if (t) throw e; } } }
+async function getDoc(k) {
+  if (st.mode !== "db") return lsGet(k);
+  const r = await readRemote(k), loc = lsGet(k);
+  if (!tracked(k)) return r || loc;
+  if (isDirty(k) && loc) { base[k] = undefined; pend[k] = clone(loc); clearTimeout(timers[k]); timers[k] = setTimeout(() => flush(k), 400); return loc; }
+  base[k] = r ? clone(r) : null; return r || loc;
+}
+const getSoft = k => getDoc(k).catch(() => null);
+function mergeList(l, r, b) {
+  const bm = b ? new Map(b.map(x => [x.id, x])) : null, rids = new Set(r.map(x => x.id)), out = l.filter(x => !rids.has(x.id) && !(bm && bm.has(x.id)));
+  r.forEach(x => { const m = l.find(y => y.id === x.id); if (!m) { if (!(bm && bm.has(x.id))) out.push(x); } else out.push(bm && bm.has(x.id) && same(m, bm.get(x.id)) ? x : m); });
+  return out;
+}
+function merge(k, local, remote, b) {
+  if (!remote) return local;
+  if (k === "index") {
+    const lb = local.books || [], rb = remote.books || [], bb = b ? b.books || [] : null;
+    const out = rb.map(r => { const l = lb.find(x => x.id === r.id); if (!l) return r; const o = bb && bb.find(x => x.id === r.id); return bb ? (o && same(l, o) ? r : l) : ((l.updatedAt || 0) >= (r.updatedAt || 0) ? l : r); });
+    return { books: lb.filter(l => !rb.some(r => r.id === l.id) && !(bb && bb.some(x => x.id === l.id))).concat(out) };
+  }
+  if (k.startsWith("notes_")) return { notes: mergeList(local.notes || [], remote.notes || [], b ? b.notes || [] : null) };
+  if (k.startsWith("book_")) return Object.assign({}, remote, local, { facts: mergeList(local.facts || [], remote.facts || [], b ? b.facts || [] : null) });
+  if (k === "settings") return b && same(local, b) ? remote : local;
+  if (k.startsWith("sec_")) {
+    const lt = local.text || "", rt = remote.text || "", bt = b ? b.text || "" : null, la = local.answers || [], ra = remote.answers || [], key = a => a.at + "|" + a.q;
+    const answers = ra.concat(la.filter(a => !ra.some(x => key(x) === key(a)))).sort((x, y) => (x.at || 0) - (y.at || 0)); let text = lt, conflict = local.conflict;
+    if (rt === lt || (bt != null && rt === bt)) text = lt;
+    else if (bt != null && lt === bt) text = rt;
+    else if (bt && rt.startsWith(bt)) text = lt + rt.slice(bt.length);
+    else if (rt.startsWith(lt)) text = rt;
+    else if (!lt.startsWith(rt)) conflict = { text: rt, at: Date.now() };
+    const out = Object.assign({}, remote, local, { text, answers }); if (conflict) out.conflict = conflict; else delete out.conflict; return out;
+  }
+  return local;
+}
+function adopt(k, doc) {
+  lsSet(k, doc);
+  if (k === "index") st.index.splice(0, st.index.length, ...(doc.books || []));
+  else if (k === "settings") Object.assign(st.settings, doc);
+  else if (k === "notes_pile") st.pile.splice(0, st.pile.length, ...(doc.notes || []));
+  else if (st.book && k === "notes_" + st.book.id) st.notes.splice(0, st.notes.length, ...(doc.notes || []));
+  else if (st.book && k === "book_" + st.book.id) st.book.facts = doc.facts || [];
+  else if (st.book && k.startsWith("sec_" + st.book.id + "_")) {
+    const sid = k.slice(("sec_" + st.book.id + "_").length), cur = st.secs[sid]; if (!cur) return;
+    Object.keys(cur).forEach(x => delete cur[x]); Object.assign(cur, doc);
+    const el = document.getElementById("draft"); if (el && el.dataset.draft === sid && el.value !== cur.text) { const a = el.selectionStart, z = el.selectionEnd, on = document.activeElement === el; el.value = cur.text; if (on) { try { el.setSelectionRange(a, z); } catch (e) {} } }
+    if (doc.conflict) setStatus("This part was also changed somewhere else. Both versions are kept. Look on the Write tab.", true);
+  }
+}
+function saveDoc(k, data) {
+  pend[k] = clone(data); lsSet(k, pend[k]); dirtySet(k, true);
+  setStatus("Saving");
+  clearTimeout(timers[k]); timers[k] = setTimeout(() => flush(k), 1100);
+}
+async function flush(k) {
+  if (st.mode !== "db") { delete pend[k]; setStatus("Saved on this device only"); return; }
+  if (writing[k]) { writing[k] = 2; return; }
+  let data = pend[k]; if (!data) return; delete pend[k]; writing[k] = 1; let failed = false;
+  try {
+    if (tracked(k)) {
+      const remote = await readRemote(k); if (pend[k]) { data = pend[k]; delete pend[k]; }
+      const m = merge(k, data, remote, base[k]); if (!same(m, data)) adopt(k, m); data = m;
+    }
+    await ref(k).set(data); if (tracked(k)) base[k] = clone(data);
+    retry[k] = 0; if (!pend[k]) dirtySet(k, false);
+    if (!st.warn || !/kept/.test(st.status)) setStatus(Object.keys(pend).length ? "Saving" : "Saved " + clock());
+  } catch (e) {
+    if (e && e.code === "invalid_argument" && JSON.stringify(data).length > 240000) setStatus("This part is too long to save in one piece. Split it into two sections.", true);
+    else { failed = true; if (!pend[k]) pend[k] = data; retry[k] = (retry[k] || 0) + 1; clearTimeout(timers[k]); timers[k] = setTimeout(() => flush(k), Math.min(60000, 3000 * retry[k])); setStatus("Could not reach your account yet. Your words are kept on this device and it will try again.", true); }
+  }
+  const again = writing[k] === 2; writing[k] = 0; if (!failed && (again || pend[k])) flush(k);
+}
+function flushAll() { if (timers._book) { clearTimeout(timers._book); timers._book = 0; if (st.book) saveBook(); } Object.keys(pend).forEach(k => { clearTimeout(timers[k]); flush(k); }); }
+async function delDoc(k) { lsDel(k); if (st.mode === "db") { try { await ref(k).delete(); } catch (e) {} } }
+const saveIndex = () => saveDoc("index", { books: st.index });
+const saveSettings = () => saveDoc("settings", st.settings);
+function saveBook() { const b = st.book; if (!b) return; b.updatedAt = Date.now(); const i = st.index.find(x => x.id === b.id); if (i) { i.title = b.title; i.type = b.type; i.updatedAt = b.updatedAt; i.words = totalWords(); } saveDoc("book_" + b.id, b); saveIndex(); }
+const saveSec = id => { st.secs[id].updatedAt = Date.now(); saveDoc("sec_" + st.book.id + "_" + id, st.secs[id]); };
+const saveNotes = () => saveDoc(st.book ? "notes_" + st.book.id : "notes_pile", { notes: curNotes() });
+const curNotes = () => (st.book ? st.notes : st.pile);
+const totalWords = () => st.book ? st.book.sections.reduce((n, s) => n + words((st.secs[s.id] || {}).text), 0) : 0;
+
+/* ---------- start up ---------- */
+async function boot() {
+  render();
+  const c = window.claude;
+  if (c && c.use) {
+    const [d, u, s, dl, di] = await Promise.all(["db", "user", "sample", "downloads", "dictation"].map(n => c.use(n).catch(() => null)));
+    sample = s; downloads = dl; dict = di;
+    try { uid = u ? await u.id() : null; } catch (e) { uid = null; }
+    if (d && uid) { db = d; st.mode = "db"; }
+    if (dict) wireDictation();
+  }
+  let idx, set, pile;
+  try { idx = await getDoc("index"); set = await getDoc("settings"); pile = await getDoc("notes_pile"); }
+  catch (e) { st.bootErr = true; setStatus("Could not open your shelf", true); render(); return; }
+  st.bootErr = false; st.index = (idx && idx.books) || [];
+  if (set) st.settings = Object.assign(st.settings, set);
+  st.pile = (pile && pile.notes) || [];
+  if (db) { try { const q = await db.collection("starters").get(); st.starters = q.docs.map(x => Object.assign({ key: x.id }, clone(x.data()))); } catch (e) {} }
+  const sv = st.starters.find(x => x.key === "voice");
+  if (sv && !st.settings.voice && !st.settings.seeded) { st.settings.voice = sv.voice || ""; st.settings.author = st.settings.author || sv.author || ""; st.settings.seeded = true; saveSettings(); }
+  st.ready = true; setStatus(st.mode === "db" ? "Saved" : "Saved on this device only");
+  render();
+}
+
+/* ---------- books ---------- */
+function newBook(typeId, title, seed) {
+  const t = typeOf(typeId), id = rid();
+  const b = { id, type: t.id, title: title || "Untitled book", subtitle: "", reader: "", argument: "", promise: "", format: "", rules: t.id === "practice" || t.id === "study" || t.id === "guide" || t.id === "journal" ? "school" : "family",
+    sections: (seed && seed.sections ? seed.sections : t.sections).map(s => ({ id: rid(), title: s.title, purpose: s.purpose || "", questions: (s.questions || []).slice() })),
+    facts: [], ledger: { edits: [], arranged: [], brought: [] }, createdAt: Date.now(), updatedAt: Date.now() };
+  if (seed) ["subtitle", "reader", "argument", "promise", "format", "rules"].forEach(k => { if (seed[k]) b[k] = seed[k]; });
+  st.index.unshift({ id, title: b.title, type: b.type, updatedAt: b.updatedAt, words: 0, from: seed && seed.key || "" });
+  st.book = b; st.secs = {}; st.essays = []; st.photos = {}; st.mockPart = {}; st.partsFor = id; st.mockGroups = null; st.tree = null; st.treeFor = ""; b.sections.forEach(s => st.secs[s.id] = { text: "", answers: [] });
+  st.notes = ((seed && seed.notes) || []).map(n => ({ id: rid(), text: n.text, by: n.by || "me", kind: n.kind || "dump", at: n.at || Date.now(), from: n.from || "" }));
+  st.curSec = b.sections[0].id; st.view = "book"; st.tab = "brainstorm"; st.ui = {}; st.ai = {};
+  saveDoc("book_" + id, b); saveIndex(); saveNotes();
+  render();
+}
+let openTok = 0;
+async function openBook(id, keep) {
+  const tok = ++openTok; if (!keep) setStatus("Opening");
+  let b, got, n;
+  try { b = await getDoc("book_" + id); if (!b) throw new Error("none"); got = await Promise.all(b.sections.map(s => getDoc("sec_" + id + "_" + s.id))); n = await getDoc("notes_" + id); }
+  catch (e) { if (!keep) setStatus("That book could not be opened just now. Check your connection and try again.", true); return; }
+  if (tok !== openTok || (keep && (!st.book || st.book.id !== id || Object.keys(pend).length))) return;
+  b.ledger = b.ledger || { edits: [], arranged: [], brought: [] }; b.facts = b.facts || [];
+  st.book = b; st.secs = {}; b.sections.forEach((s, i) => st.secs[s.id] = got[i] || { text: "", answers: [] });
+  st.notes = (n && n.notes) || [];
+  if (keep) { if (!b.sections.some(s => s.id === st.curSec)) st.curSec = b.sections[0] && b.sections[0].id; }
+  else { st.essays = []; st.photos = {}; st.mockPart = {}; st.partsFor = id; st.tree = null; st.treeFor = ""; st.curSec = b.sections[0] && b.sections[0].id; st.view = "book"; st.tab = "brainstorm"; st.ui = {}; st.ai = {}; essaysDoc(id).then(es => { if (tok === openTok) st.essays = (es && es.essays) || []; }).catch(() => {}); }
+  setStatus(st.mode === "db" ? "Saved" : "Saved on this device only"); render();
+}
+async function refresh() {
+  if (!st.ready || st.mode !== "db" || Object.keys(pend).length || /TEXTAREA|INPUT/.test((document.activeElement || {}).tagName || "")) return;
+  try { const idx = await getDoc("index"), pile = await getDoc("notes_pile"); if (Object.keys(pend).length) return; if (idx) st.index.splice(0, st.index.length, ...(idx.books || [])); if (pile) st.pile.splice(0, st.pile.length, ...(pile.notes || [])); } catch (e) { return; }
+  if (st.view === "book" && st.book) openBook(st.book.id, true); else render();
+}
+/* proofreading: spelling, capitals, punctuation and typing slips only. her words and their order stay. the entry as typed is kept in raw */
+async function proof(text) {
+  const a = words(text); if (!sample || a < 2) return text;
+  try {
+    const v = await sample.json("Proofread the author's entry below. Fix spelling, capitalization, punctuation and plain typing slips only. Keep every word she chose and keep their order. Do not add, remove or swap words, and do not improve the style. If a word cannot be made out, leave it as typed.\nReply with only JSON shaped as {\"text\": string}.\n\nENTRY\n" + text, { cache: false, modelTier: "quick" });
+    const t = String((v && v.text) || "").trim(), b = words(t);
+    return !t || Math.abs(a - b) > Math.max(2, a * 0.15) ? text : t;
+  } catch (e) { return text; }
+}
+function addNote(text, o = {}) {
+  text = String(text || "").trim(); if (!text) return;
+  const list = curNotes(), key = st.book ? "notes_" + st.book.id : "notes_pile", skip = o.noproof; delete o.noproof;
+  const n = Object.assign({ id: rid(), text, by: "me", kind: "dump", at: Date.now() }, o); list.unshift(n); saveNotes();
+  if (n.by === "me" && !skip) proof(text).then(t => { if (t !== text && n.text === text && list.includes(n)) { n.raw = text; n.text = t; saveDoc(key, { notes: list }); const el = document.querySelector('[data-note="' + n.id + '"]'); if (el) el.textContent = t; } });
+}
+function lookBox(n) {
+  return aiBox("lk" + n.id, d => `<div class="box help"><span class="eyebrow">${d.kind === "none" ? "Nothing to add" : d.kind === "philosophy" ? "A philosophical note" : d.kind === "both" ? "A philosophical and research note" : "A research note"}</span><p>${esc(d.note)}</p>${list("Where to look", d.leads)}${list("Flags", d.flags)}<p class="hint">This comes from what the studio already knows. It has not been checked against sources. ${st.book ? "Keeping it adds the claim to Facts to verify on the Review tab, and it is checked there before it is used." : ""}</p><div class="row">${d.kind === "none" ? "" : `<button class="btn small" data-act="lookkeep" data-id="${n.id}">Keep this note</button>`}<button class="btn quiet small" data-act="clear" data-key="lk${n.id}">Leave it</button></div></div>`);
+}
+
+/* ---------- rule check ---------- */
+function mask(t) { return t.replace(/[“"][^”"\n]{0,600}[”"]/g, m => " ".repeat(m.length)); }
+function check(text, setId, custom) {
+  const out = [], m = mask(text || "");
+  RULES.filter(r => r.sets.includes(setId)).forEach(r => {
+    if (r.long) { const re = /[^.?!\n]+[.?!]?/g; let x; while ((x = re.exec(m))) { if (words(x[0]) > r.long) out.push({ rule: r, at: x.index + (x[0].length - x[0].trimStart().length), len: x[0].trim().length }); } return; }
+    r.re.lastIndex = 0; let x; while ((x = r.re.exec(m))) { /* a colon after a number is a clock time, checked here so older Safari can read the page */ if (r.id === "colon" && /\d/.test(m[x.index - 1] || "")) continue; let at = x.index, s = x[0]; const lead = s.length - s.trimStart().length; if (r.id === "and") { at = x.index + s.indexOf("And"); s = "And"; } else { at += lead; s = s.trim(); } out.push({ rule: r, at, len: Math.max(1, s.length) }); if (!x[0].length) r.re.lastIndex++; }
+  });
+  (custom || []).forEach(c => { if (!c.word) return; const re = new RegExp("\\b" + c.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi"); let x; while ((x = re.exec(m))) out.push({ rule: { id: "c_" + c.word, label: c.word, why: c.why || "A word you chose to watch for." }, at: x.index, len: x[0].length }); });
+  return out.sort((a, b) => a.at - b.at);
+}
+const snip = (t, f) => { const a = Math.max(0, f.at - 45), b = Math.min(t.length, f.at + f.len + 45); return (a ? "... " : "") + esc(t.slice(a, f.at)) + "<mark>" + esc(t.slice(f.at, f.at + f.len)) + "</mark>" + esc(t.slice(f.at + f.len, b)) + (b < t.length ? " ..." : ""); };
+
+/* ---------- writing help (asks, sorts, vets. it never writes her book) ---------- */
+function basePrompt() {
+  const b = st.book;
+  return [
+    "You are the writing help inside a private book studio used by one author. She writes every word of her books herself and must be able to say the book is hers. Your work is to ask, sort, notice, vet and offer ideas. You never write passages of the book for her.",
+    "Rules for everything you write. Plain, professional and warm. Short sentences with one idea each. No em dashes. No colons inside sentences. No analogies or metaphors. No not X but Y contrasts. Never apologize. Never flatter. Say what is weak honestly and briefly. Use the word educator, never teacher. Never say activities.",
+    st.settings.voice ? "How she writes and what she values.\n" + st.settings.voice : "",
+    b ? "The book.\nType. " + typeOf(b.type).name + "\nTitle. " + b.title + (b.subtitle ? "\nSubtitle. " + b.subtitle : "") + (b.argument ? "\nWhat holds it together, in her words. " + b.argument : "") + (b.reader ? "\nWho it is for. " + b.reader : "") + (b.promise ? "\nWhat the reader leaves with. " + b.promise : "") + (b.format ? "\nForm and length. " + b.format : "") + "\nSections. " + b.sections.map((s, i) => (i + 1) + " " + s.title).join(", ") : "No book is chosen yet. She is gathering loose ideas.",
+  ].filter(Boolean).join("\n\n");
+}
+const noteDigest = (n = 9000) => { let out = "", i = 0; for (const x of curNotes()) { const line = "[" + i + "] (" + (x.by === "me" ? "her words" : "from the studio") + ") " + x.text.replace(/\s+/g, " ") + "\n"; if (out.length + line.length > n) break; out += line; i++; } return out || "(nothing yet)"; };
+const AI_COPY = { not_granted: "Writing help is turned off for this page. Everything else still works.", sampling_disabled: "Writing help is not available on this account. Everything else still works.", rate_limited: "Writing help is resting. Try again in a little while.", session_expired: "Sign in again, then try once more.", refused: "Writing help declined that request. Change what you ask and try again.", invalid_json: "The answer came back in a shape the studio could not read. Try again.", prompt_too_large: "That was too much to read at once. Try a shorter part." };
+async function ask(key, prompt, tier) {
+  if (!sample) { st.ai[key] = { err: "Writing help is not available here. Everything else still works." }; render(); return null; }
+  const ai = st.ai; ai[key] = { busy: true }; render();
+  try { const v = await sample.json(basePrompt() + "\n\n" + prompt, { cache: false, modelTier: tier || "default" }); ai[key] = { data: v }; if (st.ai === ai) render(); return st.ai === ai ? v : null; }
+  catch (e) { ai[key] = { err: AI_COPY[e && e.code] || "Writing help could not answer just now. Try again." }; if (st.ai === ai) render(); return null; }
+}
+const P = {
+  question: () => "Her notes so far.\n" + noteDigest() + "\n\nAsk her the one question that would most sharpen this " + (st.book ? "book" : "pile of ideas into a book") + " right now. Do not repeat a question her notes already answer. Offer three or four short answer choices that are truly different from each other. She can also answer in her own words.\nReply with only JSON shaped as {\"question\": string, \"why\": string, \"options\": [string]}. Keep why to one short sentence.",
+  sort: () => "Her notes, numbered.\n" + noteDigest(14000) + "\n\nSort these notes into themes. Use only what is there. Say which section each theme belongs to if one fits. Then say what is missing.\nReply with only JSON shaped as {\"themes\": [{\"name\": string, \"notes\": [number], \"fits\": string}], \"missing\": [string], \"strongest\": string}. Strongest is one sentence naming the idea with the most behind it.",
+  sparks: () => "Her notes.\n" + noteDigest() + "\n\nOffer creative directions she may not have considered. These are ideas to react to. They are never text for the book.\nReply with only JSON shaped as {\"titles\": [string], \"angles\": [string], \"structures\": [string], \"questions\": [string]}. Give five titles, four angles, three ways to structure the book and three questions worth asking herself. Each item is one short line.",
+  find: () => "Her loose notes, numbered.\n" + noteDigest(14000) + "\n\nName up to three books that could grow from these notes. Types to choose from. " + TYPES.map(t => t.id + " (" + t.name + ")").join(", ") + ".\nReply with only JSON shaped as {\"books\": [{\"title\": string, \"type\": string, \"why\": string, \"notes\": [number]}]}. Why is one sentence. Notes lists the numbers of the notes that belong to that book.",
+  hone: () => "Her notes.\n" + noteDigest(6000) + "\n\nLook at the frame of the book above. Find its weakest or emptiest part. Ask one question that would settle it, with three or four short choices that differ from each other.\nReply with only JSON shaped as {\"question\": string, \"why\": string, \"options\": [string], \"field\": \"argument\"|\"reader\"|\"promise\"|\"format\"|\"title\"|\"subtitle\"}.",
+  framework: () => "Her notes.\n" + noteDigest(9000) + "\n\nPropose two different frameworks for this book. A framework is an ordered list of sections. Each section has a title, one sentence on its purpose, and three open questions that would draw her own words out. Questions must be open. They must never lead her to an answer. Keep each framework between five and twelve sections.\nReply with only JSON shaped as {\"options\": [{\"name\": string, \"why\": string, \"sections\": [{\"title\": string, \"purpose\": string, \"questions\": [string]}]}]}.",
+  vet: () => "Her notes.\n" + noteDigest(6000) + "\n\nSection purposes.\n" + st.book.sections.map((s, i) => (i + 1) + " " + s.title + ". " + s.purpose).join("\n") + "\n\nVet this framework as a careful editor would. Be specific and honest. You cannot look anything up, so do not claim facts about the market.\nReply with only JSON shaped as {\"holds\": [string], \"gaps\": [string], \"overlap\": [string], \"reader\": [string], \"next\": string}. Holds is what works. Gaps is what the book promises and no section delivers. Overlap is sections that would say the same thing. Reader is where a reader may get lost or stop. Next is the single most useful thing to do now.",
+  lookup: n => "Her note.\n" + cut(n.text, 3000) + "\n\nSay whether a philosophical idea or a body of research bears on this note. Name the thinkers, traditions or kinds of studies that apply, in two to four plain sentences. You cannot look anything up. Name only work you are confident exists. Give no page numbers, statistics or quotations. Say so when you are unsure. Then list flags. A flag is a place where the note states an observation as a fact, makes a claim that needs a source before publishing, could read as labeling a child, or breaks her writing rules. If nothing applies, set kind to none and say so in one sentence.\nReply with only JSON shaped as {\"kind\": \"research\"|\"philosophy\"|\"both\"|\"none\", \"note\": string, \"leads\": [string], \"flags\": [string], \"claim\": string}. Leads are names or search phrases to check, one per item, at most five. Claim is the one statement from her note that most needs a source, kept in her words, or an empty string.",
+  secq: s => "Section. " + s.title + "\nIts purpose. " + s.purpose + "\nWhat she has answered here already.\n" + ((st.secs[s.id].answers || []).map(a => "Q. " + a.q + "\nA. " + cut(a.a, 600)).join("\n") || "(nothing yet)") + "\nWhat she has written here.\n" + cut(st.secs[s.id].text, 3000) + "\n\nAsk her the next open question that would draw out her own words for this section. Then give three short ways in, which are angles she could start from. Never suggest wording.\nReply with only JSON shaped as {\"question\": string, \"ways\": [string]}.",
+  arrange: s => "Section. " + s.title + "\nIts purpose. " + s.purpose + "\nHer answers.\n" + (st.secs[s.id].answers || []).map(a => "Q. " + a.q + "\nA. " + a.a).join("\n\n") + "\n\nArrange her answers into one draft for this section. Use only her sentences and her words. Put them in the best order. Keep her wording exactly, fixing only clear spelling slips. Drop nothing that carries meaning. Where a joining word is truly needed, add as few words as possible and wrap every word you add in double square brackets, as in [[and then]]. Do not add ideas, examples or openings.\nReply with only JSON shaped as {\"draft\": string}.",
+  edits: s => "Her text for the section called " + s.title + ".\n\n" + cut(st.secs[s.id].text, 14000) + "\n\nSuggest up to eight small edits. Each edit fixes grammar, spelling, a run-on, a repeated word or an unclear phrase. Keep her voice and her meaning. Never add ideas. The original must be copied exactly from her text, character for character, and be short enough to find.\nReply with only JSON shaped as {\"edits\": [{\"original\": string, \"suggestion\": string, \"reason\": string}]}.",
+  editor: () => "The manuscript so far.\n\n" + cut(st.book.sections.map(s => "## " + s.title + "\n" + (st.secs[s.id].text || "(empty)")).join("\n\n"), 60000) + "\n\nRead this as a careful editor. Be specific and honest. You cannot look anything up. List statements that need a source before the book is published.\nReply with only JSON shaped as {\"overall\": string, \"working\": [string], \"attention\": [{\"where\": string, \"what\": string}], \"repetition\": [string], \"voice\": [string], \"verify\": [{\"claim\": string, \"why\": string}]}. Overall is two sentences at most.",
+};
+
+/* ---------- dictation ---------- */
+function wireDictation() {
+  try {
+    dict.onFinal(({ text }) => { const el = dictTarget && document.getElementById(dictTarget); if (!el || !text) return; el.value = (el.value ? el.value.replace(/\s*$/, " ") : "") + text.trim(); el.dispatchEvent(new Event("input", { bubbles: true })); });
+    dict.onState(({ state }) => { if (state === "idle") { dictTarget = null; document.querySelectorAll("[data-act=mic]").forEach(b => b.textContent = "Speak"); } });
+  } catch (e) { dict = null; }
+}
+const mic = id => dict ? `<button class="btn quiet small" data-act="mic" data-id="${id}">Speak</button>` : "";
+
+/* ---------- views ---------- */
+function render() {
+  const b = st.book;
+  $("#crumb").innerHTML = st.view === "book" && b ? `<button class="link" data-act="home">Your shelf</button> &nbsp;/&nbsp; ${esc(b.title)}` : st.view === "pile" ? `<button class="link" data-act="home">Your shelf</button> &nbsp;/&nbsp; Idea pile` : "";
+  setStatus(st.status, st.warn);
+  const app = $("#app");
+  if (!st.ready) { app.innerHTML = st.bootErr ? `<div class="box flag"><h3>Your shelf could not be opened</h3><p>Nothing is lost. Check your connection and try again.</p><div><button class="btn" data-act="reload">Try again</button></div></div>` : `<p class="busy">Opening your shelf</p>`; return; }
+  const ae = document.activeElement, keep = ae && ae.id && /TEXTAREA|INPUT/.test(ae.tagName) ? { id: ae.id, a: ae.selectionStart, z: ae.selectionEnd, top: ae.scrollTop, v: ae.value } : null;
+  app.innerHTML = st.view === "home" ? vHome() : st.view === "pile" ? vPile() : vBook();
+  if (keep && !st.ui.focus) { const el = document.getElementById(keep.id); if (el) { if (keep.id !== "draft" && el.value === "" && keep.v) el.value = keep.v; el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.a, keep.z); } catch (e) {} el.scrollTop = keep.top; } }
+  $("#fab").hidden = !(st.view === "book" && st.tab !== "brainstorm");
+  $("#sheet").hidden = !st.sheet;
+  if (st.ui.focus) { const f = st.ui.focus; st.ui.focus = null; const el = document.getElementById(f.id); if (el) { el.focus(); if (f.at != null) { el.setSelectionRange(f.at, f.at + f.len); const lh = 32, line = el.value.slice(0, f.at).split("\n").length; el.scrollTop = Math.max(0, line * lh - 120); el.scrollIntoView({ block: "center" }); } } }
+}
+const aiBox = (key, inner) => { const a = st.ai[key]; if (!a) return ""; if (a.busy) return `<div class="box help"><p class="busy">Thinking</p></div>`; if (a.err) return `<div class="box flag"><p>${esc(a.err)}</p></div>`; return a.data ? inner(a.data) : ""; };
+const list = (title, arr) => arr && arr.length ? `<div><h3>${title}</h3><ul class="plain">${arr.map(x => `<li>${esc(typeof x === "string" ? x : x.what ? (x.where ? x.where + ". " : "") + x.what : JSON.stringify(x))}</li>`).join("")}</ul></div>` : "";
+
+function vHome() {
+  const starters = st.starters.filter(s => s.key !== "voice" && !st.index.some(i => i.from === s.key));
+  return `
+  <h1>Your shelf</h1>
+  <p class="lede">Every book here is written in your own words. The studio asks, sorts, checks and offers ideas. You do the writing.</p>
+  <div class="row" style="margin:20px 0 26px"><button class="btn" data-act="pick">Start a new book</button><button class="btn ghost" data-act="pile">Open the idea pile${st.pile.length ? " (" + st.pile.length + ")" : ""}</button><button class="btn quiet" data-act="voice">My voice and rules</button></div>
+  ${st.ui.pick ? vPick() : ""}${st.ui.voice ? vVoice() : ""}
+  ${st.index.length ? `<h2 style="margin:10px 0 12px">Books in progress</h2><div class="grid">${st.index.map(i => `<button class="card pick" data-act="open" data-id="${i.id}"><span class="eyebrow">${esc(typeOf(i.type).name)}</span><h3>${esc(i.title)}</h3><small>${(i.words || 0).toLocaleString()} words. Last worked on ${when(i.updatedAt)}.</small></button>`).join("")}</div>` : ""}
+  ${starters.length ? `<h2 style="margin:30px 0 6px">Waiting to be started</h2><p class="hint" style="margin-bottom:12px">Books you have already described. Each opens with your own statements saved as notes.</p><div class="grid">${starters.map(s => `<button class="card pick" data-act="starter" data-id="${esc(s.key)}"><span class="eyebrow">${esc(typeOf(s.type).name)}</span><h3>${esc(s.title)}</h3><small>${esc(cut(s.subtitle || s.argument || "", 150))}</small></button>`).join("")}</div>` : ""}
+  ${!st.index.length && !starters.length ? `<div class="box"><h3>Nothing on the shelf yet</h3><p class="hint">Start a new book, or open the idea pile and put down whatever is in your head.</p></div>` : ""}`;
+}
+function vPick() {
+  return `<div class="box" style="margin-bottom:26px"><h2>What kind of book is it?</h2>
+  <label class="f">Working title<input type="text" id="new-title" placeholder="You can change this at any time"></label>
+  <div class="grid">${TYPES.map(t => `<button class="card pick" data-act="create" data-id="${t.id}"><h3>${esc(t.name)}</h3><small>${esc(t.blurb)}</small></button>`).join("")}</div>
+  <div><button class="link" data-act="pick">Close</button></div></div>`;
+}
+function vVoice() {
+  const s = st.settings;
+  return `<div class="box" style="margin-bottom:26px"><h2>My voice and rules</h2>
+  <label class="f">Author name, as it prints<input type="text" data-set="author" value="${esc(s.author)}"></label>
+  <label class="f">How I write and what I value<textarea data-set="voice" rows="9">${esc(s.voice)}</textarea></label>
+  <p class="hint">The studio reads this before it asks or suggests anything. Change it whenever your thinking changes.</p>
+  <h3>Words I want flagged</h3>
+  ${(s.custom || []).map((c, i) => `<div class="row"><span class="tag flag">${esc(c.word)}</span><span class="hint">${esc(c.why)}</span><button class="link" data-act="cdel" data-id="${i}">Remove</button></div>`).join("") || `<p class="hint">None added yet. Your standing rules are already built in.</p>`}
+  <div class="row"><input type="text" id="c-word" placeholder="Word or phrase" style="max-width:220px"><input type="text" id="c-why" placeholder="Why it is flagged" style="max-width:360px"><button class="btn small" data-act="cadd">Add</button></div>
+  <div><button class="link" data-act="voice">Close</button></div></div>`;
+}
+
+function vBrain(key) {
+  const notes = curNotes(), mine = notes.filter(n => n.by === "me"), q = st.ai[key + "q"], qd = q && q.data;
+  const qcard = aiBox(key + "q", d => `<div class="box help"><span class="eyebrow">One question</span><p class="q">${esc(d.question)}</p>${d.why ? `<p class="hint">${esc(d.why)}</p>` : ""}
+    <div class="opts">${(d.options || []).map((o, i) => `<button class="opt" data-act="choose" data-key="${key}" data-id="${i}" aria-pressed="${st.ui.choice === i}"><b>${"ABCDEF"[i]}</b><span>${esc(o)}</span></button>`).join("")}</div>
+    <label class="f">Or say it in your own words<textarea id="q-own" rows="3">${esc(st.ui.own || "")}</textarea></label>
+    <div class="row">${mic("q-own")}<button class="btn" data-act="answer" data-key="${key}">Save my answer</button><button class="btn quiet" data-act="askq" data-key="${key}">Ask a different one</button></div></div>`);
+  return `<div class="two">
+  <div class="stack">
+    <div class="box"><span class="eyebrow">Put it down</span><h3>Whatever is in your head</h3>
+      <textarea class="dump" id="dump" placeholder="A thought, a memory, a list, a paragraph from somewhere you wrote before. No order needed.">${esc(st.ui.dump || "")}</textarea>
+      <div class="row">${mic("dump")}<button class="btn" data-act="dump" data-key="${key}">Add to my notes</button></div></div>
+    <div class="row"><h3 style="flex:1">My notes</h3><span class="meta">${mine.length} in your words, ${notes.length - mine.length} from the studio</span></div>
+    ${notes.length ? notes.map(n => `<div class="note ${n.by === "me" ? "" : "studio"}"><p data-note="${n.id}">${esc(n.text)}</p><div class="row"><span class="tag ${n.by === "me" ? "mine" : ""}">${n.by === "me" ? "Your words" : "From the studio"}</span><span class="meta">${when(n.at)}${n.from ? ". " + esc(n.from) : ""}</span>${st.book ? `<button class="link" data-act="tosec" data-id="${n.id}">Use in a section</button>` : ""}${n.by === "me" ? `<button class="link" data-act="lookup" data-id="${n.id}">Look this up</button>` : ""}<button class="link" data-act="ndel" data-id="${n.id}">Remove</button></div>
+      ${st.ui.tosec === n.id ? `<div class="row">${st.book.sections.map(s => `<button class="btn quiet small" data-act="tosecgo" data-id="${n.id}" data-sec="${s.id}">${esc(s.title)}</button>`).join("")}</div>` : ""}${lookBox(n)}</div>`).join("") : `<p class="hint">Nothing here yet.</p>`}
+  </div>
+  <div class="stack">
+    <div class="box"><span class="eyebrow">Let the studio ask</span><h3>One question at a time</h3><p class="hint">Pick a choice or answer your own way. Each answer joins your notes.</p>
+      <div class="row"><button class="btn" data-act="askq" data-key="${key}">Ask me a question</button></div></div>
+    ${qcard}
+    <div class="box"><span class="eyebrow">Make sense of it</span>
+      <div class="row"><button class="btn ghost" data-act="sort" data-key="${key}">Sort my notes</button><button class="btn ghost" data-act="sparks" data-key="${key}">Give me ideas</button>${st.book ? "" : `<button class="btn ghost" data-act="find">Find the book in my pile</button>`}</div></div>
+    ${aiBox(key + "sort", d => `<div class="box help"><span class="eyebrow">How your notes group</span>${d.strongest ? `<p>${esc(d.strongest)}</p>` : ""}${(d.themes || []).map((t, i) => themeBox(t, i, key)).join("")}${list("Missing", d.missing)}</div>`)}
+    ${aiBox(key + "sparks", d => `<div class="box help"><span class="eyebrow">Ideas to react to</span><p class="hint">Nothing here goes in your book. Keep what stirs something and answer it in your own words.</p>${[["Titles", d.titles], ["Angles", d.angles], ["Ways to structure it", d.structures], ["Questions for yourself", d.questions]].map(([h, a]) => a && a.length ? `<div><h3>${h}</h3>${a.map(x => `<div class="row" style="padding:3px 0"><span style="flex:1">${esc(x)}</span><button class="link" data-act="keep" data-text="${esc(x)}">Keep</button></div>`).join("")}</div>` : "").join("")}</div>`)}
+    ${aiBox("find", d => `<div class="box help"><span class="eyebrow">Books in your pile</span>${(d.books || []).map((x, i) => `<div class="stack" style="gap:6px"><h3>${esc(x.title)}</h3><p class="hint">${esc(typeOf(x.type).name)}. ${esc(x.why)}</p><div><button class="btn small" data-act="frompile" data-id="${i}">Start this book with those notes</button></div></div>`).join("<hr>")}</div>`)}
+  </div></div>`;
+}
+function themeBox(t, i, key) {
+  const live = curNotes().filter(n => (t.ids || []).includes(n.id)), fit = normT(t.fits);
+  const acts = t.done ? `<p class="hint"><b>${esc(t.done)}</b></p>` : !live.length ? "" : st.book
+    ? `<div class="row"><span class="hint">Add your words from these notes to</span>${st.book.sections.map(s => `<button class="btn ${fit && fit.includes(normT(s.title)) ? "" : "quiet"} small" data-act="themesec" data-key="${key}" data-id="${i}" data-sec="${s.id}">${esc(s.title)}</button>`).join("")}</div>`
+    : st.index.length ? `<div class="row"><span class="hint">Move these notes to</span>${st.index.map(b => `<button class="btn quiet small" data-act="themebook" data-key="${key}" data-id="${i}" data-book="${b.id}">${esc(b.title)}</button>`).join("")}</div>` : "";
+  return `<div class="stack" style="gap:6px"><h3>${esc(t.name)}</h3><p class="hint">${(t.notes || []).length} notes${t.fits ? ". Fits " + esc(t.fits) : ""}</p>${acts}</div>`;
+}
+function vPile() { return `<h1>Idea pile</h1><p class="lede">Ideas that have no book yet. Put them down here. When a book shows itself, start it from the pile.</p><div style="height:22px"></div>${vBrain("p")}`; }
+
+function vBook() {
+  const b = st.book, tabs = [["brainstorm", "Brainstorm"], ["frame", "Framework"], ["write", "Write"], ["review", "Review"], ["compile", "Compile"], ["tree", "Trajectory"], ["mock", "Mock-up"], ["record", "Authorship"]];
+  return `<span class="eyebrow">${esc(typeOf(b.type).name)}</span><h1>${esc(b.title)}</h1>${b.subtitle ? `<p class="lede">${esc(b.subtitle)}</p>` : ""}
+  <div class="row" style="margin-top:12px"><button class="btn quiet small" data-act="share">Share with chat</button><span class="hint">${esc(st.shared || "Sends a copy of this book to your chat so it can be read there. Only you can open it.")}</span></div>
+  <div class="tabs" role="tablist">${tabs.map(([id, n]) => `<button class="tab" role="tab" data-act="tab" data-id="${id}" aria-selected="${st.tab === id}">${n}</button>`).join("")}</div>
+  ${{ brainstorm: () => vBrain("b"), frame: vFrame, write: vWrite, review: vReview, compile: vCompile, tree: vTree, mock: vMock, record: vRecord }[st.tab]()}`;
+}
+function vFrame() {
+  const b = st.book, t = typeOf(b.type), f = (k, label, ph, rows) => `<label class="f">${label}<textarea data-book="${k}" rows="${rows || 2}" placeholder="${esc(ph)}">${esc(b[k])}</textarea></label>`;
+  return `<div class="two">
+  <div class="stack">
+    <div class="box"><span class="eyebrow">The frame</span>
+      <label class="f">Title<input type="text" data-book="title" value="${esc(b.title)}"></label>
+      ${f("subtitle", "Subtitle", "")}
+      ${f("argument", "What holds the whole book together", t.frame[0], 3)}
+      ${f("reader", "Who it is for", t.frame[2])}
+      ${f("promise", "What a reader leaves with", t.frame[3])}
+      ${f("format", "Form and length", "Size, photos, how many pages, how it feels in the hand")}
+      <label class="f">Rules to check my writing against<select data-book="rules">${RULE_SETS.map(r => `<option value="${r.id}" ${b.rules === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>
+    </div>
+    <div class="box"><span class="eyebrow">Sharpen it</span><p class="hint">The studio finds the weakest part of the frame and asks about it.</p><div class="row"><button class="btn" data-act="hone">Ask me what is unclear</button></div></div>
+    ${aiBox("hone", d => `<div class="box help"><p class="q">${esc(d.question)}</p>${d.why ? `<p class="hint">${esc(d.why)}</p>` : ""}<div class="opts">${(d.options || []).map((o, i) => `<button class="opt" data-act="choose" data-id="${i}" aria-pressed="${st.ui.choice === i}"><b>${"ABCDEF"[i]}</b><span>${esc(o)}</span></button>`).join("")}</div><label class="f">Or say it in your own words<textarea id="q-own" rows="3">${esc(st.ui.own || "")}</textarea></label><div class="row">${mic("q-own")}<button class="btn" data-act="honeans">Save my answer</button><button class="btn quiet" data-act="hone">Ask a different one</button></div><p class="hint">Your answer joins your notes. Words you type yourself can also go straight into the frame.</p></div>`)}
+  </div>
+  <div class="stack">
+    <div class="row"><h2 style="flex:1">Sections</h2><button class="btn ghost small" data-act="sadd">Add a section</button></div>
+    ${b.sections.map((s, i) => `<div class="box"><div class="row"><span class="num" style="font-size:20px">${i + 1}</span><input type="text" data-sec="${s.id}" data-k="title" value="${esc(s.title)}" style="flex:1;font-weight:600"></div>
+      <label class="f">What this section is for<textarea data-sec="${s.id}" data-k="purpose" rows="2">${esc(s.purpose)}</textarea></label>
+      <label class="f">Questions that draw out my words, one per line<textarea data-sec="${s.id}" data-k="questions" rows="${Math.max(3, s.questions.length)}">${esc(s.questions.join("\n"))}</textarea></label>
+      <div class="row"><span class="meta" style="flex:1">${words((st.secs[s.id] || {}).text).toLocaleString()} words written</span><button class="link" data-act="sup" data-id="${s.id}">Move up</button><button class="link" data-act="sdown" data-id="${s.id}">Move down</button><button class="link" data-act="sdup" data-id="${s.id}">Copy this pattern</button><button class="link" data-act="sdel" data-id="${s.id}">Remove</button></div>
+      ${st.ui.sdel === s.id ? `<div class="box flag"><p>Remove this section${words((st.secs[s.id] || {}).text) ? " and the " + words(st.secs[s.id].text) + " words in it" : ""}?</p><div class="row"><button class="btn danger small" data-act="sdelgo" data-id="${s.id}">Remove it</button><button class="btn quiet small" data-act="sdel" data-id="">Keep it</button></div></div>` : ""}</div>`).join("")}
+    <div class="box"><span class="eyebrow">Build or test the framework</span><div class="row"><button class="btn ghost" data-act="fw">Suggest two frameworks</button><button class="btn ghost" data-act="vet">Vet this framework</button></div><p class="hint">Suggestions come from your notes and frame. Sections that hold your words are always kept.</p></div>
+    ${aiBox("fw", d => `<div class="box help"><span class="eyebrow">Two ways to build it</span>${(d.options || []).map((o, i) => `<div class="stack" style="gap:6px"><h3>${esc(o.name)}</h3><p class="hint">${esc(o.why)}</p><ul class="plain">${(o.sections || []).map(x => `<li><b>${esc(x.title)}.</b> ${esc(x.purpose)}</li>`).join("")}</ul><div><button class="btn small" data-act="fwuse" data-id="${i}">Use this framework</button></div></div>`).join("<hr>")}</div>`)}
+    ${aiBox("vet", d => `<div class="box help"><span class="eyebrow">An editor's read of the framework</span>${list("What holds", d.holds)}${list("Gaps", d.gaps)}${list("Overlap", d.overlap)}${list("Where a reader may stop", d.reader)}${d.next ? `<div><h3>Do this next</h3><p>${esc(d.next)}</p></div>` : ""}</div>`)}
+  </div></div>`;
+}
+function vWrite() {
+  const b = st.book, s = b.sections.find(x => x.id === st.curSec) || b.sections[0]; if (!s) return `<p class="hint">Add a section on the Framework tab first.</p>`;
+  const d = st.secs[s.id], ans = d.answers || [], fs = check(d.text, b.rules, st.settings.custom), k = "sq" + s.id, qd = st.ai[k] && st.ai[k].data, qtext = st.ui.q || (qd && qd.question) || s.questions[(ans.length) % Math.max(1, s.questions.length)] || "What belongs in this section?";
+  return `<div class="side">
+  <div class="secs">${b.sections.map((x, i) => `<button class="sec" data-act="sec" data-id="${x.id}" aria-current="${x.id === s.id}"><span>${i + 1}. ${esc(x.title)}</span><small>${words((st.secs[x.id] || {}).text).toLocaleString()} words</small></button>`).join("")}</div>
+  <div class="stack">
+    <div><h2>${esc(s.title)}</h2><p class="lede">${esc(s.purpose)}</p></div>
+    <div class="box help"><span class="eyebrow">Answer in your own words</span><p class="q">${esc(qtext)}</p>
+      ${qd && qd.ways && !st.ui.q ? `<p class="hint">Ways in. ${qd.ways.map(esc).join(" &nbsp;/&nbsp; ")}</p>` : ""}
+      ${st.ai[k] && st.ai[k].busy ? `<p class="busy">Thinking</p>` : ""}${st.ai[k] && st.ai[k].err ? `<p class="hint">${esc(st.ai[k].err)}</p>` : ""}
+      <textarea id="ans" rows="5" placeholder="Say it the way you would say it to a colleague you respect.">${esc(st.ui.ans || "")}</textarea>
+      <div class="row">${mic("ans")}<button class="btn" data-act="ansave" data-q="${esc(qtext)}">Save and add to my draft</button><button class="btn quiet" data-act="qnext">Next question</button><button class="btn quiet" data-act="secq">Ask me something new</button></div>
+      ${s.questions.length ? `<details><summary class="hint">All questions for this section</summary><div class="stack" style="gap:4px;margin-top:8px">${s.questions.map(x => `<button class="link" style="text-align:left" data-act="qpick" data-q="${esc(x)}">${esc(x)}</button>`).join("")}</div></details>` : ""}</div>
+    ${d.conflict ? `<div class="box flag"><span class="eyebrow">Changed in two places</span><p class="hint">This part was changed somewhere else while you were writing here. Your version is in the draft. The other version is kept below so nothing is lost. Copy what you need from it, then remove it.</p><div class="manu" style="font-size:16px">${esc(d.conflict.text)}</div><div><button class="btn quiet small" data-act="conflictdone">I have what I need. Remove the other version</button></div></div>` : ""}
+    <div class="row"><h3 style="flex:1">My draft</h3><span class="meta" id="wc">${words(d.text).toLocaleString()} words</span></div>
+    <textarea class="words" id="draft" data-draft="${s.id}" placeholder="Your words go here. Type, speak, or answer the questions and they collect here.">${esc(d.text)}</textarea>
+    <div class="row">${mic("draft")}<button class="btn ghost" data-act="edits">Suggest small edits</button>${ans.length > 1 ? `<button class="btn ghost" data-act="arrange">Arrange my answers</button>` : ""}<button class="btn quiet" data-act="bring">Bring in writing I already have</button></div>
+    ${st.ui.bring ? `<div class="box"><h3>Bring in your own writing</h3><p class="hint">Paste something you wrote yourself. It is added to this draft and noted in your authorship record.</p><textarea id="bring" rows="6"></textarea><label class="f">Where it is from<input type="text" id="bring-src" placeholder="A paper, a newsletter, a training, an email"></label><div class="row"><button class="btn" data-act="bringgo">Add it to my draft</button><button class="btn quiet" data-act="bring">Close</button></div></div>` : ""}
+    ${aiBox("arr" + s.id, x => `<div class="box help"><span class="eyebrow">Your answers, arranged</span><p class="hint">Every sentence is yours. Words the studio added to join them are underlined.</p><div class="manu">${esc(x.draft || "").replace(/\[\[(.+?)\]\]/g, "<ins>$1</ins>")}</div><div class="row"><button class="btn" data-act="arruse">Put this in my draft</button><button class="btn quiet" data-act="clear" data-key="arr${s.id}">Leave it</button></div></div>`)}
+    ${aiBox("ed" + s.id, x => { const e = (x.edits || []).filter(y => y.original && d.text.includes(y.original)); return `<div class="box help"><span class="eyebrow">Small edits to consider</span>${e.length ? e.map((y, i) => `<div class="finding"><p><del>${esc(y.original)}</del></p><p><ins>${esc(y.suggestion)}</ins></p><p class="hint">${esc(y.reason)}</p><div class="row"><button class="btn small" data-act="eduse" data-o="${esc(y.original)}" data-s="${esc(y.suggestion)}">Accept</button><button class="btn quiet small" data-act="edkeep" data-o="${esc(y.original)}">Keep mine</button></div></div>`).join("") : `<p>No edits to suggest.</p>`}</div>`; })}
+    <div class="box ${fs.length ? "flag" : ""}"><span class="eyebrow">Checked against your rules</span>${fs.length ? fs.slice(0, 40).map(f => `<div class="finding"><q>${snip(d.text, f)}</q><p class="hint"><b>${esc(f.rule.label)}.</b> ${esc(f.rule.why)}</p><div><button class="link" data-act="goto" data-sec="${s.id}" data-at="${f.at}" data-len="${f.len}">Show me</button></div></div>`).join("") : `<p class="hint">${words(d.text) ? "Nothing flagged in this section." : "Your writing is checked here as you go."}</p>`}</div>
+    ${ans.length ? `<details><summary><b>My answers in this section</b> (${ans.length})</summary><div class="stack" style="margin-top:10px">${ans.map((a, i) => `<div class="note"><p class="hint">${esc(a.q)}</p><p>${esc(a.a)}</p></div>`).join("")}</div></details>` : ""}
+  </div></div>`;
+}
+function vReview() {
+  const b = st.book, all = b.sections.map(s => ({ s, fs: check((st.secs[s.id] || {}).text || "", b.rules, st.settings.custom) })).filter(x => x.fs.length), n = all.reduce((a, x) => a + x.fs.length, 0);
+  return `<div class="two">
+  <div class="stack"><div><h2>Against your rules</h2><p class="lede">${n ? n + " places to look at across " + all.length + " sections." : "Nothing flagged in the whole manuscript."} Words inside quotation marks are left alone, since they belong to someone else.</p></div>
+    ${all.map(({ s, fs }) => `<div class="box"><h3>${esc(s.title)}</h3>${fs.slice(0, 25).map(f => `<div class="finding"><q>${snip(st.secs[s.id].text, f)}</q><p class="hint"><b>${esc(f.rule.label)}.</b> ${esc(f.rule.why)}</p><div><button class="link" data-act="goto" data-sec="${s.id}" data-at="${f.at}" data-len="${f.len}">Go to it</button></div></div>`).join("")}${fs.length > 25 ? `<p class="hint">${fs.length - 25} more in this section.</p>` : ""}</div>`).join("")}
+  </div>
+  <div class="stack"><div><h2>An editor's read</h2><p class="lede">The studio reads the whole manuscript and says what works, what needs attention and what needs a source. It cannot look anything up.</p></div>
+    <div class="row"><button class="btn" data-act="editor" ${totalWords() < 60 ? "disabled" : ""}>Read my manuscript</button>${totalWords() < 60 ? `<span class="hint">Write a little first.</span>` : ""}</div>
+    ${aiBox("editor", d => `<div class="box help">${d.overall ? `<p class="q">${esc(d.overall)}</p>` : ""}${list("Working", d.working)}${list("Needs attention", d.attention)}${list("Repeats", d.repetition)}${list("Voice", d.voice)}${d.verify && d.verify.length ? `<div><h3>Needs a source</h3>${d.verify.map(v => `<div class="row" style="padding:4px 0"><span style="flex:1">${esc(v.claim)} <span class="hint">${esc(v.why || "")}</span></span><button class="link" data-act="factadd" data-text="${esc(v.claim)}">Add to my list</button></div>`).join("")}</div>` : ""}</div>`)}
+    <div class="box"><span class="eyebrow">Facts to verify before publishing</span>
+      ${b.facts.length ? b.facts.map(f => `<div class="finding"><label class="row" style="align-items:flex-start"><input type="checkbox" data-act="factdone" data-id="${f.id}" ${f.done ? "checked" : ""} style="margin-top:5px"><span style="flex:1">${esc(f.claim)}</span></label><input type="text" data-fact="${f.id}" value="${esc(f.source || "")}" placeholder="Source, with a link if there is one"><div><button class="link" data-act="factdel" data-id="${f.id}">Remove</button></div></div>`).join("") : `<p class="hint">Nothing listed yet.</p>`}
+      <div class="row"><input type="text" id="fact-new" placeholder="A statement that needs a source" style="flex:1"><button class="btn small" data-act="factnew">Add</button></div></div>
+  </div></div>`;
+}
+function manuscript() { const b = st.book; return "# " + b.title + "\n" + (b.subtitle ? "\n" + b.subtitle + "\n" : "") + (st.settings.author ? "\n" + st.settings.author + "\n" : "") + b.sections.filter(s => (st.secs[s.id].text || "").trim()).map(s => "\n\n## " + s.title + "\n\n" + st.secs[s.id].text.trim()).join("") + "\n"; }
+function vCompile() {
+  const b = st.book, done = b.sections.filter(s => words(st.secs[s.id].text)), open = b.facts.filter(f => !f.done).length;
+  return `<div class="row" style="gap:34px;margin-bottom:20px"><div><div class="num">${totalWords().toLocaleString()}</div><div class="meta">words</div></div><div><div class="num">${done.length} of ${b.sections.length}</div><div class="meta">sections with writing</div></div><div><div class="num">${open}</div><div class="meta">facts still to verify</div></div></div>
+  <div class="row" style="margin-bottom:24px"><button class="btn" data-act="copy">Copy the whole manuscript</button>${downloads ? `<button class="btn ghost" data-act="dl" data-id="md">Save as a text file</button><button class="btn ghost" data-act="dl" data-id="html">Save as a page to print</button>` : ""}<span class="hint" id="copied"></span></div>
+  <div class="manu"><h1>${esc(b.title)}</h1>${b.subtitle ? `<p>${esc(b.subtitle)}</p>` : ""}${st.settings.author ? `<p class="meta" style="font-size:16px">${esc(st.settings.author)}</p>` : ""}${done.length ? done.map(s => `<h2>${esc(s.title)}</h2>${esc(st.secs[s.id].text.trim())}`).join("") : `<p class="hint" style="font-family:var(--body);font-size:15px;margin-top:20px">Sections appear here in order as you write them.</p>`}</div>`;
+}
+
+/* ---------- trajectory: threads, plans, lens and projects from TREE, read into tree_<book id> ---------- */
+async function loadTree() { const id = st.book && st.book.id; if (!id) return; const from = (st.index.find(x => x.id === id) || {}).from, t = (await getSoft("tree_" + id)) || (from ? await getSoft("tree_" + from) : null); if (!st.book || st.book.id !== id) return; st.tree = t || null; st.treeFor = id; if (st.tab === "tree") render();
+  const es = await essaysDoc(id); if (!st.book || st.book.id !== id) return; st.essays = (es && es.essays) || [];
+  const keys = [], add = k => { if (k && !(k in st.photos)) { st.photos[k] = ""; keys.push(k); } };
+  if (t) ["threads", "found", "arcs"].forEach(g => (t[g] || []).forEach(l => (l.steps || []).forEach(x => add(x.k))));
+  if (t) (t.sections || []).forEach(sx => (sx.lines || []).forEach(l => (l.steps || []).forEach(x => add(x.k))));
+  st.essays.forEach(e => add((e.photos || [])[0]));
+  for (let i = 0; i < keys.length; i += 6) { if (!st.book || st.book.id !== id) return; await Promise.all(keys.slice(i, i + 6).map(async k => { const d = await getSoft("photo_" + k); if (d && d.data) st.photos[k] = d.data; else delete st.photos[k]; })); if (st.book && st.book.id === id && st.tab === "tree") { const open = [...document.querySelectorAll("details.line")].map(x => x.open), y = window.scrollY; render(); document.querySelectorAll("details.line").forEach((x, j) => x.open = !!open[j]); window.scrollTo(0, y); } }
+}
+const wkd = s => { const d = new Date(String(s || "") + "T12:00:00"); return isNaN(d) ? String(s || "") : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
+function lineBox(l, open) {
+  const steps = l.steps || [], key = x => x.week || x.date || "", groups = []; steps.forEach(x => { const g = groups[groups.length - 1]; if (g && g.k === key(x)) g.items.push(x); else groups.push({ k: key(x), items: [x] }); });
+  const langs = l.languages || l.kinds || [], first = steps[0] && key(steps[0]), last = steps.length && key(steps[steps.length - 1]);
+  return `<details class="line" ${open ? "open" : ""}><summary>${esc(l.name)}<small>${[l.cls, first ? wkd(first) + " to " + wkd(last) : "", first ? steps.length + " steps" : "", l.status].filter(Boolean).map(esc).join(". ")}</small></summary>
+    <div class="stack">${l.question ? `<p class="q" style="font-size:18px">${esc(l.question)}</p>` : ""}
+    ${langs.length ? `<div class="langs"><span>Moved through</span>${langs.map((x, i) => `${i ? "<span>then</span>" : ""}<span class="tag mine">${esc(x)}</span>`).join("")}</div>` : ""}
+    <div class="tl">${groups.map(g => `<div>${g.k ? `<p class="wk">${esc(wkd(g.k))}</p>` : ""}${g.items.map(x => `<p>${esc(x.text || x.why || "")} ${x.lang || x.kind ? `<span class="tag">${esc(x.lang || x.kind)}</span>` : ""}</p>${x.k && st.photos[x.k] ? `<img class="tph" src="${esc(st.photos[x.k])}" alt="">` : ""}`).join("")}</div>`).join("")}</div>
+    ${(st.essays || []).filter(e => (e.lines || []).includes(l.name)).length ? `<div><p class="wk">Photo essays on this line</p><div class="row">${st.essays.filter(e => (e.lines || []).includes(l.name)).map(e => `<div class="pcard">${st.photos[(e.photos || [])[0]] ? `<img src="${esc(st.photos[e.photos[0]])}" alt="">` : ""}<span>${esc(e.title)}</span></div>`).join("")}</div></div>` : ""}
+    ${l.notes ? `<div class="note"><p class="hint">From the thread's notes</p><p>${esc(l.notes)}</p></div>` : ""}
+    ${(l.crosses || []).length ? `<div><p class="wk">Crosses with</p>${l.crosses.map(c => `<p><b>${esc(c.to)}.</b> ${esc(c.note)}</p>`).join("")}</div>` : ""}</div></details>`;
+}
+function vTree() {
+  if (st.treeFor !== st.book.id) return `<p class="busy">Opening what TREE holds</p>`;
+  const t = st.tree; if (!t) return `<div class="box"><h3>Nothing brought in from TREE yet</h3><p class="hint">When threads, plans and lens passages are read for this book, they show here as lines through time.</p></div>`;
+  const sec = (h, sub, body) => body ? `<div class="stack" style="margin-bottom:30px"><div><h2>${h}</h2><p class="lede">${sub}</p></div>${body}</div>` : "";
+  const th = t.threads || [], fd = t.found || [], ar = t.arcs || [], pr = t.projects || [];
+  return `${th.length + fd.length + ar.length ? `<div class="row" style="gap:34px;margin-bottom:8px"><div><div class="num">${th.length}</div><div class="meta">threads</div></div><div><div class="num">${fd.length}</div><div class="meta">lines found in plans</div></div><div><div class="num">${ar.length}</div><div class="meta">lines under the lens</div></div><div><div class="num">${pr.length}</div><div class="meta">projects</div></div></div>` : ""}
+  <p class="hint" style="margin-bottom:24px">${t.note ? esc(t.note) : "Everything here is copied from our records in TREE" + (t.readAt ? ", read " + when(t.readAt) : "") + ". The words are the educators' own. Open a line to follow it week by week."}</p>
+  ${(t.sections || []).map(sx => sec(esc(sx.title), esc(sx.sub || ""), (sx.lines || []).map(l => lineBox(l)).join(""))).join("")}
+  ${sec("Threads the team is following", "Each thread with its question, the languages it moved through, and its evidence by week.", th.map((l, i) => lineBox(l, i === 0)).join(""))}
+  ${sec("Found in the weekly plans", "Ideas that run across three weeks or more in the curriculum plans and have no thread yet.", fd.map(l => lineBox(l)).join(""))}
+  ${sec("Under the lens" + (t.lens ? ", " + esc(t.lens) : ""), "Passages TREE kept under this lens, gathered by the idea or routine they belong to. Each line gives TREE's reason for keeping it.", ar.map(l => lineBox(l)).join(""))}
+  ${sec("Projects", "What we wrote about each project, with our earlier thinking kept beside it.", pr.map(p => `<details class="line"><summary>${esc(p.name)}<small>${esc(p.status || "")}</small></summary><div class="stack">${[["What we saw", p.experience], ["What may be underneath", p.underneath], ["Our intent", p.intent], ["How it returns to the children", p.returns]].map(([h, v]) => v ? `<div><p class="wk">${h}</p><p>${esc(v)}</p></div>` : "").join("")}${(p.earlier || []).map(e => `<div class="note studio"><p class="hint">Earlier thinking</p><p>${esc(e.text)}</p></div>`).join("")}</div></details>`).join(""))}
+  ${sec("Children doing it their own way", "Passages where a child declines, runs, insists or goes against the plan, and what the adult noticed.", (t.takes || []).length ? `<details class="line"><summary>${t.takes.length} passages<small>From the lens</small></summary><div class="tl">${t.takes.map(x => `<div><p class="wk">${esc(wkd(x.date))}${x.cls ? ". " + esc(x.cls) : ""}</p><p>${esc(x.why)}</p></div>`).join("")}</div></details>` : "")}
+  ${sec("From the weekly plans, on agency", "The educators' own words.", (t.agency || []).length ? `<details class="line"><summary>${t.agency.length} passages<small>Children having agency, taking it, and the adult's part</small></summary><div class="tl">${t.agency.map(x => `<div><p class="wk">${esc(wkd(x.week))}${x.cls ? ". " + esc(x.cls) : ""}</p><p>${esc(x.text)} <span class="tag">${esc(x.kind === "has" ? "has it" : x.kind === "takes" ? "takes it" : "the adult's part")}</span></p></div>`).join("")}</div></details>` : "")}`;
+}
+/* ---------- mock-up: the book as open spreads. her words and the photo essays, read live ---------- */
+const normT = t => String(t || "").toLowerCase().replace(/^chapter\s*\d+\.?\s*/, "").trim();
+function chunkText(text, first, rest) {
+  const parts = String(text || "").trim().match(/[^.?!\n]+[.?!]*[ \t]*|\n+/g) || [], out = []; let cur = "";
+  for (const p of parts) { const lim = out.length ? rest : first; if (cur.trim() && cur.length + p.length > lim) { out.push(cur.trim()); cur = ""; } cur += p; }
+  if (cur.trim()) out.push(cur.trim()); return out;
+}
+async function essaysDoc(id) { const from = (st.index.find(x => x.id === id) || {}).from; const d = (await getSoft("essays_" + id)) || (from ? await getSoft("essays_" + from) : null); if (st.book && st.book.id === id) { st.mockGroups = (d && d.groups) || null; if (st.partsFor !== id) { st.partsFor = id; st.mockPart = {}; } } return d; }
+async function loadPart(g) {
+  const id = st.book && st.book.id; st.partBusy = st.partBusy || {}; if (!id || !g || st.mockPart[g.part] || st.partBusy[g.part]) return; st.partBusy[g.part] = 1;
+  const d = await getSoft(g.part); delete st.partBusy[g.part]; if (!d) return; if (!st.book || st.book.id !== id) return; st.mockPart[g.part] = (d && d.essays) || [];
+  const keys = []; st.mockPart[g.part].forEach(e => (e.photos || []).forEach(p => { if (p.k && !(p.k in st.photos)) { st.photos[p.k] = ""; keys.push(p.k); } }));
+  if (st.tab === "mock") render();
+  for (let i = 0; i < keys.length; i += 6) { if (!st.book || st.book.id !== id) return; await Promise.all(keys.slice(i, i + 6).map(async k => { const x = await getSoft("photo_" + k); if (x && x.data) st.photos[k] = x.data; else delete st.photos[k]; })); if (st.book && st.book.id === id && st.tab === "mock") { const y = window.scrollY; render(); window.scrollTo(0, y); } }
+}
+async function loadMock() {
+  const id = st.book && st.book.id; if (!id) return;
+  const es = await essaysDoc(id); if (!st.book || st.book.id !== id) return;
+  st.essays = (es && es.essays) || [];
+  const keys = []; st.essays.forEach(e => (e.photos || []).forEach(k => { if (!(k in st.photos)) { st.photos[k] = ""; keys.push(k); } }));
+  if (st.tab === "mock") render();
+  for (let i = 0; i < keys.length; i += 6) {
+    if (!st.book || st.book.id !== id || st.tab !== "mock") { keys.slice(i).forEach(k => delete st.photos[k]); return; }
+    await Promise.all(keys.slice(i, i + 6).map(async k => { const d = await getSoft("photo_" + k); if (d && d.data) st.photos[k] = d.data; else delete st.photos[k]; }));
+    if (st.book && st.book.id === id && st.tab === "mock") { const y = window.scrollY; render(); window.scrollTo(0, y); }
+  }
+}
+function vMock() {
+  const b = st.book, who = st.settings.author, essays = st.essays || [], used = new Set(); let folio = 0, chap = 0;
+  const photo = (k, label) => { const src = k && st.photos[k]; return src ? `<div class="ph has"><img loading="lazy" decoding="async" src="${esc(src)}" alt="${esc(label)}"></div>` : `<div class="ph"><span>Photo space<br>${esc(label)}</span></div>`; };
+  const pg = (inner, cls, bare) => `<div class="pg ${cls || ""}"><div>${inner}</div>${bare ? "" : `<span class="pf">${++folio}</span>`}</div>`;
+  const spread = (label, pages) => `<p class="mlabel">${esc(label)}</p><div class="spread ${pages.length === 1 ? "single" : ""}">${pages.join("")}</div>`;
+  const blank = () => pg("", "", false);
+  const out = [], firstPhoto = (essays.find(e => (e.photos || []).some(k => st.photos[k])) || {}).photos;
+  out.push(spread("Cover", [pg(`${photo(firstPhoto && firstPhoto.find(k => st.photos[k]), "Cover photo")}<div style="padding:7cqw 9cqw 9cqw;display:flex;flex-direction:column;gap:2.4cqw"><p class="pt">${esc(b.title)}</p>${b.subtitle ? `<p class="pq">${esc(b.subtitle)}</p>` : ""}${who ? `<p class="pm">${esc(who)}</p>` : ""}</div>`, "bleed", true)]));
+  const essaySpreads = e => {
+    const ks = e.photos || [], line = [e.dates, e.cls].filter(Boolean).join(", "), steps = e.steps || [];
+    const gap = (a, b) => { const d = Math.round((b - a) / 864e5); return d <= 0 ? "The same day" : d === 1 ? "The next day" : d < 14 ? d + " days later" : Math.round(d / 7) + " weeks later"; };
+    if (steps.length) { out.push(spread("Photo essay. " + e.title, [
+      pg(photo(steps[steps.length - 1].k, e.title), "bleed"),
+      pg(`<span class="pe">Photo essay</span><p class="pt sm">${esc(e.title)}</p>${line ? `<p class="pm">${esc(line)}</p>` : ""}<div class="steps">${steps.map((s, i) => `<div class="step">${photo(s.k, s.date)}<div><p class="sd">${esc(s.date)}${i ? `<span>${gap(steps[i - 1].at, s.at)}</span>` : ""}</p>${s.words ? `<p class="sw">${esc(s.words)}</p>` : ""}</div></div>`).join("")}</div><span class="spacer"></span><p class="pm">The educators' words, from our records</p>`),
+    ])); return; }
+    out.push(spread((e.label || "Photo essay") + ". " + e.title, [
+      pg(photo(ks[0], e.title), "bleed"),
+      pg(`<span class="pe">${esc(e.label || "Photo essay")}</span><p class="pt sm">${esc(e.title)}</p>${line && !e.label ? `<p class="pm">${esc(line)}</p>` : ""}${e.words ? `<p class="pq">${esc(e.words)}</p>` : ""}${(e.list || []).length ? `<ul class="plain" style="font-size:2.8cqw;line-height:1.45;gap:1.6cqw">${e.list.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${e.words ? `<p class="pm">${esc(e.credit || "The educator's words, from our records")}</p>` : ""}<span class="spacer"></span><div class="phrow">${photo(ks[1], "Second photo")}${photo(ks[2], "Third photo")}</div>`),
+    ]));
+  };
+  b.sections.forEach(s => {
+    const text = ((st.secs[s.id] || {}).text || "").trim(), plain = /^(opening|closing|introduction|author|how to|why i)/i.test(s.title), eye = plain ? "" : "Chapter " + (++chap);
+    const parts = chunkText(text, 900, 1150);
+    const opener = pg(`<span class="spacer"></span>${eye ? `<span class="pe">${eye}</span>` : ""}<p class="pt">${esc(s.title)}</p>${s.purpose ? `<p class="pm">${esc(s.purpose)}</p>` : ""}`);
+    const first = parts.length ? pg(`<p class="pw">${esc(parts[0])}</p>`) : pg(`<div class="open"><p>No words here yet.</p>${s.questions[0] ? `<p class="pq">${esc(s.questions[0])}</p>` : ""}<button class="link" data-act="mockgo" data-sec="${s.id}">Write this part</button></div>`);
+    out.push(spread((eye ? eye + ". " : "") + s.title + (text ? ". " + words(text).toLocaleString() + " words" : ". Open"), [opener, first]));
+    for (let i = 1; i < parts.length; i += 2) out.push(spread(s.title + ", continued", [pg(`<p class="pw">${esc(parts[i])}</p>`), parts[i + 1] ? pg(`<p class="pw">${esc(parts[i + 1])}</p>`) : blank()]));
+    essays.filter(e => normT(e.near) === normT(s.title)).forEach(e => { used.add(e); essaySpreads(e); });
+  });
+  essays.filter(e => !used.has(e)).forEach(essaySpreads);
+  const groups = st.mockGroups || [];
+  if (groups.length) {
+    const gi = Math.min(st.ui.mg || 0, groups.length - 1), g = groups[gi], part = st.mockPart && st.mockPart[g.part];
+    out.push(`<div class="mpick"><p class="mlabel" style="margin:0 0 8px">The book, group by group</p><div class="row">${groups.map((x, i) => `<button class="btn ${i === gi ? "" : "quiet"} small" data-act="mockgroup" data-id="${i}">${esc(x.name)} <span style="opacity:.7">${x.count}</span></button>`).join("")}</div></div>`);
+    if (!part) { loadPart(g); out.push(`<p class="busy" style="max-width:900px;margin:0 auto;width:100%">Opening ${esc(g.name)}</p>`); }
+    else part.forEach(e => {
+      if (e.kind === "group") { out.push(spread(e.title, [pg(`<span class="spacer"></span><span class="pe">${(e.cards || []).length} cards</span><p class="pt">${esc(e.title)}</p>`), pg((e.cards || []).map(c => `<p class="cb"><b>${esc(c.title)}.</b> ${esc(cut(c.summary, (e.cards || []).length > 9 ? 55 : 170))}</p>`).join(""))])); return; }
+      const ph = e.photos || [], blocks = [];
+      (e.sections || []).forEach(sx => { blocks.push({ t: "h", s: sx.h || "" }); String(sx.text || "").split(/\n+/).filter(x => x.trim()).forEach(x => chunkText(x, 900, 900).forEach(y => blocks.push({ t: "p", s: y }))); (sx.items || []).forEach(x => blocks.push({ t: "li", s: String(x) })); });
+      const pages = []; let cur = { items: [], used: 0, cap: 620 };
+      blocks.forEach(b => { const cost = b.s.length + (b.t === "h" ? 130 : 55); if (cur.items.length && (cur.used + cost > cur.cap || (b.t === "h" && cur.used > cur.cap - 260))) { pages.push(cur); cur = { items: [], used: 0, cap: 1750 }; } cur.items.push(b); cur.used += cost; });
+      pages.push(cur);
+      const body = p => p.items.map(b => b.t === "h" ? `<p class="pe" style="margin-top:1cqw">${esc(b.s)}</p>` : `<p class="cb ${b.t === "li" ? "li" : ""}">${b.t === "li" ? "&bull; " : ""}${esc(b.s)}</p>`).join("");
+      const full = x => pg(`${photo(x && x.k, (x && x.cap) || e.title)}${x && x.cap ? `<p class="cap">${esc(x.cap)}</p>` : ""}`, "bleed");
+      const text = pages.map((p, i) => i === 0 ? `<span class="pe">${esc(e.label || "")}</span><p class="pt sm">${esc(e.title)}</p><p class="pq">${esc(e.words || "")}</p>${body(p)}` : body(p));
+      out.push(spread((e.label || "") + ". " + e.title, [full(ph[0]), pg(text[0])]));
+      let pi = 1, ti = 1;
+      while (ti < text.length) { if (ph[pi]) { out.push(spread(e.title + ", continued", [full(ph[pi++]), pg(text[ti++])])); } else { const l = pg(text[ti]), r = text[ti + 1] != null ? pg(text[ti + 1]) : blank(); out.push(spread(e.title + ", continued", [l, r])); ti += 2; } }
+      while (ph[pi]) { const l = full(ph[pi]), r = ph[pi + 1] ? full(ph[pi + 1]) : blank(); out.push(spread(e.title + ", in photos", [l, r])); pi += 2; }
+    });
+  }
+  const done = b.sections.filter(s => words((st.secs[s.id] || {}).text)).length, placed = essays.reduce((n, e) => n + (e.photos || []).filter(k => st.photos[k]).length, 0);
+  return `<div class="row" style="gap:34px;margin-bottom:8px"><div><div class="num">${done} of ${b.sections.length}</div><div class="meta">parts with your words</div></div><div><div class="num">${essays.length}</div><div class="meta">photo essays</div></div><div><div class="num">${placed}</div><div class="meta">photos placed</div></div><div><div class="num">${folio}</div><div class="meta">pages so far</div></div></div>
+  <p class="hint" style="margin-bottom:18px">This is your book as open pages at 8.25 by 11 inches. It fills in as you write. Page counts are a rough guide until layout.</p>
+  <div class="mock">${out.join("")}</div>`;
+}
+function record() {
+  const b = st.book, L = b.ledger, mine = st.notes.filter(n => n.by === "me"), ans = b.sections.reduce((a, s) => a.concat(st.secs[s.id].answers || []), []), added = L.arranged.reduce((n, x) => n + (x.added || 0), 0);
+  return { b, L, mine, ans, added, noteWords: mine.reduce((n, x) => n + words(x.text), 0), ansWords: ans.reduce((n, x) => n + words(x.a), 0), total: totalWords() };
+}
+function recordText() {
+  const r = record(), who = st.settings.author || "the author";
+  return "Authorship record for " + r.b.title + "\n\nEvery sentence in this manuscript was written by " + who + ". The studio asked questions, sorted notes, checked the writing against the author's own rules and offered small edits for the author to accept or decline.\n\nManuscript. " + r.total + " words.\nNotes in the author's words. " + r.mine.length + " notes, " + r.noteWords + " words.\nAnswers the author wrote to questions. " + r.ans.length + " answers, " + r.ansWords + " words.\nSmall edits accepted. " + r.L.edits.length + ".\nTimes answers were arranged into a draft. " + r.L.arranged.length + ", with " + r.added + " joining words added by the studio.\nEarlier writing by the author brought in. " + r.L.brought.length + " pieces.\n\n" +
+    (r.L.edits.length ? "Edits accepted\n" + r.L.edits.map(e => when(e.at) + ". " + e.sec + ". From \"" + e.before + "\" to \"" + e.after + "\"").join("\n") + "\n\n" : "") +
+    (r.L.brought.length ? "Earlier writing brought in\n" + r.L.brought.map(e => when(e.at) + ". " + e.sec + ". " + e.words + " words" + (e.src ? ", from " + e.src : "")).join("\n") + "\n" : "");
+}
+function vRecord() {
+  const r = record();
+  return `<h2>This book is yours</h2><p class="lede">A running record of where every word came from, so you can say so with confidence.</p>
+  <div class="grid" style="margin:22px 0">
+    <div class="card"><div class="num">${r.total.toLocaleString()}</div><small>words in the manuscript</small></div>
+    <div class="card"><div class="num">${r.mine.length}</div><small>notes in your words, ${r.noteWords.toLocaleString()} words</small></div>
+    <div class="card"><div class="num">${r.ans.length}</div><small>answers you wrote, ${r.ansWords.toLocaleString()} words</small></div>
+    <div class="card"><div class="num">${r.L.edits.length}</div><small>small edits you accepted from the studio</small></div>
+    <div class="card"><div class="num">${r.added}</div><small>joining words the studio added when arranging your answers</small></div>
+    <div class="card"><div class="num">${r.L.brought.length}</div><small>pieces of your earlier writing brought in</small></div>
+  </div>
+  <div class="row" style="margin-bottom:18px"><button class="btn ghost" data-act="copyrec">Copy this record</button>${downloads ? `<button class="btn ghost" data-act="dl" data-id="rec">Save this record</button>` : ""}<span class="hint" id="copied"></span></div>
+  ${r.L.edits.length ? `<div class="box"><h3>Edits you accepted</h3>${r.L.edits.map(e => `<div class="finding"><p class="hint">${when(e.at)}. ${esc(e.sec)}</p><p><del>${esc(e.before)}</del></p><p><ins>${esc(e.after)}</ins></p></div>`).join("")}</div>` : ""}
+  <div class="box" style="margin-top:14px"><h3>What the studio does and does not do</h3><ul class="plain"><li>It asks you questions and offers choices to react to.</li><li>It sorts your notes and tests your framework.</li><li>It checks your writing against your own rules.</li><li>It offers small edits, each one yours to accept or decline.</li><li>It does not write passages of your book.</li></ul></div>`;
+}
+
+/* ---------- actions ---------- */
+const sec = () => st.book.sections.find(x => x.id === st.curSec);
+const A = {
+  reload() { st.bootErr = false; boot(); return false; },
+  conflictdone() { const s = st.secs[st.curSec]; if (s) { delete s.conflict; saveSec(st.curSec); } },
+  home() { flushAll(); st.view = "home"; st.book = null; st.ui = {}; st.ai = {}; st.shared = ""; },
+  async share() {
+    if (!db) { st.shared = "Sharing needs your account. Open Book TREE while signed in."; return; }
+    const b = st.book; st.shared = "Sharing"; 
+    try {
+      let room = 180000; const notes = [];
+      for (const n of st.notes) { const t = cut(n.text, 4000); if (room - t.length < 0) break; room -= t.length; notes.push({ text: t, by: n.by, at: n.at, from: n.from || "" }); }
+      await db.doc("shared/" + b.id).set({ title: b.title, subtitle: b.subtitle || "", type: b.type, argument: b.argument || "", reader: b.reader || "", promise: b.promise || "", format: b.format || "", sharedAt: Date.now(), words: totalWords(), sections: b.sections.map(s => ({ id: s.id, title: s.title, purpose: s.purpose, questions: s.questions, words: words(st.secs[s.id].text) })), notes, facts: b.facts, ledger: { edits: b.ledger.edits.length, arranged: b.ledger.arranged.length, brought: b.ledger.brought.length } });
+      for (const s of b.sections) { const d = st.secs[s.id]; await db.doc("shared/" + b.id + "/secs/" + s.id).set({ title: s.title, text: cut(d.text || "", 200000), answers: (d.answers || []).slice(-60) }); }
+      st.shared = "Shared with your chat at " + new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) + ". Press again after you write more.";
+    } catch (e) { st.shared = "The copy could not be sent just now. Try again."; }
+    render();
+  },
+  pile() { st.view = "pile"; st.ui = {}; st.ai = {}; },
+  pick() { st.ui.pick = !st.ui.pick; st.ui.voice = false; },
+  voice() { st.ui.voice = !st.ui.voice; st.ui.pick = false; },
+  create(d) { newBook(d.id, ($("#new-title") || {}).value); return false; },
+  open(d) { openBook(d.id); return false; },
+  starter(d) { const s = st.starters.find(x => x.key === d.id); if (s) newBook(s.type, s.title, s); return false; },
+  tab(d) { st.tab = d.id; st.ui = { dump: st.ui.dump, own: st.ui.own, ans: st.ui.ans }; if (d.id === "mock") loadMock(); if (d.id === "tree") loadTree(); },
+  mockgroup(d) { st.ui.mg = +d.id; },
+  mockgo(d) { st.tab = "write"; st.curSec = d.sec; st.ui = {}; },
+  cadd() { const w = $("#c-word").value.trim(); if (!w) return; st.settings.custom = (st.settings.custom || []).concat({ word: w, why: $("#c-why").value.trim() }); saveSettings(); },
+  cdel(d) { st.settings.custom.splice(+d.id, 1); saveSettings(); },
+  dump() { const el = $("#dump"); addNote(el.value); st.ui.dump = ""; },
+  ndel(d) { const n = curNotes(), i = n.findIndex(x => x.id === d.id); if (i >= 0) { n.splice(i, 1); saveNotes(); } },
+  keep(d) { addNote(d.text, { by: "studio", kind: "idea" }); },
+  lookup(d) { const n = curNotes().find(x => x.id === d.id); if (n) ask("lk" + n.id, P.lookup(n)); return false; },
+  lookkeep(d) { const n = curNotes().find(x => x.id === d.id), k = "lk" + d.id, x = st.ai[k] && st.ai[k].data; if (!n || !x) return; const leads = (x.leads || []).filter(Boolean); addNote(x.note + (leads.length ? "\nWhere to look. " + leads.join("; ") : "") + ((x.flags || []).length ? "\nFlags. " + x.flags.join(" ") : ""), { by: "studio", kind: "lookup", from: "Looked up, not yet checked. " + cut(n.text, 70) }); if (st.book && x.claim) { st.book.facts.push({ id: rid(), claim: x.claim, source: "To be checked." + (leads.length ? " Leads. " + leads.join("; ") : ""), done: false }); saveBook(); } delete st.ai[k]; },
+  tosec(d) { st.ui.tosec = st.ui.tosec === d.id ? null : d.id; },
+  tosecgo(d) { const n = st.notes.find(x => x.id === d.id), s = st.secs[d.sec]; if (!n) return; if (n.by === "me") { s.text = (s.text ? s.text.replace(/\s*$/, "\n\n") : "") + n.text; } else { s.answers = s.answers || []; st.ui.q = n.text; } saveSec(d.sec); saveBook(); st.curSec = d.sec; st.tab = "write"; st.ui.tosec = null; },
+  choose(d) { st.ui.choice = st.ui.choice === +d.id ? null : +d.id; const own = $("#q-own"); st.ui.own = own ? own.value : ""; },
+  askq(d) { st.ui.choice = null; st.ui.own = ""; ask(d.key + "q", P.question()); return false; },
+  answer(d) { const q = st.ai[d.key + "q"].data, own = $("#q-own").value.trim(), ch = st.ui.choice != null ? q.options[st.ui.choice] : ""; if (!own && !ch) return false; if (own) addNote(own, { kind: "answer", from: "Answering. " + q.question }); if (ch) addNote("I chose. " + ch, { by: "studio", kind: "choice", from: "Answering. " + q.question }); st.ui.choice = null; st.ui.own = ""; delete st.ai[d.key + "q"]; },
+  sort(d) { const ids = curNotes().map(n => n.id); ask(d.key + "sort", P.sort()).then(v => { if (v && v.themes) { v.themes.forEach(t => t.ids = (t.notes || []).map(i => ids[i]).filter(Boolean)); render(); } }); return false; },
+  themesec(d) { const t = st.ai[d.key + "sort"].data.themes[+d.id], ns = st.notes.filter(n => (t.ids || []).includes(n.id) && n.by === "me"), s = st.secs[d.sec], sx = st.book.sections.find(x => x.id === d.sec); if (!ns.length) { t.done = "This group has no notes in your own words to add."; return; } ns.slice().reverse().forEach(n => { s.text = (s.text ? s.text.replace(/\s*$/, "\n\n") : "") + n.text; }); saveSec(d.sec); saveBook(); t.done = "Added to " + sx.title + ". Open the Write tab to see it."; },
+  themebook(d) { const t = st.ai[d.key + "sort"].data.themes[+d.id], ids = t.ids || [], ns = st.pile.filter(n => ids.includes(n.id)), bk = st.index.find(b => b.id === d.book); if (!ns.length || !bk) return; getDoc("notes_" + d.book).catch(() => { t.done = "Could not move them just now. Try again."; render(); return undefined; }).then(doc => { if (doc === undefined) return; const cur = (doc && doc.notes) || []; saveDoc("notes_" + d.book, { notes: ns.map(n => Object.assign({}, n, { from: "Moved from your idea pile" })).concat(cur) }); st.pile = st.pile.filter(n => !ids.includes(n.id)); saveNotes(); t.done = "Moved to " + bk.title + "."; render(); }); return false; },
+  sparks(d) { ask(d.key + "sparks", P.sparks()); return false; },
+  find() { const ids = st.pile.map(n => n.id); ask("find", P.find()).then(v => { if (v && v.books) v.books.forEach(x => x.ids = (x.notes || []).map(i => ids[i]).filter(Boolean)); }); return false; },
+  frompile(d) { const x = st.ai.find.data.books[+d.id], keep = st.pile.filter(n => (x.ids || []).includes(n.id)); newBook(x.type, x.title, { notes: keep }); return false; },
+  hone() { st.ui.choice = null; ask("hone", P.hone()); return false; },
+  honeans() { const q = st.ai.hone.data, own = $("#q-own").value.trim(), ch = st.ui.choice != null ? q.options[st.ui.choice] : ""; if (!own && !ch) return false; if (own) { addNote(own, { kind: "answer", from: "Answering. " + q.question }); const k = q.field; if (["argument", "reader", "promise", "format"].includes(k)) { st.book[k] = (st.book[k] ? st.book[k] + "\n" : "") + own; saveBook(); } } if (ch) addNote("I chose. " + ch, { by: "studio", kind: "choice", from: "Answering. " + q.question }); st.ui.choice = null; st.ui.own = ""; delete st.ai.hone; },
+  sadd() { const s = { id: rid(), title: "New section", purpose: "", questions: [] }; st.book.sections.push(s); st.secs[s.id] = { text: "", answers: [] }; saveBook(); },
+  sup(d) { const a = st.book.sections, i = a.findIndex(x => x.id === d.id); if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; saveBook(); } },
+  sdown(d) { const a = st.book.sections, i = a.findIndex(x => x.id === d.id); if (i < a.length - 1) { [a[i + 1], a[i]] = [a[i], a[i + 1]]; saveBook(); } },
+  sdup(d) { const a = st.book.sections, i = a.findIndex(x => x.id === d.id), o = a[i], s = { id: rid(), title: o.title + ", next", purpose: o.purpose, questions: o.questions.slice() }; a.splice(i + 1, 0, s); st.secs[s.id] = { text: "", answers: [] }; saveBook(); },
+  sdel(d) { st.ui.sdel = d.id || null; },
+  sdelgo(d) { const a = st.book.sections, i = a.findIndex(x => x.id === d.id); if (i < 0) return; a.splice(i, 1); delete st.secs[d.id]; delDoc("sec_" + st.book.id + "_" + d.id); if (st.curSec === d.id) st.curSec = a[0] && a[0].id; st.ui.sdel = null; saveBook(); },
+  fw() { ask("fw", P.framework()); return false; },
+  vet() { ask("vet", P.vet()); return false; },
+  fwuse(d) { const o = st.ai.fw.data.options[+d.id], kept = st.book.sections.filter(s => words(st.secs[s.id].text) || (st.secs[s.id].answers || []).length), fresh = (o.sections || []).map(x => ({ id: rid(), title: x.title, purpose: x.purpose || "", questions: (x.questions || []).slice(0, 6) })); st.book.sections.filter(s => !kept.includes(s)).forEach(s => { delete st.secs[s.id]; delDoc("sec_" + st.book.id + "_" + s.id); }); fresh.forEach(s => st.secs[s.id] = { text: "", answers: [] }); st.book.sections = fresh.concat(kept); st.curSec = st.book.sections[0].id; delete st.ai.fw; saveBook(); },
+  sec(d) { st.curSec = d.id; st.ui = {}; },
+  qnext() { const s = sec(), qs = s.questions; if (!qs.length) return; const n = (st.secs[s.id].answers || []).length; st.ui.qi = ((st.ui.qi == null ? n % qs.length : st.ui.qi) + 1) % qs.length; st.ui.q = qs[st.ui.qi]; st.ui.ans = $("#ans").value; delete st.ai["sq" + s.id]; },
+  qpick(d) { st.ui.q = d.q; st.ui.ans = $("#ans").value; },
+  secq() { st.ui.q = null; st.ui.ans = $("#ans").value; ask("sq" + st.curSec, P.secq(sec()), "quick"); return false; },
+  ansave(d) { const a = $("#ans").value.trim(); if (!a) return false; const s = st.secs[st.curSec], bid = st.book.id, sid = st.curSec, ans = { q: d.q, a, at: Date.now() }; s.answers = (s.answers || []).concat(ans); s.text = (s.text ? s.text.replace(/\s*$/, "\n\n") : "") + a; st.ui.ans = ""; st.ui.q = null; delete st.ai["sq" + st.curSec]; saveSec(st.curSec); saveBook();
+    proof(a).then(t => { const i = s.text.lastIndexOf(a); if (t === a || i < 0) return; s.text = s.text.slice(0, i) + t + s.text.slice(i + a.length); ans.raw = a; ans.a = t; s.updatedAt = Date.now(); saveDoc("sec_" + bid + "_" + sid, s); const el = document.getElementById("draft"); if (el && el.dataset.draft === sid && st.book && st.book.id === bid && document.activeElement !== el) el.value = s.text; }); },
+  bring() { st.ui.bring = !st.ui.bring; },
+  bringgo() { const t = $("#bring").value.trim(); if (!t) return false; const s = st.secs[st.curSec]; s.text = (s.text ? s.text.replace(/\s*$/, "\n\n") : "") + t; st.book.ledger.brought.push({ sec: sec().title, words: words(t), src: $("#bring-src").value.trim(), at: Date.now() }); st.ui.bring = false; saveSec(st.curSec); saveBook(); },
+  arrange() { ask("arr" + st.curSec, P.arrange(sec())); return false; },
+  arruse() { const k = "arr" + st.curSec, x = st.ai[k].data.draft || "", added = (x.match(/\[\[(.+?)\]\]/g) || []).reduce((n, m) => n + words(m.slice(2, -2)), 0), s = st.secs[st.curSec]; s.text = (s.text ? s.text.replace(/\s*$/, "\n\n") : "") + x.replace(/\[\[(.+?)\]\]/g, "$1"); st.book.ledger.arranged.push({ sec: sec().title, added, at: Date.now() }); delete st.ai[k]; saveSec(st.curSec); saveBook(); },
+  clear(d) { delete st.ai[d.key]; },
+  edits() { ask("ed" + st.curSec, P.edits(sec())); return false; },
+  eduse(d) { const s = st.secs[st.curSec]; if (!s.text.includes(d.o)) return; s.text = s.text.replace(d.o, () => d.s); st.book.ledger.edits.push({ sec: sec().title, before: d.o, after: d.s, at: Date.now() }); const e = st.ai["ed" + st.curSec].data; e.edits = e.edits.filter(y => y.original !== d.o); saveSec(st.curSec); saveBook(); },
+  edkeep(d) { const e = st.ai["ed" + st.curSec].data; e.edits = e.edits.filter(y => y.original !== d.o); },
+  goto(d) { st.tab = "write"; st.curSec = d.sec; st.ui = { focus: { id: "draft", at: +d.at, len: +d.len } }; },
+  editor() { ask("editor", P.editor(), "complex"); return false; },
+  factadd(d) { st.book.facts.push({ id: rid(), claim: d.text, source: "", done: false }); saveBook(); },
+  factnew() { const v = $("#fact-new").value.trim(); if (!v) return false; st.book.facts.push({ id: rid(), claim: v, source: "", done: false }); saveBook(); },
+  factdel(d) { st.book.facts = st.book.facts.filter(f => f.id !== d.id); saveBook(); },
+  factdone(d, el) { const f = st.book.facts.find(x => x.id === d.id); if (f) { f.done = el.checked; saveBook(); } },
+  copy() { copyText(manuscript()); return false; },
+  copyrec() { copyText(recordText()); return false; },
+  dl(d) { save(d.id); return false; },
+  fab() { st.sheet = true; },
+  sheetclose() { st.sheet = false; },
+  sheetadd() { addNote($("#sheet-dump").value); $("#sheet-dump").value = ""; st.sheet = false; },
+  mic(d, el) { if (!dict) return false; if (dictTarget) { dict.stop().catch(() => {}); return false; } dictTarget = d.id; el.textContent = "Stop"; dict.start().catch(() => { dictTarget = null; el.textContent = "Speak"; }); return false; },
+};
+function copyText(t) { const done = ok => { const el = $("#copied"); if (el) el.textContent = ok ? "Copied." : "Copying is blocked here. Select the text on this page and copy it."; }; try { navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); } catch (e) { done(false); } }
+async function save(kind) {
+  const b = st.book, name = b.title.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "book"; let filename, data;
+  if (kind === "md") { filename = name + ".md"; data = manuscript(); }
+  else if (kind === "rec") { filename = name + "-authorship-record.txt"; data = recordText(); }
+  else { const year = new Date().getFullYear(), who = st.settings.author; filename = name + ".html"; data = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>${esc(b.title)}</title><style>body{font:13pt/1.7 Georgia,serif;color:#111;background:#fff;max-width:6.2in;margin:1in auto;white-space:pre-wrap}h1{font-size:28pt;line-height:1.15;margin:0 0 .2in;white-space:normal}h2{font-size:17pt;margin:.9in 0 .25in;break-before:page;white-space:normal}p{margin:0}.sub{font-size:14pt}.c{font-size:10pt;margin-top:1in}</style><h1>${esc(b.title)}</h1>${b.subtitle ? `<p class="sub">${esc(b.subtitle)}</p>` : ""}${who ? `<p>${esc(who)}</p><p class="c">Copyright ${year} ${esc(who)}. All rights reserved.</p>` : ""}${b.sections.filter(s => (st.secs[s.id].text || "").trim()).map(s => `<h2>${esc(s.title)}</h2>${esc(st.secs[s.id].text.trim())}`).join("")}</html>`; }
+  try { await downloads.save({ filename, data }); } catch (e) { const el = $("#copied"); if (el && e && e.code !== "declined") el.textContent = "The file could not be saved here. Copy the manuscript and paste it where you need it."; }
+}
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  if (el.tagName === "INPUT" && el.type === "checkbox") { A[el.dataset.act](el.dataset, el); return; }
+  const keepDump = $("#dump"); if (keepDump && el.dataset.act !== "dump") st.ui.dump = keepDump.value;
+  const r = A[el.dataset.act] && A[el.dataset.act](el.dataset, el);
+  if (r !== false) render();
+});
+document.addEventListener("input", e => {
+  const el = e.target, d = el.dataset;
+  if (d.draft) { st.secs[d.draft].text = el.value; const wc = $("#wc"); if (wc) wc.textContent = words(el.value).toLocaleString() + " words"; saveSec(d.draft); clearTimeout(timers._book); timers._book = setTimeout(() => { timers._book = 0; saveBook(); }, 4000); }
+  else if (d.book) { st.book[d.book] = el.value; saveBook(); }
+  else if (d.sec) { const s = st.book.sections.find(x => x.id === d.sec); if (d.k === "questions") s.questions = el.value.split("\n").map(x => x.trim()).filter(Boolean); else s[d.k] = el.value; saveBook(); }
+  else if (d.set) { st.settings[d.set] = el.value; saveSettings(); }
+  else if (d.fact) { const f = st.book.facts.find(x => x.id === d.fact); if (f) { f.source = el.value; saveBook(); } }
+  else if (el.id === "ans") st.ui.ans = el.value;
+  else if (el.id === "dump") st.ui.dump = el.value;
+  else if (el.id === "q-own") st.ui.own = el.value;
+});
+document.addEventListener("change", e => { const d = e.target.dataset; if (d.book === "rules") { st.book.rules = e.target.value; saveBook(); render(); } });
+window.addEventListener("beforeunload", flushAll);
+window.addEventListener("pagehide", flushAll);
+window.addEventListener("online", () => Object.keys(pend).forEach(k => { clearTimeout(timers[k]); flush(k); }));
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushAll(); else refresh(); });
+boot();
+
+</script>
+</body>
+</html>

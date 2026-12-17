@@ -861,6 +861,7 @@ body[data-sec="calendar"]{--acc:var(--marigold);--acc-soft:var(--marigold-soft)}
     <span class="savestate" id="conn">Connecting</span>
     <button class="chip-btn" id="tsearchall" data-tview="search">Search</button>
     <button class="chip-btn" id="tsettings" data-view="settings" hidden>Settings</button>
+    <button class="chip-btn" id="tbooktree" hidden onclick="var sv=new URLSearchParams(location.search).get('server');location.href='book.html'+(sv?'?server='+encodeURIComponent(sv):'')">Book TREE</button>
   </div>
 </div><div class="draftnote" id="draftnote" role="status" hidden>Saved on this phone, it will send when you are connected</div></header>
 <div class="wrap">
@@ -5154,6 +5155,8 @@ function renderTreeNav(){
   {const sa=$("#tsearchall");if(sa)sa.hidden=false}
   const fab=$("#newnotice");if(fab)fab.hidden=isKitchenUser()||isNewHire()||STAFF_VIEWS.includes(view)||view==="calendar"||view==="conferences"||view==="kitchen"||view==="proofobs"||(view==="moments"&&!!noticeForm);
   const st=$("#tsettings");if(st){st.hidden=!window.FP_HOSTED&&!isDirector();st.setAttribute("aria-current",view==="settings"?"page":"false")}
+  // Book TREE, the director's own writing desk, is its own page (book.html), shown to the director only (December 17, 2026)
+  const bt=$("#tbooktree");if(bt)bt.hidden=!isDirector()||!!VIEW_AS;
   const mw=$("#mewrap");if(mw){const signed=window.FP_HOSTED&&window.FP_NAME?window.FP_NAME():"";mw.hidden=!!(signed&&!isShared(signed)&&me())}
 }
 // the director's Educators pages, in four groups

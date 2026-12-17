@@ -1075,6 +1075,8 @@ const pantry = require('./pantry.js')({ store, log, setSetting, settingDoc: id =
   pushTo: (n, m) => reminders.sendTo(n, m), keepOriginal: (id, b, t, m) => keepOriginal(id, b, t, m), photoSrc: id => photoSrc(id),
   feedOrders: () => { const out = []; for (const r of store.recs.grant.values()) { const d = r && !r.deleted && r.doc; if (d && d.kind === 'order' && /feed cooperative/i.test(d.distributor || '') && d.fulfilled) out.push(d); } return out; },
   menuDays: d => { const r = store.recs.menus.get(d.slice(0, 7)); return r && !r.deleted && r.doc && r.doc.days ? r.doc.days[d] : null; } });
+// Book TREE, the director's own writing desk, on its own page book.html (bookstudio.js)
+const bookStudio = require('./bookstudio.js')({ gh, repo: () => RECORDS_REPO, branch: () => store.branch, log, readOriginal: id => readOriginal(id), askClaude: (c, careful, x) => askClaude(c, careful, x), isDirector });
 const menuIntake = require('./menu-intake.js')({ keepFile: (id, b, t, m) => keepOriginal(id, b, t, m), store, log, askClaude, anthropicKey, noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id) });
 setInterval(() => menuIntake.run().catch(e => log('Menus from the Kitchen Digest could not be read', e.message)), 30 * 60000).unref();
 const KEY_NO_WRITE = 'GitHub will not let the access key save changes. On GitHub, edit the Planning records token and set Contents to Read and write.';
@@ -3493,6 +3495,11 @@ async function handle(req, res) {
     if (store.saveError && path !== '/api/pantry/boot') { err(req, res, 503, store.saveError + ' Your last change was not saved.'); return; }
     await pantry.handle(path.slice('/api/pantry/'.length), body, me.name, req, res, { json, err }); return;
   }
+  // Book TREE. The director only, and none of it reaches TREE's own pages.
+  if (path.startsWith('/api/booktree/')) {
+    if (stopping) { err(req, res, 503, 'The server is restarting. Try again in a minute.'); return; }
+    await bookStudio.handle(path.slice('/api/booktree/'.length), body, me.name, req, res, { json, err }); return;
+  }
   // a kitchen sign-in reaches only what the Kitchen page needs, and the server refuses the rest
   const kitchenOnly = isKitchen(me.name);
   if (kitchenOnly) {
@@ -4408,7 +4415,7 @@ async function stop(sig) {
   const until = Date.now() + 25000;
   while (Date.now() < until) {
     for (const t of timers.values()) clearTimeout(t);
-    const ok = await Promise.race([Promise.all([flushEverything().catch(() => false), calendar.flushEverything().catch(() => false), staff.flushAll().catch(() => false)]).then(([a, b, c]) => a && b && c), new Promise(r => setTimeout(() => r(false), Math.max(1000, until - Date.now())))]);
+    const ok = await Promise.race([Promise.all([flushEverything().catch(() => false), calendar.flushEverything().catch(() => false), staff.flushAll().catch(() => false), bookStudio.flushAll().catch(() => false)]).then(([a, b, c, d]) => a && b && c && d), new Promise(r => setTimeout(() => r(false), Math.max(1000, until - Date.now())))]);
     if (ok) { log('All changes saved'); break; }
     await new Promise(r => setTimeout(r, 3000));
   }
