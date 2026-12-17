@@ -381,10 +381,14 @@ function nlMidPhotosHtml(x){const L=x.photos||[],offer=nlMidOffer(x);
    home with an idea and an article. TREE drafts each part when asked and the director rewrites it. The note and the
    monthly newsletter know what the other said, so the note never repeats the newsletter's topics and the newsletter's
    topics go deeper than the note's highlights. Every suggested article is opened by the server before it is offered. */
+// an even share of the observations from each class, newest first within each, with empty places filled from the rest
+function nlEven(list,n,mixed){if(!mixed&&list.length<=n)return list;const g=new Map();list.forEach((o,i)=>{const k=o.room||"";if(!g.has(k))g.set(k,[]);g.get(k).push(i)});
+  const pick=[];for(;;){let took=false;for(const a of g.values())if(a.length&&pick.length<n){pick.push(a.pop());took=true}if(!took||pick.length>=n)break}
+  if(mixed)return pick.map(i=>list[i]);const keep=new Set(pick);return list.filter((_,i)=>keep.has(i))}
 function nlRecentObs(days,rng){const R=rng?nlRangeT(rng):{a:Date.now()-(days||14)*864e5,b:Infinity},seen=new Map(),inq=shareInquiryIds();
   for(const n of [...notices.values()].filter(n=>n&&!n.deleted&&(n.at||0)>=R.a&&(n.at||0)<R.b&&!inq.has(n.id)).sort((a,b)=>(a.at||0)-(b.at||0))){const text=String(n.noticed||"").trim();if(!text)continue;
     const key=(n.classroom||"")+"|"+text.slice(0,200);let o=seen.get(key);if(!o){o={ids:[],photos:[],room:n.classroom||"",noticed:text};seen.set(key,o)}o.ids.push(n.id);if(n.photo&&n.photo.id)o.photos.push(n.id)}
-  return [...seen.values()].slice(-120).map((o,i)=>Object.assign(o,{ref:"o"+(i+1),noticed:o.noticed.length>500?o.noticed.slice(0,500)+"…":o.noticed}))}
+  return nlEven([...seen.values()],120).map((o,i)=>Object.assign(o,{ref:"o"+(i+1),noticed:o.noticed.length>500?o.noticed.slice(0,500)+"…":o.noticed}))}
 // what the other kind of letter said in this month and the month before
 function nlOtherSaid(x){const ms=[x.month,nlShift(x.month,-1)];const other=[...newsletters.values()].filter(d=>d&&d.id!==x.id&&ms.includes(d.month)&&nlIsMid(d)!==nlIsMid(x));
   return {topics:other.flatMap(d=>(d.topics||[]).map(t=>t.title)),highlights:other.flatMap(d=>(d.highlights||[]).map(h=>h.text)),books:other.flatMap(d=>(d.books||[]).map(b=>b.title))}}
@@ -410,7 +414,7 @@ ${obs.map(o=>`${o.ref}. ${o.room||"No class"}${o.ids.some(id=>chosen.has(id))?",
   nlSave(x,true);toast("Highlights are in. Rewrite them in your own voice.");renderNewsletter()}
 async function nlDraftFits(x,btn){const L=x.books||[];if(!L.length)return;const bag=bagData().items;
   const now=nlIsMid(x)?(x.highlights||[]).map(h=>h.text):(x.topics||[]).map(t=>t.title+". "+(t.happening||""));
-  const obs=(nlIsMid(x)?nlRecentObs(14,nlRange(x)):nlRecentObs(31)).slice(-40);
+  const obs=nlEven(nlIsMid(x)?nlRecentObs(14,nlRange(x)):nlRecentObs(31),40);
   const prompt=`${nlRules(false)}
 
 For each book below, write one or two sentences for families on why this book fits right now. Start from the book's big idea, such as helping, sharing or keeping warm, and then tell plainly where the children met the same idea at school, with one specific moment. The reader should see the link in a single reading, such as "This story is about helping. At nature soup, children held the containers steady so a friend could pour." Never retell an observation without naming how it connects to the book, and do not repeat the book's own description.
@@ -442,7 +446,7 @@ Return a JSON object with one key "note".`;
   const t=out?nlClean(out.note):"";nlStrong=t?{id:x.id,text:t}:null;if(out&&!t)toast("TREE could not strengthen it this time. Your note is unchanged.");renderNewsletter()}
 async function nlDraftNote(x,btn){const idea=String(x.noteIdea||"").trim();if(!idea){toast("Write what you want to say first, in a few words.");document.querySelector('[data-nlf="noteIdea"]')?.focus();return}
   if((x.note||"").trim()&&!confirm("Replace your note with a new one from your words?"))return;
-  const mid=nlIsMid(x),obs=mid?nlRecentObs(14,nlRange(x)).slice(-30):nlRecentObs(31).slice(-30);
+  const mid=nlIsMid(x),obs=nlEven(mid?nlRecentObs(14,nlRange(x)):nlRecentObs(31),30,true);
   const ctx=[...(x.highlights||[]).map(h=>h.text),...(x.topics||[]).map(t=>t.title+". "+(t.happening||""))].filter(Boolean);
   const prompt=`Write the director's note to families of young children from her own words below, in her voice as "we" and "I" the way she wrote them. Her words come first. Fix spelling, capitals, punctuation and typing slips, finish a sentence her typing left broken, and smooth the flow. Every point of hers stays, in her order, and her wording stays wherever it works. Add no points, opening line or closing line of your own. Never use colons, semicolons, em dashes or en dashes. Do not sign it.
 
