@@ -301,7 +301,7 @@
   const cardsPerHtml = () => seg('Cards per page', 'tkper', [[1, '1'], [2, '2'], [4, '4']], cardsPer());
   const signSizeHtml = () => seg('Sign size', 'tksign', [['letter', 'Letter'], ['half', 'Half letter'], ['poster', '18 by 24']], signSize());
   // what a page of a print is: a card (a centred one-page sheet), a sign, or a page that stays as it is
-  const pageKind = p => p && p.sign ? 'sign' : p && p.centered && !p.land && !p.sq && !p.pos ? 'card' : 'page';
+  const pageKind = p => p && p.sign ? 'sign' : p && p.centered && !p.land && !p.lp && !p.sq && !p.pos ? 'card' : 'page';
   // how one page is set from its kind and the choices, n cards to a letter page or a sign at its size
   function pagePlan(kind, n, sign) {
     if (kind === 'sign') return { n: 1, size: sign || signSize() };
