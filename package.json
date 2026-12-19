@@ -7,7 +7,8 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test --test-timeout=300000 test/*.test.js"
+    "test": "node --test --test-timeout=300000 test/*.test.js",
+    "test:gate": "node --test --test-concurrency=2 --test-timeout=300000 test/signin.test.js test/saves.test.js test/drafts.test.js test/drafts-records.test.js test/s86-kept-drafts.test.js test/s88-held-form.test.js test/s91-words-two-devices.test.js test/s94-restart-upload.test.js test/s76-saved-after-restart.test.js test/faces.test.js test/s69-recognizable-faces.test.js test/privacy.test.js test/security8.test.js test/signout-embed.test.js test/backup.test.js test/s74-family-viewas.test.js test/s85-older-safari.test.js test/s84-work-samples.test.js test/once.test.js"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",

@@ -1304,3 +1304,12 @@ Video clips are left out of the DRDP for now. A clip has no still that shows the
 ## Kaymbu Moments in Settings shows only what is still in use (December 6, 2026)
 
 Renee asked for the finished jobs to come off the Kaymbu Moments card. A finished look back says nothing. Once every earlier photo is kept in Drive, the earlier years counts for the books (the class lines, the Drive estimate, Each child, Count again) are left out. Once the earlier years are read for DRDP evidence, the card shows only how many suggestions are waiting, with Review them, and nothing when none wait. Any of these shows again while its job is counting, running or paused. The hourly look, Look now and Set aside are unchanged. Nothing in the records changes. Test in test/s53-kaymbu-pull.test.js.
+
+## Automatic tests on GitHub (December 18, 2026)
+
+GitHub runs TREE's tests by itself and emails the owner when a run fails. It holds nothing back. Render still publishes each push as before. The owner chose this on December 18, 2026, as the first step of the portfolio testing framework.
+
+- On every push to main, GitHub runs the key tests with `npm run test:gate`, in about five minutes. They cover signing in and out, saves and drafts, interrupted uploads, two devices editing at once, faces and written names, privacy, the family page, the backup and older Safari.
+- Every night at 3 am Pacific, and on request from the Actions tab, GitHub runs the full suite.
+- The workflow is .github/workflows/tests.yml. The repository is public, so GitHub does not charge for these runs.
+- A failing test is never removed, skipped or rewritten only to pass. When behavior changes on purpose, the test is updated and the reason is written here with the date.
