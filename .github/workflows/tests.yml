@@ -1,18 +1,17 @@
 name: TREE tests
-# Runs TREE's tests and reports. It holds nothing back. Render still publishes each push as before.
+# Runs TREE's key tests on every update and reports. It holds nothing back. Render still publishes each push as before.
+# A browser is installed first, so the tests that open TREE's pages run here too, and the run fails if any key test is skipped.
+# The full set runs each morning in the TREE program watch, so it is not repeated here.
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: '0 11 * * *'   # every night, 3 am Pacific
   workflow_dispatch:
 jobs:
   gate:
-    name: Key tests (about 5 minutes)
-    if: github.event_name != 'schedule'
+    name: Key tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,17 +19,13 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run test:gate
-  full:
-    name: Full suite
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: node --test --test-concurrency=4 --test-timeout=300000 test/*.test.js
+      - name: Install a browser for the page tests
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Key tests, with none skipped
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:gate 2>&1 | tee gate.txt
+          grep -E '^(# |ℹ )skipped 0$' gate.txt

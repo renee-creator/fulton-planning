@@ -1314,3 +1314,5 @@ GitHub runs TREE's tests by itself and emails the owner when a run fails. It hol
 - The workflow is .github/workflows/tests.yml. The repository is public, so GitHub does not charge for these runs.
 - A failing test is never removed, skipped or rewritten only to pass. When behavior changes on purpose, the test is updated and the reason is written here with the date.
 - December 19, 2026. The Family page's data now waits for the educator records after TREE starts, as the Family Handbook and the enrollment pages already did. Before, a family who opened the page in the first moments after a restart could see an empty questionnaire, checklist and packing list, since that wording lives in the educator records. The wording test found it, failing about half the time.
+
+- Dec 19, 2026. The GitHub test run now installs a browser first, so all key tests run there (before, 9 that open TREE pages were skipped), and the run fails if any key test is skipped. The nightly full run on GitHub was removed, since the TREE program watch runs the full set each morning. The owner approved this change. Nothing in TREE itself changed.
