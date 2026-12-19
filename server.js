@@ -3382,7 +3382,9 @@ async function handle(req, res) {
     // the director's look at a family's page reads and never saves
     if (f.view && !['/family/data', '/family/contacts', '/family/ideas', '/family/file', '/family/handbook', '/family/handbook/img'].includes(path)) { err(req, res, 403, 'Nothing is saved while you look at the Family page as a family.'); return; }
     let r;
-    if (path === '/family/data') r = familyPage.familyView(f);
+    // the family's questions, checklist and packing list come from the director's wording in the educator records,
+    // so the page waits for those records rather than showing an empty list just after TREE starts
+    if (path === '/family/data') { try { await staff.handbook.ready(); } catch (e) { err(req, res, 503, 'The page is still loading. Try again in a moment.'); return; } r = familyPage.familyView(f); }
     else if (path === '/family/signup') r = familyPage.signUp(f, String(body.itemId || ''), body.on !== false, { who: body.who, adults: body.adults, children: body.children, answer: body.answer });
     else if (path === '/family/recipe') r = familyPage.shareRecipe(f, body || {});
     else if (path === '/family/gather') r = familyPage.postGathering(f, body || {});
