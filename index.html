@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
 <!-- the PDF tool loads beside TREE instead of before it, so TREE opens without waiting for it -->
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="print-kit.js?v=d44f2d868a"></script>
+<script src="print-kit.js?v=07019dfa24"></script>
 <script src="wording.js?v=2f5e2c3af2"></script>
 <script src="lens-text.js?v=8135e88451"></script>
 <script src="sitemap.js?v=da4b12e1c1"></script>
@@ -4890,7 +4890,7 @@ function renderSlide(){
   const kids=kidsAt().filter(c=>!s.classroom||c.classroom===s.classroom).sort((a,b)=>a.first.localeCompare(b.first));
   if(!PF.buf)loadPrintFonts().then(()=>{if(view==="slide")renderSlide()});
   $("#main").innerHTML=`<div class="head"><div class="head-row"><div><span class="eyebrow">Documentation slide</span><h2 style="margin-top:4px">${esc(String(s.title||"").trim()?s.title:"A new slide")}</h2>${(()=>{const L=slideLinks(s);return L.projects.length||L.threads.length?`<div class="origin" style="margin-top:6px"><div>${L.projects.map(p=>`<b>Project</b><button class="linkbtn" data-popen="${esc(p.id)}">${esc(p.name)}</button>`).join(" ")}${L.threads.map(t=>` <b>Thread</b><button class="linkbtn" data-tsee="${esc(t.id)}">${esc(t.name)}</button>`).join("")}</div></div>`:""})()}</div>
-    <span class="actions">${printBtns("slide",s.id,"PDF",true)}<button class="linkbtn" data-sfjpg="${esc(s.id)}">JPG</button>${TREE_KIT.SIZES&&TREE_KIT.SIZES.poster?`<button class="linkbtn" data-print="slideposter" data-id="${esc(s.id)}">Poster, 18 by 24</button>`:""}<button class="linkbtn" data-print="slidekids" data-id="${esc(s.id)}">For the classroom</button><span id="sdel"><button class="linkbtn" data-slidedel="${esc(s.id)}">Remove</button></span></span></div></div>
+    <span class="actions">${printBtns("slide",s.id,"PDF",true)}<button class="linkbtn" data-sfjpg="${esc(s.id)}">JPG</button>${TREE_KIT.SIZES&&TREE_KIT.SIZES.poster?`<button class="linkbtn" data-print="slideposter" data-id="${esc(s.id)}">Poster, 11 by 17</button>`:""}<button class="linkbtn" data-print="slidekids" data-id="${esc(s.id)}">For the classroom</button><span id="sdel"><button class="linkbtn" data-slidedel="${esc(s.id)}">Remove</button></span></span></div></div>
   <div class="tgrid2" style="margin-top:12px">
     <div style="display:grid;gap:14px;min-width:0">
       <section class="card"><label class="fld-label">Title<input type="text" data-sf="title" value="${esc(s.title||"")}" placeholder="In the children's words, or the team's"></label>
@@ -5491,7 +5491,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="3312ae683514";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="58ac42c7e377";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -10689,10 +10689,11 @@ async function makePdf(list,filename,ret){
   if(!window.jspdf)await TREE_KIT.loadScript(TREE_KIT.LIB.jspdf,"jspdf").catch(()=>{});if(!window.jspdf){if(ret!=="quiet")toast("The PDF tool did not load. Check your connection and reload.");return}
   const disp=list.some(p=>p.display);await loadPrintFonts();
   const isLand=p=>!!(p.centered&&!p.sq&&(p.lp||(p.photos||[]).length&&(p.pos?p.pos==="left"||p.pos==="right":p.land)));
-  const fmt=p=>p&&p.centered&&p.sq?[PW,PW]:"letter";
-  const doc=planDoc({unit:"pt",format:fmt(list[0]),orientation:list[0]&&isLand(list[0])?"landscape":"portrait"});
+  const fmt=p=>p&&p.centered&&p.pw?[p.pw,p.ph]:p&&p.centered&&p.sq?[PW,PW]:"letter";
+  const ori=p=>p&&p.centered&&p.pw?(p.pw>p.ph?"landscape":"portrait"):p&&isLand(p)?"landscape":"portrait";
+  const doc=planDoc({unit:"pt",format:fmt(list[0]),orientation:ori(list[0])});
   const pageAcc={};pageInfo={};centerOver=[];
-  list.forEach((p,i)=>{if(i>0)doc.addPage(fmt(p),isLand(p)?"landscape":"portrait");drawAny(doc,p,pageAcc);const k=TREE_KIT.pageKind(p);while(kinds.length<doc.getNumberOfPages())kinds.push(k)});
+  list.forEach((p,i)=>{if(i>0)doc.addPage(fmt(p),ori(p));drawAny(doc,p,pageAcc);const k=TREE_KIT.pageKind(p);while(kinds.length<doc.getNumberOfPages())kinds.push(k)});
   const n=doc.getNumberOfPages();
   for(let i=1;i<=n;i++){doc.setPage(i);const A=pageAcc[i]||ACC.classroom;const pi=pageInfo[i];
     if(pi&&pi.display){displayFoot(doc,A,pi);continue}
@@ -15869,8 +15870,8 @@ function wallSync(x){const w=x.wall;if(!w||!Array.isArray(w.sheets)||!isDirector
     const a=w.sheets,at=s2=>{const m=notices.get(wallPhotos(s2)[0]);return m?m.at||0:0};
     let i=a.findIndex(s2=>s2.kind==="moment"&&at(s2)>(n.at||0));if(i<0)i=a.findIndex(s2=>s2.kind==="now");if(i<0)i=a.length;a.splice(i,0,sh)}
   saveProject(x);return add.length}
-// the same sheets as a poster, 18 by 24 inches, the size the recipe demonstration posters use
-const wallPosterBtn=x=>TREE_KIT.SIZES&&TREE_KIT.SIZES.poster?`<button class="btn small ghost" data-print="wallposter" data-id="${esc(x.id)}">Poster, 18 by 24</button>`:"";
+// the same sheets as a poster, 11 by 17 inches, the size the recipe demonstration posters use
+const wallPosterBtn=x=>TREE_KIT.SIZES&&TREE_KIT.SIZES.poster?`<button class="btn small ghost" data-print="wallposter" data-id="${esc(x.id)}">Poster, 11 by 17</button>`:"";
 function wallSheet(x,id){return ((x.wall&&x.wall.sheets)||[]).find(s=>s.id===id)}
 function projWallHtml(x){
   const w=x.wall;const ms=wallPhotoMoments(x);
@@ -16015,13 +16016,17 @@ async function wallReadyDocs(x){const docs=wallDocs(x);
     if(spill.length){const base=/, continued$/.test(cur.title)?cur.title:cur.title+", continued";out.push(Object.assign({},cur,{title:base,photos:[],blocks:spill}))}}
   return {docs:out,long:[...new Set(long)]}}
 function wallLongWarn(long){if(long.length)setTimeout(()=>toast(`${long.length===1?"“"+long[0]+"” has":long.length+" sheets have"} more of the team's words than fit at a readable size, so it carries on to a second sheet. Shorten the words to keep it on one.`),1600)}
-// the wall's sheets made larger for a poster, 18 by 24 inches, each letter sheet set whole onto its own poster sheet
+// the wall's sheets made larger for a poster, 11 by 17 inches, each letter sheet set whole onto its own poster sheet
 async function wallPoster(docs,name){
-  if(docs.some(d=>(d.photos||[]).length))await loadPhotos(docs);
-  const blob=await makePdf(docs,"",'quiet');if(!blob)return;
+  // each sheet is laid out in the poster's own shape, 11 by 17 inches, so the photos and words fill the page, then set
+  // at full size on a single 11 by 17 sheet, upright or sideways as the sheet is (December 20, 2026)
+  const P=TREE_KIT.SIZES.poster,r=P.h/P.w,land=d=>!d.sq&&!!(d.lp||(d.pos==="left"||d.pos==="right")&&(d.photos||[]).length);
+  const pdocs=docs.map(d=>d&&d.centered&&!d.sq?Object.assign({},d,land(d)?{pw:PW*r,ph:PW}:{pw:PW,ph:PW*r}):d);
+  if(pdocs.some(d=>(d.photos||[]).length))await loadPhotos(pdocs);
+  const blob=await makePdf(pdocs,"",'quiet');if(!blob)return;
   let L;try{L=await TREE_KIT.pdfLib()}catch(e){toast("The PDF tool did not load.");return}
-  const src=await L.PDFDocument.load(await blob.arrayBuffer());const out=await L.PDFDocument.create();const pages=await out.embedPages(src.getPages());const P=TREE_KIT.SIZES.poster;
-  for(const pg of pages){const land=pg.width>pg.height,W=land?P.h:P.w,H=land?P.w:P.h;const sh=out.addPage([W,H]);const s=Math.min(W/pg.width,H/pg.height);sh.drawPage(pg,{x:(W-pg.width*s)/2,y:(H-pg.height*s)/2,xScale:s,yScale:s})}
+  const src=await L.PDFDocument.load(await blob.arrayBuffer());const out=await L.PDFDocument.create();const pages=await out.embedPages(src.getPages());
+  for(const pg of pages){const wide=pg.width>pg.height,W=wide?P.h:P.w,H=wide?P.w:P.h;const sh=out.addPage([W,H]);const s=Math.min(W/pg.width,H/pg.height);sh.drawPage(pg,{x:(W-pg.width*s)/2,y:(H-pg.height*s)/2,xScale:s,yScale:s})}
   out.setTitle(name);out.setCreator("Fulton Community School");out.setProducer("TREE");
   await saveFile(new Blob([await out.save()],{type:"application/pdf"}),safeFile(name)+".pdf")}
 /* Print for the classroom. The sheets at child height, half letter, two to each letter page turned sideways, made through
@@ -16137,7 +16142,7 @@ function lensWallDoc(land){const ps=lensPlans();let ms=lensSorted(ps).kept;
 // the wall prints in one menu, beside a thread's or the lens's own prints
 function wallMenu(kind,id){const d=(o,sz)=>`data-print="${kind}"${id?` data-id="${esc(id)}"`:""}${o?` data-orient="${o}"`:""}${sz?` data-size="${sz}"`:""}`;
   return `<details class="pmenu"><summary class="btn small ghost">For the wall</summary><div class="pmenu-list">
-    <button class="linkbtn" ${d("","")}>Upright, PDF</button><button class="linkbtn" ${d("","")} data-word="1">Upright, Word</button><button class="linkbtn" ${d("land","")}>Landscape, PDF</button><button class="linkbtn" ${d("land","")} data-word="1">Landscape, Word</button>${TREE_KIT.SIZES&&TREE_KIT.SIZES.poster?`<button class="linkbtn" ${d("","poster")}>Poster, 18 by 24</button>`:""}<button class="linkbtn" ${d("","half")}>Child height, half letter</button></div></details>`}
+    <button class="linkbtn" ${d("","")}>Upright, PDF</button><button class="linkbtn" ${d("","")} data-word="1">Upright, Word</button><button class="linkbtn" ${d("land","")}>Landscape, PDF</button><button class="linkbtn" ${d("land","")} data-word="1">Landscape, Word</button>${TREE_KIT.SIZES&&TREE_KIT.SIZES.poster?`<button class="linkbtn" ${d("","poster")}>Poster, 11 by 17</button>`:""}<button class="linkbtn" ${d("","half")}>Child height, half letter</button></div></details>`}
 function threadStoryDoc(th){return storyDoc("Project Story, "+th.name,th.story||{},[["Class",[th.classroom,(th.groups||[]).join(", ")].filter(Boolean).join(", ")||"All classes"],["Seen",weeksSpan(th.weeks)]])}
 function projectStoryDoc(x,s){return storyDoc("Project Story, "+x.name,s.fields||{},[["Classes",roomsText(x)],["Seen",weeksSpan(projWeeks(x))||shortDate(s.at)]])}
 function lensDocs(long,cap){
@@ -16635,7 +16640,7 @@ function cPhotos(ps,x,y,W,H){
 function cLayout(doc,md,A){
   const ps=(md.photos||[]).filter(p=>p.w&&p.h).slice(0,3),pos=md.pos||(md.land?"left":"top"),sq=!!md.sq;
   const beside=(pos==="left"||pos==="right")&&ps.length>0,land=(beside||!!md.lp)&&!sq;
-  const PWd=sq?PW:land?PH:PW,PHd=sq?PW:land?PW:PH,W=PWd-2*CM,ops=[];
+  const PWd=md.pw||(sq?PW:land?PH:PW),PHd=md.ph||(sq?PW:land?PW:PH),W=PWd-2*CM,ops=[];
   if(md.bg==="tint")ops.push({t:"rect",x:0,y:0,w:PWd,h:PHd,r:0,fill:mixW(A.t,.45)});
   const foot=(md.footLine||[]).filter(has).join("    ·    ");
   let cap={s:[1.05,1.1,1.2],l:[1.5,1.6,1.6]}[md.tsize]||(md.card?[1.15,1.25,1.3]:[1.25,1.4,1.6]);if(md.capS)cap=cap.map(x=>Math.min(x,Math.max(md.capS,1)));
@@ -16796,7 +16801,7 @@ function cDraw(doc,ops){for(const o of ops){
 function drawCentered(doc,p,pageAcc){
   const A=accOf(p.acc)||ACC.story;const F=cFlow(doc,cReady(p),A);
   if(F.over&&!p.flow)centerOver.push(p.title||"A sheet");
-  F.pages.forEach((L,i)=>{if(i>0)doc.addPage(L.sq?[PW,PW]:"letter",L.land?"landscape":"portrait");const n=doc.getNumberOfPages();pageAcc[n]=A;pageInfo[n]={i:i+1,n:F.pages.length,display:true,foot:p.footer};cDraw(doc,L.ops)});
+  F.pages.forEach((L,i)=>{if(i>0)doc.addPage(p.pw?[L.PW,L.PH]:L.sq?[PW,PW]:"letter",p.pw?(L.PW>L.PH?"landscape":"portrait"):L.land?"landscape":"portrait");const n=doc.getNumberOfPages();pageAcc[n]=A;pageInfo[n]={i:i+1,n:F.pages.length,display:true,foot:p.footer};cDraw(doc,L.ops)});
 }
 // how a sheet prints, drawn on the page before anything is printed
 function cPreview(md){

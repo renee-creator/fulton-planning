@@ -29,7 +29,7 @@ test('the kit makes a sheet in each size', () => {
   const ctx = { window: win, document: {}, fetch: () => {}, btoa: () => '' };
   new Function('window', 'document', read('print-kit.js'))(win, ctx.document);
   const K = win.TREE_KIT;
-  assert.deepStrictEqual(K.pdf({ size: 'poster' }).o, { unit: 'pt', format: [1296, 1728] });
+  assert.deepStrictEqual(K.pdf({ size: 'poster' }).o, { unit: 'pt', format: [792, 1224] });
   assert.deepStrictEqual(K.pdf({ size: 'half', orientation: 'landscape' }).o, { unit: 'pt', orientation: 'landscape', format: [396, 612] });
   assert.deepStrictEqual(K.pdf({ unit: 'pt', format: 'letter' }).o, { unit: 'pt', format: 'letter' });
   const D = { Document: class { constructor(o) { this.o = o; } } };

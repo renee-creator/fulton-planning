@@ -41,7 +41,7 @@
      no blocks, an evaluation with nothing scored or a slide with no title and no photo, shows Nothing to print yet and
      no file is made. TREE_KIT.isEmpty(doc) checks one page, TREE_KIT.printable(docs) keeps the ones that hold something.
    TREE_KIT.cardsPerHtml() and TREE_KIT.signSizeHtml() are the small choices shown in the print preview whenever a print
-     holds cards or signs, Cards per page 1, 2 or 4 and Sign size Letter, Half letter or 18 by 24. Each device remembers
+     holds cards or signs, Cards per page 1, 2 or 4 and Sign size Letter, Half letter or 11 by 17. Each device remembers
      its last choice (setChoice). TREE_KIT.pageKind(doc) says whether a doc is a card, a sign or a page, pagePlan(kind)
      how its pages are set, and TREE_KIT.repage(blob, plan) -> Promise<Blob> sets the finished PDF two or four cards to a
      letter page with dotted cut lines, and a sign on half letter or the poster, scaled whole. Print one, some or all
@@ -75,7 +75,7 @@
   const SIZES = {
     letter: { w: 612, h: 792, name: 'Letter' },
     half: { w: 396, h: 612, name: 'Half letter' },
-    poster: { w: 1296, h: 1728, name: 'Poster, 18 by 24 inches' }
+    poster: { w: 792, h: 1224, name: 'Poster, 11 by 17 inches' }
   };
 
   // Andika, made by SIL for children learning to read, kept unchanged in the fonts folder with its license. Each key is
@@ -299,7 +299,7 @@
   const seg = (label, attr, opts, cur) => `<span class="tkchoice" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="cnt">${label}</span><span class="tseg" role="group" aria-label="${label}">${opts.map(([v, l]) => `<button type="button" data-${attr}="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join('')}</span></span>`;
   // the small choices shown in the print preview, when the print holds cards or signs
   const cardsPerHtml = () => seg('Cards per page', 'tkper', [[1, '1'], [2, '2'], [4, '4']], cardsPer());
-  const signSizeHtml = () => seg('Sign size', 'tksign', [['letter', 'Letter'], ['half', 'Half letter'], ['poster', '18 by 24']], signSize());
+  const signSizeHtml = () => seg('Sign size', 'tksign', [['letter', 'Letter'], ['half', 'Half letter'], ['poster', '11 by 17']], signSize());
   // what a page of a print is: a card (a centred one-page sheet), a sign, or a page that stays as it is
   const pageKind = p => p && p.sign ? 'sign' : p && p.centered && !p.land && !p.lp && !p.sq && !p.pos ? 'card' : 'page';
   // how one page is set from its kind and the choices, n cards to a letter page or a sign at its size
@@ -309,7 +309,7 @@
     return { n: 1, size: 'letter' };
   }
   /* The finished PDF laid out again. Pages set n to a letter page, two side by side on a landscape page or four in a
-     grid, each cut on a dotted line, the quiet footer left off. A sign is set on a half letter page or an 18 by 24 inch
+     grid, each cut on a dotted line, the quiet footer left off. A sign is set on a half letter page or an 11 by 17 inch
      poster, scaled whole, so its words stay sharp. plan holds one { n, size } for each page. */
   async function repage(blob, plan) {
     const L = await pdfLib(); const src = await L.PDFDocument.load(blob instanceof Uint8Array ? blob : await blob.arrayBuffer());
