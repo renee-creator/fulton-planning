@@ -5629,7 +5629,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="8ce9b7475bc8";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="d88cfcfd7760";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -15497,10 +15497,10 @@ function lensQuote(L){if(L&&has(L.wallQuote))return {text:L.wallQuote.replace(/^
 // the lens sheet measured as wallPoster lays it out, so it is known to fit one 11 by 17 page before it prints
 function lensPosterFits(d){try{if(!window.jspdf)return true;const P=TREE_KIT.SIZES.poster,B=PW*.86;const md=Object.assign({tsize:"l"},d,{pw:B,ph:B*P.h/P.w});
   const F=cFlow(planDoc({unit:"pt",format:"letter"}),cReady(md),accOf(md.acc)||ACC.story);return !F.over&&F.pages.length===1&&!(F.pages[0].s<.8)}catch(e){return true}}
-// on the wall the reading tells what the child did and how the educators saw it. Sentences about what the plan or record
-// leaves out, or that only report what a plan names, help the team reflect and stay in the Summary and Full set. A question
+// on the wall the reading tells what the child did and what it may mean. Sentences about the educators or what they recorded,
+// about what the plan or record leaves out, or that only report what a plan names, help the team reflect and stay in the Summary and Full set. A question
 // with nothing left drops off the sheet (December 21, 2026)
-const LENS_GAP=/\b(the|this|that|our) (plan|record|observation|notes?|entry|documentation)\b|\b(does|do|did) not\b|\bdoesn't\b|\bnot (recorded|described|named|noted|mentioned)\b|\b(is|are) (named|listed|mentioned)\b|\bno (mention|record|description)\b/i;
+const LENS_GAP=/\b(the|this|that|our) (plan|record|observation|notes?|entry|documentation)\b|\b(educators?|teachers?|adults?|staff)\b|\brecord(s|ed|ing)?\b|\b(does|do|did|is|are) not\b|\bdoesn't\b|\bisn't\b|\bnot (recorded|described|named|noted|mentioned|visible|shown)\b|\b(is|are) (named|listed|mentioned)\b|\bno (mention|record|description)\b/i;
 function lensWallSeen(t){if(!has(t))return "";const ss=String(t).match(/[^.!?]+[.!?]+["\u201d')]*\s*|[^.!?]+$/g)||[String(t)];return ss.map(x=>x.trim()).filter(x=>x&&!LENS_GAP.test(x)).join(" ")}
 function lensWallMoment(room){const scan=lensScan(room);const ms=(scan&&scan.moments)||[];if(!ms.length)return null;const pk=(LENS.wallPick||{})[room];
   return (pk&&ms.find(m=>m.planId===pk.planId&&m.quote===pk.quote))||ms.find(lensWallPhoto)||null}

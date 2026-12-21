@@ -106,7 +106,9 @@ test('the lens 11 by 17 leaves out what the plan does not describe', async t => 
   const r = await s.p.evaluate(() => [lensWallSeen('Chalk and a strainer in what the plan calls the sensory van. The plan does not describe the quality of the materials.'),
     lensWallSeen('The plan names the sensory van and does not describe light, order or layout.'),
     lensWallSeen('Luca rubbed the chalk over the strainer. He switched colors. The plan does not record an educator response.'),
-    lensWallSeen('Chalk in several colors and a strainer are named.')]);
-  assert.deepStrictEqual(r, ['', '', 'Luca rubbed the chalk over the strainer. He switched colors.', '']);
+    lensWallSeen('Chalk in several colors and a strainer are named.'),
+    lensWallSeen('Luca says "look I am making soup." No educator words are recorded, so the tone of the adult is not visible.'),
+    lensWallSeen("The educator records Luca's words. It may be that Luca was deciding what his soup needed next.")]);
+  assert.deepStrictEqual(r, ['', '', 'Luca rubbed the chalk over the strainer. He switched colors.', '', 'Luca says "look I am making soup."', 'It may be that Luca was deciding what his soup needed next.']);
   await s.close();
 });
