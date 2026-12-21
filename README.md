@@ -1102,6 +1102,17 @@ Video clips. An educator records a clip of up to three minutes on the class phon
 - **Before Monday.** The director's Today shows one folded card from cycleHealth in the data head, educators with no Wonder this week, threads with no plan this week, plans with Final remarks unwritten and drafts not sent, each name a link to the item. Nothing shows when the server does not send it.
 - **Photos.** Lists, cards and the observation picker load /photo/<id>?w=1200 when the server says it offers resized copies, and fall back to the small copy or the original when that copy cannot be loaded. Printing, slides and walls keep the full size.
 
+## Prints for display, reviewed December 20, 2026
+
+- **Words with their own photo.** A thread's and the lens's For the wall sheet shows up to four photos, two on a child height half sheet, each with the words of its own observation beneath it, the child's own words with the child's name first, otherwise the observation's first sentence. Then the question or the lens's meaning, and the team's thinking, Where it is now and What we might offer next for a thread, From our planning for the lens, two sentences from the plans that read on their own and name no educator. A Wall sheet with nothing written under its photo carries the same words.
+- **No educator names on display.** Observation sheets, slides, Wall sheets and the other prints for display never name an educator. The Settings switch now covers the team reports and portfolios only.
+- **Sizes.** A half sheet is laid out at half letter itself, so its words keep their size, and a poster is laid out a little narrower than letter with the larger type, so its words grow with the photos.
+- **Boxes** are white with a thin border in the accent color.
+- **Children's words** print with one set of quote marks, and words found twice in a note print once, with the child's name.
+- **Wall titles and dates.** A Wall sheet whose title repeats the project's name or an earlier sheet carries its day, such as Creek walk, November 20. The opening and closing sheets show the months from the first photo on the wall to the last. A new wall's opening and closing sheets take children's words of four words or more.
+
+test/s96-display-review.test.js checks it.
+
 ## Plans on 11 by 17, December 20, 2026
 
 A plan's More menu has Download 11 by 17 PDF beside Download PDF and Download Word. A Classroom plan prints its two pages side by side on one landscape 11 by 17 sheet, each page at full letter size, so the whole plan, the curriculum web included, hangs as one sheet. An Individual plan is always one upright 11 by 17 sheet, its pages one above the other when it runs past one page. Any other plan enlarges each page onto its own 11 by 17 sheet. Nothing in the plan is laid out again. test/plan-poster.test.js checks it.

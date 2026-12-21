@@ -3229,7 +3229,7 @@ function slideDoc(s){
   const room=(n&&n.classroom)||s.classroom,day=longDate(iso(new Date((n&&n.at)||s.at||Date.now()))),by=(n&&n.by)||s.by||"";
   const dAt=s.dateAt||"top",foot=[dAt==="foot"?day:"",...(s.footExtra||[])];
   return {centered:true,display:true,type:"report",acc:s.pal||"story",pos:s.pos||(s.land?"left":"top"),sq:!!s.sq,lp:!s.sq&&s.page==="land",bg:s.bg||"",fonts:s.fonts||{},tsize:s.tsize||"m",brand:s.brand,footLine:foot,
-    title:String(s.title||"").trim()?displayText(s.title,mode,all):"",details:[room?room+" class":"",dAt==="top"?day:"",s.showBy===false?"":pBy(by)],photos:slidePhotos(s).map(id=>notices.get(id)).flatMap(momentPhotos),blocks};
+    title:String(s.title||"").trim()?displayText(s.title,mode,all):"",details:[room?room+" class":"",dAt==="top"?day:""],photos:slidePhotos(s).map(id=>notices.get(id)).flatMap(momentPhotos),blocks};
 }
 // the closing quotes the original Documentation Slides offered
 // a removed quote keeps its place as null, so a closing quote already chosen by its number stays the same one
@@ -4703,7 +4703,6 @@ function slideDesignHtml(s){
     <div class="fld-label">Page${seg("sq",s.sq?"1":s.page==="land"?"land":"",[["","Letter"],["land","Landscape"],["1","Square"]])}</div>
     <div class="fld-label">Date${seg("dateAt",s.dateAt||"top",[["top","Under the title"],["foot","At the foot"],["none","Leave it off"]])}</div>
     <label class="radio"><input type="checkbox" data-sfchk="brand" ${(s.brand!==undefined?s.brand:PRINT.schoolDocs)?"checked":""}><span>The school's name above the title</span></label>
-    <label class="radio"><input type="checkbox" data-sfchk="showBy" ${s.showBy===false?"":"checked"}><span>The educator's name under the title</span></label>
   </section>`;
 }
 function refreshSlidePreview(s){const el=$("#slideprev");if(el)el.innerHTML=cPreview(slideDoc(s))}
@@ -9858,6 +9857,8 @@ function changeKeptBy(v){const f=noticeForm;if(!f||!v)return;
 // a quote counts as a child's words when a child is named as saying it, or it is a statement in an observation.
 // An unnamed question in an observation is most often the educator's prompt.
 const childsWords=l=>!!l.name||(!l.title&&!/\?\s*$/.test(l.words));
+// the same words found twice in a note, once as a named line and once inside quote marks, print once, with the child's name
+function uniqLines(ls){const out=[];const k=l=>wallWords(l.words).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();for(const l of ls){const i=out.findIndex(o=>k(o)===k(l));if(i<0)out.push(l);else if(!out[i].name&&l.name)out[i]=l}return out}
 // photos that share one note are one story, so a list shows them together
 function shareGroups(list){const groups=[],by=new Map();
   for(const n of list){const t=String(n.noticed||"").trim().toLowerCase();const k=n.group?"g|"+n.group:n.photo&&t.length>=12?t+"|"+momentRooms(n).join("+"):"";
@@ -14506,7 +14507,8 @@ function momentBody(n){const h=momentHeading(n);const t=String(n.noticed||"").tr
 // a moment's sheet: the photo, the words as they were written, each child's line as a quote, and the wonder in a box
 const NAMED_LINE=/^([A-Z][A-Za-z.'’]{0,24}(?:-[A-Za-z.'’]{1,24})?(?: [A-Z][A-Za-z.'’-]{0,24})?(?: \[\?\])?) ?[-–] (.{2,})$/;
 const momentPhotos=n=>n&&n.photo&&n.photo.w?[{key:n.id,src:photoSrc(n),w:n.photo.w,h:n.photo.h}]:[];
-const momentDetails=n=>[momentRoomsText(n),longDate(iso(new Date(n.at||Date.now()))),pBy(n.by)];
+// a display piece never names an educator, whatever Settings says, since what staff write belongs to the school (December 20, 2026)
+const momentDetails=n=>[momentRoomsText(n),longDate(iso(new Date(n.at||Date.now())))];
 function momentDoc(n,mode,focus){
   mode=mode||PRINT.names;const blocks=[];let buf=[];
   const all=String(n.noticed||"")+"\n"+String(n.wonder||"");
@@ -14644,9 +14646,9 @@ function wallPhotoMoments(x){return projNotices(x).filter(n=>n.photo&&!inqHolds(
 function wallProposal(x){
   const sid=()=>"w"+Math.random().toString(36).slice(2,8);
   const ms=wallPhotoMoments(x);const words=projChildWords(x);
-  const sheets=[{id:sid(),kind:"begin",title:"Where it began",photos:ms[0]?[ms[0].id]:[],text:"",quotes:words.filter(w=>!ms[0]||w.at<=(ms[0].at||0)+864e5).slice(0,3),include:true}];
+  const sheets=[{id:sid(),kind:"begin",title:"Where it began",photos:ms[0]?[ms[0].id]:[],text:"",quotes:words.filter(w=>(!ms[0]||w.at<=(ms[0].at||0)+864e5)&&wallWords(w.words).split(/\s+/).length>=4).slice(0,3),include:true}];
   for(const n of ms)sheets.push({id:sid(),kind:"moment",title:(t=>t&&!wallDateTitle(t)?t:"")(momentTitle(n))||wallTitle(x,{title:""},n)||shortDate(n.at),photos:[n.id],text:"",quotes:childLines(n.noticed,true).slice(0,4),include:true});
-  sheets.push({id:sid(),kind:"now",title:"Where it is now",photo:"",text:"",quotes:words.slice(-3),include:true});
+  sheets.push({id:sid(),kind:"now",title:"Where it is now",photo:"",text:"",quotes:words.filter(w=>wallWords(w.words).split(/\s+/).length>=4).slice(-3),include:true});
   if(sheets[0].photos[0]&&sheets[1]&&sheets[1].photos[0]===sheets[0].photos[0])sheets[0].photos=[];
   return {sheets,at:Date.now(),by:whoAmI()};
 }
@@ -14763,22 +14765,27 @@ function wallQuoteRuns(qs){const wc=q=>q.words.split(/\s+/).filter(Boolean).leng
   for(let i=0;i<qs.length;i+=per)runs.push(qs.slice(i,i+per));return runs}
 // one sheet as the team planned it, or, with part, the sheets it is set across. The first carries the photos and the
 // team's words, and the children's words that do not fit go on to the next, titled continued.
-function wallSheetDoc(x,sh,part){
+function wallSheetDoc(x,sh,part,used){
   const mode=wallNames(x);const ns=wallPhotos(sh).map(id=>notices.get(id));const n=ns[0];
   const all=(sh.quotes||[]).map(q=>q.name+" - "+q.words).join("\n")+"\n"+(sh.text||"")+"\n"+ns.map(m=>m.noticed).join("\n");
   const seen=new Set(),qs=[];for(const q of sh.quotes||[]){const w=wallWords(q.words),k=w.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();if(!w||seen.has(k))continue;seen.add(k);qs.push({name:q.name,words:w})}
-  const runs=wallQuoteRuns(qs);const title=displayText(wallTitle(x,sh,n),mode,all);
-  const details=n?momentDetails(n):[x.home?x.home+" class":"",weeksSpan(projWeeks(x))||""];
+  const runs=wallQuoteRuns(qs);let title=displayText(wallTitle(x,sh,n),mode,all);
+  // a title already used on the wall, such as a second Creek walk, carries its day so each sheet reads as its own moment
+  const tk=v=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();if(used&&n){if(used.has(tk(title)))title+=", "+new Date(n.at||Date.now()).toLocaleDateString("en-US",{month:"long",day:"numeric"});used.add(tk(title))}
+  const details=n?momentDetails(n):[x.home?x.home+" class":"",wallSpan(x)];
   const make=(i,list)=>{const blocks=[];
     if(!i&&has(sh.text))blocks.push({t:"box",text:displayText(sh.text,mode,all)});
-    // a sheet with a photo and nothing written under it carries a line from the observation as its caption
-    if(!i&&!has(sh.text)&&!qs.length&&n){const b=momentBody(n),c=b?sentFit(b.split("\n").filter(has).join(" "),170):"";if(has(c)&&c.toLowerCase()!==title.toLowerCase())blocks.push({t:"para",text:displayText(c,mode,all)})}
+    // a sheet with a photo and nothing written under it carries its observation's words, the child's own words with the
+    // child's name when there are some, otherwise the first sentence, unless that sentence only repeats the title
+    if(!i&&!has(sh.text)&&!qs.length&&n){const c=wallCap(n,mode,all);if(has(c.credit))blocks.push({t:"quote",words:c.name,by:c.credit});else if(has(c.name)&&tk(c.name)!==tk(title)&&tk(c.name)!==tk(wallTitle(x,sh,n)))blocks.push({t:"para",text:c.name})}
     list.forEach(q=>blocks.push({t:"quote",words:displayText(q.words,mode,all),by:credit(q.name,mode)}));
     return Object.assign({centered:true,display:true,type:"report",acc:"story",title:i?title+", continued":title,details,photos:i?[]:ns.flatMap(momentPhotos),blocks},wallLand(x)?{lp:true,pos:"left"}:{})};
   const docs=(runs.length?runs:[[]]).map((r,i)=>make(i,r));
   return part?docs:docs[0];
 }
-function wallDocs(x){const ss=((x.wall&&x.wall.sheets)||[]).filter(s=>s.include).flatMap(sh=>wallSheetDoc(x,sh,true));if(!ss.length)return ss;const op=wallOpeningDoc(x);return op?[op,...ss]:ss}
+// the months a wall covers, from the first photo on it to the last, so the opening and closing sheets match the sheets between
+function wallSpan(x){const ats=((x.wall&&x.wall.sheets)||[]).filter(s=>s.include).flatMap(sh=>wallPhotos(sh).map(id=>(notices.get(id)||{}).at));return monthSpan(ats)||weeksSpan(projWeeks(x))||""}
+function wallDocs(x){const seen=new Set([String(x.name||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()].filter(Boolean));const ss=((x.wall&&x.wall.sheets)||[]).filter(s=>s.include).flatMap(sh=>wallSheetDoc(x,sh,true,seen));if(!ss.length)return ss;const op=wallOpeningDoc(x);return op?[op,...ss]:ss}
 // a wall can hang sideways, every sheet the same way so the run lines up
 function wallLand(x){return !!(x&&x.wall&&x.wall.page==="land")}
 // the sheet that opens a wall, when the team chooses it. It carries the project's name, the experience it grew from, what
@@ -14791,7 +14798,7 @@ function wallOpeningDoc(x){if(!x||!x.wall||!x.wall.opening)return null;
   if(has(exp))blocks.push({t:"para",text:displayText(exp,mode,all)});
   if(has(under))blocks.push({t:"box",text:displayText(under,mode,all)});
   if(has(intent))blocks.push({t:"para",text:displayText(intent,mode,all)});
-  return Object.assign({centered:true,display:true,type:"report",acc:"story",title:x.name||"Our project",details:[roomsText(x),weeksSpan(projWeeks(x))||""],photos:n?momentPhotos(n):[],blocks},wallLand(x)?{lp:true,pos:"left"}:{})}
+  return Object.assign({centered:true,display:true,type:"report",acc:"story",title:x.name||"Our project",details:[roomsText(x),wallSpan(x)],photos:n?momentPhotos(n):[],blocks},wallLand(x)?{lp:true,pos:"left"}:{})}
 /* The wall at a readable size. Each sheet is measured before it prints, and while its words would be set smaller than
    their usual size a quote moves on to the next sheet. When the team's own words are still too long for one sheet, the
    sheet prints at its usual size over two and the educator hears which one to shorten, so type never shrinks. */
@@ -14813,9 +14820,11 @@ function wallLongWarn(long){if(long.length)setTimeout(()=>toast(`${long.length==
 async function wallPoster(docs,name){
   // each sheet is laid out in the poster's own shape, 11 by 17 inches, so the photos and words fill the page, then set
   // at full size on a single 11 by 17 sheet, upright or sideways as the sheet is (December 20, 2026)
-  const P=TREE_KIT.SIZES.poster,r=P.h/P.w,land=d=>!d.sq&&!!(d.lp||(d.pos==="left"||d.pos==="right")&&(d.photos||[]).length);
-  const pdocs=docs.map(d=>d&&d.centered&&!d.sq?Object.assign({},d,land(d)?{pw:PW*r,ph:PW}:{pw:PW,ph:PW*r}):d);
-  if(pdocs.some(d=>(d.photos||[]).length))await loadPhotos(pdocs);
+  // the sheet is laid out a little narrower than letter and with the larger type, so on the poster the words grow with the
+  // photos and read from across a room (December 20, 2026)
+  const P=TREE_KIT.SIZES.poster,r=P.h/P.w,land=d=>!d.sq&&!!(d.lp||(d.pos==="left"||d.pos==="right")&&(d.photos||[]).length),B=PW*.86;
+  const pdocs=docs.map(d=>d&&d.centered&&!d.sq?Object.assign({tsize:"l"},d,land(d)?{pw:B*r,ph:B}:{pw:B,ph:B*r}):d);
+  if(pdocs.some(d=>(d.photos||[]).length||(d.blocks||[]).some(b=>b.t==="grid")))await loadPhotos(pdocs);
   const blob=await makePdf(pdocs,"",'quiet');if(!blob)return;
   let L;try{L=await TREE_KIT.pdfLib()}catch(e){toast("The PDF tool did not load.");return}
   const src=await L.PDFDocument.load(await blob.arrayBuffer());const out=await L.PDFDocument.create();const pages=await out.embedPages(src.getPages());
@@ -14840,7 +14849,11 @@ async function planPoster(p){const blob=await makePdf([p],"",'quiet');if(!blob)r
 /* Print for the classroom. The sheets at child height, half letter, two to each letter page turned sideways, made through
    the print kit from the same centred layout as the wall, then set two to a page (November 4, 2026) */
 async function halfSheets(docs,name){
-  if(docs.some(d=>(d.photos||[]).length))await loadPhotos(docs);
+  // each sheet is laid out at half letter itself, so its words keep their size and read at child height, rather than a
+  // letter sheet shrunk to half (December 20, 2026)
+  const HS=TREE_KIT.SIZES.half,wideD=d=>!d.sq&&!!(d.lp||(d.pos==="left"||d.pos==="right")&&(d.photos||[]).length);
+  docs=docs.map(d=>d&&d.centered&&!d.sq&&!d.pw?Object.assign({},d,wideD(d)?{pw:HS.h,ph:HS.w}:{pw:HS.w,ph:HS.h}):d);
+  if(docs.some(d=>(d.photos||[]).length||(d.blocks||[]).some(b=>b.t==="grid")))await loadPhotos(docs);
   const blob=await makePdf(docs,"",'quiet');if(!blob)return;
   let L;try{L=await TREE_KIT.pdfLib()}catch(e){toast("The PDF tool did not load.");return}
   const src=await L.PDFDocument.load(await blob.arrayBuffer());const out=await L.PDFDocument.create();const pages=await out.embedPages(src.getPages());
@@ -14856,7 +14869,7 @@ async function halfSheets(docs,name){
 // a thread's sheets for the classroom. Each photo observation with the children's words on it, as the wall shows a moment
 function threadKidDocs(th){const ns=threadNotices(th).filter(n=>n.photo&&!inqHolds(n.id)).sort((a,b)=>(a.at||0)-(b.at||0));
   const posts=ns.filter((n,i)=>ns.findIndex(o=>(o.group||o.id)===(n.group||n.id))===i);const mode=PRINT.names;
-  return posts.map(n=>{const grp=noteGroup(n).filter(g=>g.photo).slice(0,3);const qs=childLines(n.noticed,true).filter(childsWords).slice(0,4);
+  return posts.map(n=>{const grp=noteGroup(n).filter(g=>g.photo).slice(0,3);const qs=uniqLines(childLines(n.noticed,true).filter(childsWords)).slice(0,4);
     const all=qs.map(q=>q.name+" - "+q.words).join("\n")+"\n"+grp.map(m=>m.noticed).join("\n");
     const blocks=qs.map(q=>({t:"quote",words:displayText(q.words,mode,all),by:credit(q.name,mode)}));
     if(!blocks.length)blocks.push({t:"para",text:displayText(firstLine(momentBody(n)||n.noticed,200),mode,all)});
@@ -14928,25 +14941,47 @@ function storyDoc(title,fields,meta){
    Made like a slide, for a hallway or a classroom wall. The photos are the largest part, with the question or the
    meaning in a box and a few lines in the children's and the educators' own words. Upright or landscape, and at letter,
    poster or child height through the same prints as a wall (December 19, 2026). */
-function threadWallDoc(t,land){const mode=PRINT.names;
+// the months a set of moments spans, such as September to December 2026, for the line under a wall sheet's title
+function monthSpan(ats){const a=ats.filter(Boolean).sort((x,y)=>x-y);if(!a.length)return "";const f=d=>new Date(d).toLocaleDateString("en-US",{month:"long"}),y=d=>new Date(d).getFullYear(),m=d=>y(d)*12+new Date(d).getMonth();
+  const lo=a[0],hi=a[a.length-1];if(m(lo)===m(hi))return f(lo)+" "+y(lo);return y(lo)===y(hi)?`${f(lo)} to ${f(hi)} ${y(hi)}`:`${f(lo)} ${y(lo)} to ${f(hi)} ${y(hi)}`}
+// the words under a photo on a wall sheet, from that photo's own observation. The child's own words come first, with the
+// child's name beneath, and otherwise the observation's first sentence, so the words always tell what the photo shows.
+function wallCap(n,mode,all){const q=childLines(String(n.noticed||""),true).filter(l=>childsWords(l)&&l.name).find(l=>wallWords(l.words).length>=3&&wallWords(l.words).length<=140);
+  if(q)return {name:"\u201c"+displayText(wallWords(q.words),mode,all)+"\u201d",credit:credit(q.name,mode)};
+  const t=(momentBody(n)||String(n.noticed||"")).split("\n").filter(has).join(" ").replace(/\s+/g," ").trim(),f=(t.match(/^.*?[.!?](?=\s|$)/)||[t])[0];
+  return {name:displayText(f.length>150?wordCut(f,150)+".":f,mode,all),credit:""}}
+const wallTiles=(ns,mode,all)=>ns.map(n=>Object.assign({key:n.id,src:photoSrc(n)},wallCap(n,mode,all)));
+/* For the wall, a thread and the lens on one sheet (December 20, 2026). Up to four photos, each with the words of its own
+   observation beneath it, then the question or the lens's meaning in a box, then the team's thinking, which belongs on the
+   wall as much as the photos do. Upright or landscape, and at letter, poster or child height through the same prints as a
+   wall. */
+function threadWallDoc(t,land,half){const mode=PRINT.names;
   const ns=threadNotices(t).filter(n=>n.photo&&n.photo.w&&!inqHolds(n.id)).sort((a,b)=>(a.at||0)-(b.at||0));
-  const posts=ns.filter((n,i)=>ns.findIndex(o=>(o.group||o.id)===(n.group||n.id))===i);const ph=spread(posts,3);
-  const lines=[];const seen=new Set();for(const n of [...posts].reverse())for(const l of childLines(n.noticed,true).filter(childsWords)){const k=l.words.toLowerCase();if(seen.has(k)||l.words.length>160)continue;seen.add(k);lines.push(l)}
-  const qs=spread(lines,2),lr=threadLastRemarks(t),now=lr?sentFit(lr.text,200):"",next=(t.next||[]).filter(has).slice(0,3);
-  const all=[t.question||"",now,...qs.map(q=>q.name+" - "+q.words),...ph.map(n=>n.noticed||"")].join("\n");const blocks=[];
+  const posts=ns.filter((n,i)=>ns.findIndex(o=>(o.group||o.id)===(n.group||n.id))===i);const ph=spread(posts,half?2:4);
+  const lr=threadLastRemarks(t),now=lr?sentFit(lr.text,220):"",next=(t.next||[]).filter(has).slice(0,3);
+  const all=[t.question||"",now,...ph.map(n=>n.noticed||"")].join("\n");const blocks=[];const tiles=wallTiles(ph,mode,all);
+  if(tiles.length)blocks.push({t:"grid",caps:true,cols:land&&tiles.length===3?3:2,tiles});
   if(has(t.question))blocks.push({t:"box",text:displayText(t.question,mode,all)});
-  qs.forEach(q=>blocks.push({t:"quote",words:displayText(q.words,mode,all),by:credit(q.name,mode)}));
-  if(has(now))blocks.push({t:"para",text:displayText(now,mode,all)});
-  if(next.length)blocks.push({t:"small",label:"What we might offer next",lines:next.map(v=>displayText(v,mode,all))});
-  return Object.assign({centered:true,display:true,type:"report",acc:"smallgroup",title:t.name||"A thread",details:[t.classroom?t.classroom+" class":"All classes",weeksSpan(t.weeks)||""],photos:ph.flatMap(momentPhotos),blocks},land?{lp:true,pos:"left"}:{})}
-function lensWallDoc(land){const ps=lensPlans();let ms=lensSorted(ps).kept;
+  if(has(now))blocks.push({t:"sect",label:"Where it is now",text:displayText(now,mode,all)});
+  if(next.length)blocks.push({t:"sect",label:"What we might offer next",lines:next.map(v=>displayText(v,mode,all))});
+  return Object.assign({centered:true,display:true,type:"report",acc:"smallgroup",title:t.name||"A thread",details:[t.classroom?t.classroom+" class":"All classes",monthSpan(ph.map(n=>n.at))],photos:[],blocks},land?{lp:true}:{})}
+// a sentence from a plan that reads on its own, so not one that begins partway through a thought, and not one naming an educator
+const LENS_BACK=/^(By|And|But|So|Then|This|These|That|Those|It|Its|They|Their|Them|He|She|His|Her|Also|However|Which|Who)\b/;
+function lensWallLine(t){const v=String(t||"").trim();if(!/^[A-Z\u201c"]/.test(v)||LENS_BACK.test(v))return false;
+  const eds=[...new Set([...roster.map(r=>r&&r.name),...GROUPS.map(g=>g&&g.educator)].filter(Boolean).map(x=>String(x).trim().split(/\s+/)[0]).filter(x=>x.length>=3))];
+  return !eds.some(e=>new RegExp("(^|[^A-Za-z])"+e.replace(/[^A-Za-z'-]/g,"")+"(?![A-Za-z])").test(v))}
+function lensWallDoc(land,half){const ps=lensPlans();let ms=lensSorted(ps).kept;
   if(lLang){const want=lLang.toLowerCase();const ok=new Set(ps.filter(p=>lensMarked(p).some(l=>l.toLowerCase()===want)).map(p=>p.id));ms=ms.filter(m=>ok.has(m.planId))}
   const withPh=[];const used=new Set();for(const m of [...ms].sort((a,b)=>String(a.week).localeCompare(String(b.week)))){const n=notices.get(m.planId);if(n&&n.photo&&n.photo.w&&!inqHolds(n.id)&&!used.has(n.group||n.id)){used.add(n.group||n.id);withPh.push(n)}}
-  const score=m=>m.hits.length*2+(m.obs?2:0)+(m.text.length>=60?1:0);
-  const top=ms.filter(m=>m.text.length>=40&&m.text.length<=260).sort((a,b)=>score(b)-score(a)||String(b.week).localeCompare(String(a.week))).slice(0,2);
-  const blocks=[];const meaning=sentFit(LENS.description||"",220);if(has(meaning))blocks.push({t:"box",text:meaning});
-  top.forEach(m=>blocks.push({t:"para",text:displayText(m.text,PRINT.names,m.text)}));
-  return Object.assign({centered:true,display:true,type:"report",acc:"individual",title:LENS.name||"Our lens",details:[lRoom==="All"?"All classes":lRoom+" class",RANGE_WORDS[lRange]||""],photos:spread(withPh,3).flatMap(momentPhotos),blocks},land?{lp:true,pos:"left"}:{})}
+  const ph=spread(withPh,half?2:4),phIds=new Set(ph.map(n=>n.id));
+  // the team's thinking comes from the plans in the lens, never from the observations already under the photos
+  const score=m=>m.hits.length*2+(m.text.length>=60?1:0);
+  const top=ms.filter(m=>!notices.get(m.planId)&&!phIds.has(m.planId)&&m.text.length>=40&&m.text.length<=260&&lensWallLine(m.text)).sort((a,b)=>score(b)-score(a)||String(b.week).localeCompare(String(a.week))).slice(0,2);
+  const mode=PRINT.names,all=[...top.map(m=>m.text),...ph.map(n=>n.noticed||"")].join("\n");const blocks=[];const tiles=wallTiles(ph,mode,all);
+  if(tiles.length)blocks.push({t:"grid",caps:true,cols:land&&tiles.length===3?3:2,tiles});
+  const meaning=sentFit(LENS.description||"",220);if(has(meaning))blocks.push({t:"box",text:meaning});
+  if(top.length)blocks.push({t:"sect",label:"From our planning",lines:top.map(m=>displayText(m.text,mode,all))});
+  return Object.assign({centered:true,display:true,type:"report",acc:"individual",title:LENS.name||"Our lens",details:[lRoom==="All"?"All classes":lRoom+" class",monthSpan(ph.map(n=>n.at))],photos:[],blocks},land?{lp:true}:{})}
 // the wall prints in one menu, beside a thread's or the lens's own prints
 function wallMenu(kind,id){const d=(o,sz)=>`data-print="${kind}"${id?` data-id="${esc(id)}"`:""}${o?` data-orient="${o}"`:""}${sz?` data-size="${sz}"`:""}`;
   return `<details class="pmenu"><summary class="btn small ghost">For the wall</summary><div class="pmenu-list">
@@ -15407,10 +15442,10 @@ function cWords(doc,md,A,s,cx,w,y0,ops){
     // words that run past five lines read left aligned, as long writing does, and short ones stay centred
     if(b.t==="para"){const z=12.5*s,lh=z*1.45;const ls=cwrap(doc,"fr",z,b.text,w),lf=ls.length>5;ls.forEach(l=>{put({t:"text",x:lf?cx-w/2:cx,y:y+z,k:"fr",s:z,c:D_INK,txt:l,left:lf});y+=lh});y+=10*s}
     else if(b.t==="quote"){if(B[i-1]&&B[i-1].t==="quote"){put({t:"dot",x:cx,y:y+3*s,r:2.2,c:A.c});y+=13*s}
-      const z=15*s,lh=z*1.28;cwrap(doc,"bm",z,oq+b.words+cq,w*.9).forEach(l=>{put({t:"text",x:cx,y:y+z*.86,k:"bm",s:z,c:D_INK,txt:l});y+=lh});
+      const z=15*s,lh=z*1.28;cwrap(doc,"bm",z,oq+wallWords(b.words)+cq,w*.9).forEach(l=>{put({t:"text",x:cx,y:y+z*.86,k:"bm",s:z,c:D_INK,txt:l});y+=lh});
       if(has(b.by)){put({t:"text",x:cx,y:y+9.5*s,k:"fr",s:9.5*s,c:D_MUTED,txt:ct(doc,b.by)});y+=14*s}y+=6*s}
     else if(b.t==="box"){const z=13*s,pad=14*s,lh=z*1.42;const ls=cwrap(doc,"bm",z,b.text,w-2*pad);const h=ls.length*lh+2*pad-3*s;
-      const lf=ls.length>5;if(i>0)y+=4*s;put({t:"rect",x:cx-w/2,y,w,h,r:10,fill:A.t});ls.forEach((l,j)=>put({t:"text",x:lf?cx-w/2+pad:cx,y:y+pad+z*.84+j*lh,k:"bm",s:z,c:D_INK,txt:l,left:lf}));y+=h+14*s}
+      const lf=ls.length>5;if(i>0)y+=4*s;put({t:"rect",x:cx-w/2,y,w,h,r:10,fill:[255,255,255],stroke:A.c});ls.forEach((l,j)=>put({t:"text",x:lf?cx-w/2+pad:cx,y:y+pad+z*.84+j*lh,k:"bm",s:z,c:D_INK,txt:l,left:lf}));y+=h+14*s}
     else if(b.t==="sect"){const lz=9.2*Math.min(s,1.25),z=13*s,lh=z*1.6,wk=b.strong?"bs":"fr";
       if(i>0&&B[i-1].t==="sect")y+=20*s;
       if(has(b.label)){put({t:"text",x:cx,y:y+lz,k:"fs",s:lz,c:deep(A.c),cs:lz*.16,txt:ct(doc,b.label).replace(/[.]+$/,"").toUpperCase()});y+=lz+8*s}
@@ -15501,12 +15536,12 @@ function cLayout(doc,md,A){
    name centred beneath. A tile with no photo is a soft frame with the name in it. With six tiles or fewer each credit sits
    under its photo; with more, the credits share one small line at the foot of the page. */
 function cGrid(doc,md,A,gb,top,W,H,PWd,PHd){
-  const ops=[],tiles=(gb.tiles||[]).slice(0,6),n=tiles.length,cols=n>1?2:1,rows=Math.max(1,Math.ceil(n/cols)),g=14,rg=12;
+  const ops=[],tiles=(gb.tiles||[]).slice(0,6),n=tiles.length,cols=Math.min(n,gb.cols||(n>1?2:1))||1,rows=Math.max(1,Math.ceil(n/cols)),g=14,rg=12;
   const rest=Object.assign({},md,{blocks:(md.blocks||[]).filter(b=>b.t!=="grid")}),ww=W*.8,wh=cWords(doc,rest,A,1,0,ww,0,null);
-  const credits=tiles.map(t=>t.credit).filter(has),under=n<=6,cz=8.5,cl=10.2;
+  const credits=tiles.map(t=>t.credit).filter(has),under=n<=6,cz=gb.caps?10:8.5,cl=gb.caps?12.5:10.2;
   const footL=!under&&credits.length?cwrap(doc,"fr",cz,"Photos. "+[...new Set(credits)].join(". ")+".",W).slice(0,4):[];
-  const tw=(W-g*(cols-1))/cols,nz=12.5,nlh=nz*1.3;
-  const nameL=t=>cwrap(doc,"fs",nz,t.name,tw-6).slice(0,2),credL=t=>under&&has(t.credit)?cwrap(doc,"fr",cz,t.credit,tw-6).slice(0,2):[];
+  const tw=(W-g*(cols-1))/cols,nz=gb.caps?12:12.5,nlh=nz*1.3,nk=gb.caps?"fr":"fs";
+  const nameL=t=>cwrap(doc,nk,nz,t.name,tw-6).slice(0,gb.caps?6:2),credL=t=>under&&has(t.credit)?cwrap(doc,"fr",cz,t.credit,tw-6).slice(0,2):[];
   const rowsL=[];for(let r=0;r<rows;r++){const R=tiles.slice(r*cols,r*cols+cols);rowsL.push({R,nh:Math.max(...R.map(t=>nameL(t).length))*nlh,ch:Math.max(0,...R.map(t=>credL(t).length))*cl})}
   const room=H-wh-22-(footL.length?footL.length*cl+10:0)-rowsL.reduce((a,r)=>a+r.nh+r.ch+6+rg,0)+rg;
   const ih=Math.max(40,Math.min(tw*.72,room/rows)),over=room/rows<40;
@@ -15516,7 +15551,7 @@ function cGrid(doc,md,A,gb,top,W,H,PWd,PHd){
     R.forEach((t,i)=>{const x=x0+i*(tw+g),im=t.key&&photoCache.get(t.key);
       if(im)ops.push({t:"img",x,y,w:tw,h:ih,key:t.key,src:t.src,cover:true,grid:true,iw:im.w,ih:im.h});
       else{ops.push({t:"rect",x,y,w:tw,h:ih,r:8,fill:tint});nameL(t).forEach((l,j,L2)=>ops.push({t:"text",x:x+tw/2,y:y+ih/2+nz*.35+(j-(L2.length-1)/2)*nlh,k:"fs",s:nz,c:D_MUTED,txt:l}))}
-      if(im)nameL(t).forEach((l,j)=>ops.push({t:"text",x:x+tw/2,y:y+ih+6+j*nlh+nz*.9,k:"fs",s:nz,c:D_INK,txt:l}));
+      if(im)nameL(t).forEach((l,j)=>ops.push({t:"text",x:x+tw/2,y:y+ih+6+j*nlh+nz*.9,k:nk,s:nz,c:D_INK,txt:l}));
       credL(t).forEach((l,j)=>ops.push({t:"text",x:x+tw/2,y:y+ih+6+nh+j*cl+cz,k:"fr",s:cz,c:D_MUTED,txt:l}))});
     y+=ih+6+nh+ch+rg});
   cWords(doc,rest,A,1,PWd/2,ww,y+10,ops);
@@ -15603,7 +15638,7 @@ function cDraw(doc,ops){for(const o of ops){
   else if(o.t==="img"){const im=photoCache.get(o.key);if(!im)continue;
     if(o.cover){const r=Math.max(o.w/im.w,o.h/im.h),w=im.w*r,h=im.h*r;try{doc.saveGraphicsState();doc.rect(o.x,o.y,o.w,o.h,null);doc.clip();doc.discardPath();doc.addImage(im.url,"JPEG",o.x+(o.w-w)/2,o.y+(o.h-h)/2,w,h,undefined,"FAST");doc.restoreGraphicsState()}catch(e){doc.addImage(im.url,"JPEG",o.x,o.y,o.w,o.h,undefined,"FAST")}}
     else doc.addImage(im.url,"JPEG",o.x,o.y,o.w,o.h,undefined,"FAST")}
-  else if(o.t==="rect"){doc.setFillColor(...o.fill);if(o.r)doc.roundedRect(o.x,o.y,o.w,o.h,o.r,o.r,"F");else doc.rect(o.x,o.y,o.w,o.h,"F")}
+  else if(o.t==="rect"){doc.setFillColor(...o.fill);const st=o.stroke?"FD":"F";if(o.stroke){doc.setDrawColor(...o.stroke);doc.setLineWidth(.9)}if(o.r)doc.roundedRect(o.x,o.y,o.w,o.h,o.r,o.r,st);else doc.rect(o.x,o.y,o.w,o.h,st)}
   else if(o.t==="line"){doc.setDrawColor(...o.c);doc.setLineWidth(o.w);doc.line(o.x1,o.y1,o.x2,o.y2)}
   else if(o.t==="dot"){doc.setFillColor(...o.c);doc.circle(o.x,o.y,o.r,"F")}}}
 function drawCentered(doc,p,pageAcc){
@@ -15621,7 +15656,7 @@ function cPreview(md){
       for(const o of L.ops){if(o.cover&&!o.grid)continue;
         if(o.t==="text")h+=`<text x="${o.x.toFixed(1)}" y="${o.y.toFixed(1)}" font-family="${fam(o.k)}" font-weight="${wt(o.k)}" font-size="${o.s.toFixed(2)}" fill="${rgb(o.c)}" text-anchor="${o.left?"start":"middle"}"${o.cs?` letter-spacing="${o.cs.toFixed(2)}"`:""}>${esc(o.txt)}</text>`;
         else if(o.t==="img")h+=`<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#eef1ec"/>`;
-        else if(o.t==="rect")h+=(o.after?"":`<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${o.r}" fill="${rgb(o.fill)}"/>`);
+        else if(o.t==="rect")h+=(o.after?"":`<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${o.r}" fill="${rgb(o.fill)}"${o.stroke?` stroke="${rgb(o.stroke)}" stroke-width="0.9"`:""}/>`);
         else if(o.t==="line")h+=`<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="${rgb(o.c)}" stroke-width="${o.w}"/>`;
         else if(o.t==="dot")h+=`<circle cx="${o.x}" cy="${o.y}" r="${o.r}" fill="${rgb(o.c)}"/>`}
       h+=`<line x1="${CM}" y1="${L.PH-42}" x2="${L.PW-CM}" y2="${L.PH-42}" stroke="${rgb(D_HAIR)}" stroke-width=".7"/><text x="${L.PW/2}" y="${L.PH-28}" font-family="${fam("fr")}" font-size="8" fill="${rgb(D_MUTED)}" text-anchor="middle">Observe    Provoke    Document    Reflect    Evolve</text>`;
@@ -15646,7 +15681,7 @@ async function sheetJpg(md,longSide){
   for(const o of ops){
     if(o.t==="text"){g.font=face(o.k).replace("%s",(o.s*k).toFixed(1));g.fillStyle=rgb(o.c);g.textAlign=o.left?"left":"center";if("letterSpacing" in g)g.letterSpacing=o.cs?(o.cs*k).toFixed(1)+"px":"0px";g.fillText(o.txt,o.x*k,o.y*k)}
     else if(o.t==="img"){const im=pics[o.key];if(!im)continue;if(o.cover){const r=Math.max(o.w/im.width,o.h/im.height),w=im.width*r,h=im.height*r;g.save();g.beginPath();g.rect(o.x*k,o.y*k,o.w*k,o.h*k);g.clip();g.drawImage(im,(o.x+(o.w-w)/2)*k,(o.y+(o.h-h)/2)*k,w*k,h*k);g.restore()}else g.drawImage(im,o.x*k,o.y*k,o.w*k,o.h*k)}
-    else if(o.t==="rect"){g.fillStyle=rgb(o.fill);g.beginPath();if(g.roundRect)g.roundRect(o.x*k,o.y*k,o.w*k,o.h*k,(o.r||0)*k);else g.rect(o.x*k,o.y*k,o.w*k,o.h*k);g.fill()}
+    else if(o.t==="rect"){g.fillStyle=rgb(o.fill);g.beginPath();if(g.roundRect)g.roundRect(o.x*k,o.y*k,o.w*k,o.h*k,(o.r||0)*k);else g.rect(o.x*k,o.y*k,o.w*k,o.h*k);g.fill();if(o.stroke){g.strokeStyle=rgb(o.stroke);g.lineWidth=.9*k;g.stroke()}}
     else if(o.t==="line"){g.strokeStyle=rgb(o.c);g.lineWidth=o.w*k;g.beginPath();g.moveTo(o.x1*k,o.y1*k);g.lineTo(o.x2*k,o.y2*k);g.stroke()}
     else if(o.t==="dot"){g.fillStyle=rgb(o.c);g.beginPath();g.arc(o.x*k,o.y*k,o.r*k,0,Math.PI*2);g.fill()}}
   // the same quiet footer as the printed sheet
@@ -15675,12 +15710,12 @@ async function centeredDocx(ch,p,D,A){
     return [new Table({width:{size:dx.reduce((a,b)=>a+b,0),type:WidthType.DXA},columnWidths:dx,layout:TableLayoutType.FIXED,borders:noT,alignment:CEN,rows:[new TableRow({children:cols.map((c,i)=>new TableCell({width:{size:dx[i],type:WidthType.DXA},borders:noB,verticalAlign:VerticalAlign.CENTER,children:c.items.map(o=>{const r=img(o,o.w,o.h);return r?P(r,{alignment:CEN,spacing:{after:120}}):P([])})}))})]}),P([],{spacing:{after:120}})]};
   // a field guide card's grid is a two column table with no borders, each cell the photo or a soft frame, then the name
   let GRID=null;
-  const gridTable=b=>{const G=GRID||{tw:240,ih:170,cols:2,under:true,footL:[]},tiles=(b.tiles||[]).slice(0,6),cols=tiles.length>1?2:1,cw=Math.round(10080/cols);
+  const gridTable=b=>{const G=GRID||{tw:240,ih:170,cols:2,under:true,footL:[]},tiles=(b.tiles||[]).slice(0,6),cols=Math.min(tiles.length,b.cols||(tiles.length>1?2:1))||1,cw=Math.round(10080/cols);
     const cell=t=>{const im=t&&t.key&&photoCache.get(t.key);if(!t)return new TableCell({width:{size:cw,type:WidthType.DXA},borders:noB,children:[P([])]});
       const kids=[];
-      if(im){const r=Math.min(G.tw/im.w,G.ih/im.h);kids.push(P(new ImageRun({type:"jpg",data:im.bytes,transformation:{width:Math.round(im.w*r*96/72),height:Math.round(im.h*r*96/72)}}),{alignment:CEN,spacing:{after:60}}));kids.push(P(run(t.name,"fs",12.5),{alignment:CEN,spacing:{after:G.under&&has(t.credit)?20:200}}))}
+      if(im){const r=Math.min(G.tw/im.w,G.ih/im.h);kids.push(P(new ImageRun({type:"jpg",data:im.bytes,transformation:{width:Math.round(im.w*r*96/72),height:Math.round(im.h*r*96/72)}}),{alignment:CEN,spacing:{after:60}}));kids.push(P(run(t.name,b.caps?"fr":"fs",b.caps?12:12.5),{alignment:CEN,spacing:{after:G.under&&has(t.credit)?20:200}}))}
       else kids.push(P(run(t.name,"fs",12.5,D_MUTED),{alignment:CEN,shading:{type:ShadingType.CLEAR,fill:hex(mixW(A.t,.35)),color:"auto"},spacing:{before:120,after:200,line:Math.round(G.ih*.55*20),lineRule:"atLeast"}}));
-      if(G.under&&has(t.credit))kids.push(P(run(t.credit,"fr",7,D_MUTED),{alignment:CEN,spacing:{after:200}}));
+      if(G.under&&has(t.credit))kids.push(P(run(t.credit,"fr",b.caps?10:7,D_MUTED),{alignment:CEN,spacing:{after:200}}));
       return new TableCell({width:{size:cw,type:WidthType.DXA},borders:noB,verticalAlign:VerticalAlign.TOP,children:kids})};
     const rows=[];for(let i=0;i<tiles.length;i+=cols)rows.push(new TableRow({cantSplit:true,children:Array.from({length:cols},(_,k)=>cell(tiles[i+k]))}));
     const out=[new Table({width:{size:10080,type:WidthType.DXA},columnWidths:Array(cols).fill(cw),layout:TableLayoutType.FIXED,borders:noT,alignment:CEN,rows})];
@@ -15697,9 +15732,9 @@ async function centeredDocx(ch,p,D,A){
     else if(b.t==="sect"&&md.plantCard){const first=B.findIndex(x=>x.t==="sect")===i;ls0(b).forEach(l=>out.push(P(run(l,first?"fr":"fs",first?20:14,first?D_INK:deep(A.c)),{alignment:CEN,spacing:{before:first?160:120,after:0,line:Math.round((first?20:14)*1.38*20),lineRule:"atLeast"}})))}
     else if(b.t==="para")String(b.text).split("\n").filter(has).forEach(l=>out.push(P(run(l,"fr",12.5*s),{alignment:CEN,spacing:{after:90,line:Math.round(12.5*s*1.45*20),lineRule:"atLeast"}})));
     else if(b.t==="quote"){if(B[i-1]&&B[i-1].t==="quote")out.push(P(run("•","fr",9,A.c),{alignment:CEN,spacing:{after:40}}));
-      out.push(P(run("“"+b.words+"”","bm",15*s),{alignment:CEN,spacing:{after:has(b.by)?20:100,line:Math.round(15*s*1.28*20),lineRule:"atLeast"}}));
+      out.push(P(run("“"+wallWords(b.words)+"”","bm",15*s),{alignment:CEN,spacing:{after:has(b.by)?20:100,line:Math.round(15*s*1.28*20),lineRule:"atLeast"}}));
       if(has(b.by))out.push(P(run(b.by,"fr",9.5*s,D_MUTED),{alignment:CEN,spacing:{after:100}}))}
-    else if(b.t==="box")out.push(P(run(b.text,"bm",13*s),{alignment:CEN,shading:{type:ShadingType.CLEAR,fill:hex(A.t),color:"auto"},indent:{left:300,right:300},spacing:{before:120,after:220,line:Math.round(13*s*1.42*20),lineRule:"atLeast"}}));
+    else if(b.t==="box")out.push(P(run(b.text,"bm",13*s),{alignment:CEN,border:Object.fromEntries(["top","bottom","left","right"].map(k=>[k,{style:BorderStyle.SINGLE,size:6,color:hex(A.c),space:8}])),indent:{left:300,right:300},spacing:{before:120,after:220,line:Math.round(13*s*1.42*20),lineRule:"atLeast"}}));
     else if(b.t==="sect"){const z=13*s,wk=b.strong?"bs":"fr";
       if(has(b.label))out.push(P(new TextRun({text:ct(doc,b.label).replace(/[.]+$/,"").toUpperCase(),font:word("fs"),bold:heavy("fs"),size:Math.round(9.2*Math.min(s,1.25)*2),color:hex(deep(A.c)),characterSpacing:Math.round(9.2*.16*20)}),{alignment:CEN,spacing:{before:i>0?Math.round(20*s*20):0,after:80}}));
       const L1=(b.lines||[]).filter(has),lw=b.cols>1&&L1.length>b.cols?Array.from({length:Math.ceil(L1.length/b.cols)},(_,r)=>L1.slice(r*b.cols,r*b.cols+b.cols).join("      ")):L1.map(l=>(b.bullets?"•  ":"")+l);
@@ -15867,7 +15902,7 @@ async function printsClick(t){
   // the official wording of each DRDP level, for any print that carries a level
   if(/drdp|portfolio|conf|fam|slide/i.test(t.dataset.print||""))try{await loadDrdpTxt()}catch(e){}
   const word=t.dataset.word==="1",long=t.dataset.long==="1",kind=t.dataset.print;
-  const out=async(docs,name)=>{if(!docs.length)return;const n=safeFile(name+(long?" full":""));if(docs.some(d=>(d.photos||[]).length||(d.blocks||[]).some(b=>b.t==="photo"||b.t==="photos"||b.t==="evpath"))){await loadPhotos(docs)}if(word)makeDocx(docs,n+".docx");else makePdf(docs,n+".pdf")};
+  const out=async(docs,name)=>{if(!docs.length)return;const n=safeFile(name+(long?" full":""));if(docs.some(d=>(d.photos||[]).length||(d.blocks||[]).some(b=>b.t==="photo"||b.t==="photos"||b.t==="evpath"||b.t==="grid"))){await loadPhotos(docs)}if(word)makeDocx(docs,n+".docx");else makePdf(docs,n+".pdf")};
   if(kind==="moment"){const n=notices.get(t.dataset.id);if(n)await out([momentDoc(n)],`Observation ${momentTitle(n)||n.classroom||""} ${iso(new Date(n.at||Date.now()))}`);return true}
   if(kind==="story"){const st=stories.get(t.dataset.id);if(st)await (word?storyDocx:storyPdf)(st);return true}
   if(kind==="storysmall"){const st=stories.get(t.dataset.id);if(st)await (word?storySmallDocx:storySmallPdf)(st);return true}
@@ -15910,9 +15945,9 @@ async function printsClick(t){
   if(kind==="portfolio"){const c=children.get(t.dataset.id);if(!c)return true;if(!portfolioItems(c).length){toast(`There is nothing in ${c.first}'s portfolio yet. Tag ${c.first} in an observation or a slide first.`);return true}await out(portfolioDocs(c),`Portfolio ${c.first}${c.last?" "+c.last:""}`);return true}
   if(kind==="thread"){const th=threads.get(t.dataset.id);if(th)out([threadDoc(th)],`Thread ${th.name}`);return true}
   if(kind==="threadwall"||kind==="lenswall"){const land=t.dataset.orient==="land",sz=t.dataset.size||"";let docs,name;
-    if(kind==="threadwall"){const th=threads.get(t.dataset.id);if(!th)return true;docs=[threadWallDoc(th,land)];name=`Thread ${th.name} for the wall`}
-    else{docs=[lensWallDoc(land)];name=`Lens ${LENS.name} for the wall`}
-    if(!(docs[0].photos||[]).length&&!(docs[0].blocks||[]).length){toast("There is nothing to put on the sheet yet.");return true}
+    if(kind==="threadwall"){const th=threads.get(t.dataset.id);if(!th)return true;docs=[threadWallDoc(th,land,sz==="half")];name=`Thread ${th.name} for the wall`}
+    else{docs=[lensWallDoc(land,sz==="half")];name=`Lens ${LENS.name} for the wall`}
+    if(!(docs[0].blocks||[]).length){toast("There is nothing to put on the sheet yet.");return true}
     if(sz==="poster"&&!word){await wallPoster(docs,name+" poster");return true}
     if(sz==="half"&&!word){await halfSheets(docs,name+" child height");return true}
     await out(docs,name+(land?" landscape":""));return true}
@@ -18774,7 +18809,7 @@ function renderSettings(){
       <div class="seg" role="group" aria-label="School name on plans"><button data-psr="1" aria-pressed="${PRINT.schoolRecords}">On</button><button data-psr="0" aria-pressed="${!PRINT.schoolRecords}">Off</button></div></div>
     <div class="prow"><div><b>Children's names on display documentation</b><div class="cnt">On observation sheets and walls. A wall can choose its own. Plans always keep names as written, and nothing in an observation changes.</div></div>
       <div class="seg" role="group" aria-label="Children's names">${NAME_MODES.map(([k,l])=>`<button data-pnm="${k}" aria-pressed="${PRINT.names===k}">${l}</button>`).join("")}</div></div>
-    <div class="prow"><div><b>Educators' names on display documentation</b><div class="cnt">Under the title of observation sheets, slides, walls, portfolios, and thread and project pages. Plans keep the educator as written.</div></div>
+    <div class="prow"><div><b>Educators' names on team prints</b><div class="cnt">On the thread, project and lens reports and portfolios. Observation sheets, slides, walls and the other prints for display never name an educator. Plans keep the educator as written.</div></div>
       <div class="seg" role="group" aria-label="Educators' names"><button data-pby="1" aria-pressed="${PRINT.by!==false}">On</button><button data-pby="0" aria-pressed="${PRINT.by===false}">Off</button></div></div></section>
   <section class="card"><div class="lbl">Proofreading</div><div class="hint">With this on, pressing Save or Send on a plan, project, thread, team inquiry, story or conference form also proofreads it first. Observations save straight away. You have it already, so you can try it before educators do. Everyone keeps the Proofread button at the bottom of pages with writing either way.</div>
     <div class="prow"><div><b>Proofread before save, for every educator</b><div class="cnt">${PROOF_SAVE?"On. Educators proofread as they save.":"Off. Educators use the Proofread button when they choose."}</div></div>
