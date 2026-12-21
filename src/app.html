@@ -1507,6 +1507,7 @@ function renderMain(){
         <details class="pmenu planmore" data-keep="1"><summary class="btn small ghost">More</summary><div class="pmenu-list">
         <button class="linkbtn" id="dl">Download PDF</button>
         <button class="linkbtn" id="dlw">Download Word</button>
+        ${TREE_KIT.SIZES&&TREE_KIT.SIZES.poster&&p.id!=="example"?`<button class="linkbtn" id="dlposter">Download 11 by 17 PDF</button>`:""}
         <button class="linkbtn" id="carry">Carry forward to next week</button>
         ${p.id!=="example"?`<button class="linkbtn" data-storyplan="${esc(p.id)}">Make a story</button>`:""}
         </div></details>
@@ -8594,6 +8595,7 @@ document.addEventListener("click",async e=>{
   if(t.id==="sample"){makePdf([EXAMPLE],"Fulton Community School sample classroom plan.pdf");return}
   if(!p)return;
   {const pm=t.closest&&t.closest("details.planmore");if(pm)pm.open=false}
+  if(t.id==="dlposter"){planPoster(p).catch(er=>{console.warn(er);toast("The 11 by 17 PDF could not be made. Try again.")});return}
   if(t.id==="dl"||t.id==="dlw"){const ev=planEvidenceDoc(p);
     (async()=>{const att=(p.attached||[]).length?await attachDocs(p):{docs:[],recipes:[]};const list=[p,...(ev?[ev]:[]),...att.docs];const ph=[...(ev?[ev]:[]),...att.docs.filter(d=>(d.photos||[]).length||(d.blocks||[]).some(b=>b.t==="photo"||b.t==="evpath"))];if(ph.length)await loadPhotos(ph);if(t.id==="dl")makePdf(list,fileName(p));else makeDocx(list,fileName(p).replace(/\.pdf$/,".docx"));
       // a recipe attached to the plan prints its demonstration sheets beside it
@@ -14819,6 +14821,15 @@ async function wallPoster(docs,name){
   const src=await L.PDFDocument.load(await blob.arrayBuffer());const out=await L.PDFDocument.create();const pages=await out.embedPages(src.getPages());
   for(const pg of pages){const wide=pg.width>pg.height,W=wide?P.h:P.w,H=wide?P.w:P.h;const sh=out.addPage([W,H]);const s=Math.min(W/pg.width,H/pg.height);sh.drawPage(pg,{x:(W-pg.width*s)/2,y:(H-pg.height*s)/2,xScale:s,yScale:s})}
   out.setTitle(name);out.setCreator("Fulton Community School");out.setProducer("TREE");
+  await saveFile(new Blob([await out.save()],{type:"application/pdf"}),safeFile(name)+".pdf")}
+/* A plan on 11 by 17 for a classroom wall (December 20, 2026). The plan's own pages, the curriculum web included, each
+   enlarged onto its own 11 by 17 sheet, upright for an upright page, so the plan reads from across the room. Nothing in
+   the plan is laid out again. */
+async function planPoster(p){const blob=await makePdf([p],"",'quiet');if(!blob)return;
+  let L;try{L=await TREE_KIT.pdfLib()}catch(e){toast("The PDF tool did not load.");return}
+  const src=await L.PDFDocument.load(await blob.arrayBuffer());const out=await L.PDFDocument.create();const pages=await out.embedPages(src.getPages());const P=TREE_KIT.SIZES.poster;
+  for(const pg of pages){const wide=pg.width>pg.height,W=wide?P.h:P.w,H=wide?P.w:P.h,s=Math.min(W/pg.width,H/pg.height);out.addPage([W,H]).drawPage(pg,{x:(W-pg.width*s)/2,y:(H-pg.height*s)/2,xScale:s,yScale:s})}
+  const name=fileName(p).replace(/\.pdf$/,"")+" 11 by 17";out.setTitle(name);out.setCreator("Fulton Community School");out.setProducer("TREE");
   await saveFile(new Blob([await out.save()],{type:"application/pdf"}),safeFile(name)+".pdf")}
 /* Print for the classroom. The sheets at child height, half letter, two to each letter page turned sideways, made through
    the print kit from the same centred layout as the wall, then set two to a page (November 4, 2026) */

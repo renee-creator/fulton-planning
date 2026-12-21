@@ -1102,6 +1102,10 @@ Video clips. An educator records a clip of up to three minutes on the class phon
 - **Before Monday.** The director's Today shows one folded card from cycleHealth in the data head, educators with no Wonder this week, threads with no plan this week, plans with Final remarks unwritten and drafts not sent, each name a link to the item. Nothing shows when the server does not send it.
 - **Photos.** Lists, cards and the observation picker load /photo/<id>?w=1200 when the server says it offers resized copies, and fall back to the small copy or the original when that copy cannot be loaded. Printing, slides and walls keep the full size.
 
+## Plans on 11 by 17, December 20, 2026
+
+A plan's More menu has Download 11 by 17 PDF beside Download PDF and Download Word. Each page of the plan, the curriculum web included, is enlarged onto its own 11 by 17 sheet, so a plan can hang on a classroom wall and be read from across the room. Nothing in the plan is laid out again. test/plan-poster.test.js checks it.
+
 ## Moments of the month, December 20, 2026
 
 Documentation, then Moments of the month, gathers one moment for each child at our school for a month, the month before by default, from what is already in TREE. Nothing is written on the page.
