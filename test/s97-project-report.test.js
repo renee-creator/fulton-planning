@@ -96,3 +96,17 @@ test('the lens 11 by 17 shows the meaning, a chosen moment and a quote', async t
   assert.deepStrictEqual(s.errors, []);
   await s.close();
 });
+
+// gap sentences about the plan stay off the lens wall sheet (December 21, 2026)
+test('the lens 11 by 17 leaves out what the plan does not describe', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const fx = await start(); const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  const r = await s.p.evaluate(() => [lensWallSeen('Chalk and a strainer in what the plan calls the sensory van. The plan does not describe the quality of the materials.'),
+    lensWallSeen('The plan names the sensory van and does not describe light, order or layout.'),
+    lensWallSeen('Luca rubbed the chalk over the strainer. He switched colors. The plan does not record an educator response.'),
+    lensWallSeen('Chalk in several colors and a strainer are named.')]);
+  assert.deepStrictEqual(r, ['', '', 'Luca rubbed the chalk over the strainer. He switched colors.', '']);
+  await s.close();
+});
