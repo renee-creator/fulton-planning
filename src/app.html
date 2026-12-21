@@ -14828,11 +14828,12 @@ async function planPoster(p){const blob=await makePdf([p],"",'quiet');if(!blob)r
   let L;try{L=await TREE_KIT.pdfLib()}catch(e){toast("The PDF tool did not load.");return}
   const src=await L.PDFDocument.load(await blob.arrayBuffer());const out=await L.PDFDocument.create();const pages=await out.embedPages(src.getPages());const P=TREE_KIT.SIZES.poster;
   // a Classroom plan's pages sit two side by side on one landscape sheet, each at its own letter size, so both pages read
-  // together (December 20, 2026). An Individual plan is always one sheet, upright when it is one page and its pages side by
-  // side on a landscape sheet when it runs longer. Other plans enlarge each page onto its own sheet.
-  const ind=p.type==="individual"&&pages.length>1;
-  if(p.type==="classroom"||ind){const per=ind?pages.length:2,slot=P.h/per;for(let i=0;i<pages.length;i+=per){const sh=out.addPage([P.h,P.w]),row=pages.slice(i,i+per);
-      row.forEach((pg,k)=>{const s=Math.min(slot/pg.width,P.w/pg.height),x0=row.length===1?(P.h-pg.width*s)/2:k*slot+(slot-pg.width*s)/2;sh.drawPage(pg,{x:x0,y:(P.w-pg.height*s)/2,xScale:s,yScale:s})})}}
+  // together (December 20, 2026). An Individual plan is always one upright sheet, its pages one above the other when it runs
+  // longer, since the classroom displays hold it upright. Other plans enlarge each page onto its own sheet.
+  if(p.type==="classroom"){const half=P.h/2;for(let i=0;i<pages.length;i+=2){const sh=out.addPage([P.h,P.w]),two=pages.slice(i,i+2);
+      two.forEach((pg,k)=>{const s=Math.min(half/pg.width,P.w/pg.height),x0=two.length===1?(P.h-pg.width*s)/2:k*half+(half-pg.width*s)/2;sh.drawPage(pg,{x:x0,y:(P.w-pg.height*s)/2,xScale:s,yScale:s})})}}
+  else if(p.type==="individual"){const sh=out.addPage([P.w,P.h]),slot=P.h/pages.length;
+    pages.forEach((pg,k)=>{const s=Math.min(P.w/pg.width,slot/pg.height);sh.drawPage(pg,{x:(P.w-pg.width*s)/2,y:P.h-(k+1)*slot+(slot-pg.height*s)/2,xScale:s,yScale:s})})}
   else for(const pg of pages){const wide=pg.width>pg.height,W=wide?P.h:P.w,H=wide?P.w:P.h,s=Math.min(W/pg.width,H/pg.height);out.addPage([W,H]).drawPage(pg,{x:(W-pg.width*s)/2,y:(H-pg.height*s)/2,xScale:s,yScale:s})}
   const name=fileName(p).replace(/\.pdf$/,"")+" 11 by 17";out.setTitle(name);out.setCreator("Fulton Community School");out.setProducer("TREE");
   await saveFile(new Blob([await out.save()],{type:"application/pdf"}),safeFile(name)+".pdf")}

@@ -1104,7 +1104,7 @@ Video clips. An educator records a clip of up to three minutes on the class phon
 
 ## Plans on 11 by 17, December 20, 2026
 
-A plan's More menu has Download 11 by 17 PDF beside Download PDF and Download Word. A Classroom plan prints its two pages side by side on one landscape 11 by 17 sheet, each page at full letter size, so the whole plan, the curriculum web included, hangs as one sheet. An Individual plan is always one sheet, enlarged upright when it is one page and its pages side by side on one landscape sheet when it runs longer. Any other plan enlarges each page onto its own 11 by 17 sheet. Nothing in the plan is laid out again. test/plan-poster.test.js checks it.
+A plan's More menu has Download 11 by 17 PDF beside Download PDF and Download Word. A Classroom plan prints its two pages side by side on one landscape 11 by 17 sheet, each page at full letter size, so the whole plan, the curriculum web included, hangs as one sheet. An Individual plan is always one upright 11 by 17 sheet, its pages one above the other when it runs past one page. Any other plan enlarges each page onto its own 11 by 17 sheet. Nothing in the plan is laid out again. test/plan-poster.test.js checks it.
 
 ## Moments of the month, December 20, 2026
 
