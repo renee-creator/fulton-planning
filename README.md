@@ -1102,6 +1102,15 @@ Video clips. An educator records a clip of up to three minutes on the class phon
 - **Before Monday.** The director's Today shows one folded card from cycleHealth in the data head, educators with no Wonder this week, threads with no plan this week, plans with Final remarks unwritten and drafts not sent, each name a link to the item. Nothing shows when the server does not send it.
 - **Photos.** Lists, cards and the observation picker load /photo/<id>?w=1200 when the server says it offers resized copies, and fall back to the small copy or the original when that copy cannot be loaded. Printing, slides and walls keep the full size.
 
+## Moments of the month, December 20, 2026
+
+Documentation, then Moments of the month, gathers one moment for each child at our school for a month, the month before by default, from what is already in TREE. Nothing is written on the page.
+
+- **The pick.** An observation from that month with a photo that tags the child alone, kept in the child's portfolio and not held by a team inquiry. Each photo is checked on the device with the face check Share uses. A photo with more than one face is left out. One face comes first, then the larger photo, then a moment with the child's own words, then the newest.
+- **Flags.** A child with no photo alone that month is named at the top. A pick where no face shows is named too, so an educator can choose another.
+- **Choose another.** Any educator can swap a pick for another of the child's moments that month. The choices and the photo checks are kept in settings/motm-YYYY-MM, which the server lets any educator change, never the kitchen account, so each photo is checked once for the team.
+- **Prints.** Tick one, some or all, then print a 4 by 6 card, two to a letter page with a dotted cut line, a half sheet at child height, two to a page, a letter page, or one class sheet a page for each class, upright or landscape. Each photo is cut close around the child's face. A piece has the child's name as Settings shows names, the child's words or the observation's first sentence, and the month, never an educator's name. test/motm.test.js checks it.
+
 ## Documentation and family prints, November 7, 2026
 
 - **Walls.** A wall sheet holds about three of the children's quotes and about sixty words of them, shared evenly over as few sheets as they need, each one after the first titled continued. Before printing, each sheet is measured, and while its words would be set smaller than their usual size a quote moves on to the next sheet. When the team's own words are still too long, the sheet carries on to a second sheet at its usual size and the educator hears which one to shorten. A quote written with its own quote marks prints with one pair, the same quote prints once, and a title made from a date when the wall was planned, such as The October 28, prints as the moment's first line or the project's name, with the date in the line beneath. A sheet with only a photo carries a line from its observation as its caption. Poster, 11 by 17 prints the wall's sheets on the print kit's poster size.

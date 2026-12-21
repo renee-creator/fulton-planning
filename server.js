@@ -63,6 +63,8 @@ const forViewer = (kind, doc, director, office) => {
 // the settings records kept from everyone but the director, in what each page receives and in the changes sent after
 // the three pantry records belong to Kitchen TREE (pantry.js) and reach a page only through /api/pantry/
 const DIRECTOR_SETTINGS = ['display', 'keeping', 'saves', 'readable', 'staffnotes', 'watch', 'backuppics', 'lulu', 'pantry', 'pantrylist', 'pantrytasks', 'learned'];
+// Moments of the month, settings/motm-YYYY-MM, hold each month's picks and photo checks, which any educator may change (December 20, 2026)
+const MOTM_ID = /^motm-\d{4}-\d{2}$/;
 const directorSetting = (kind, id) => kind === 'settings' && DIRECTOR_SETTINGS.includes(id);
 const DIRECTOR_FIELDS = ['feedback', 'feedbackBy', 'feedbackAt', 'reviewedAt', 'reviewedBy', 'byDirector'];
 // every box on the Individual and Classroom plans has writing before a plan is sent to the director, except Final remarks
@@ -3742,7 +3744,7 @@ async function handle(req, res) {
       op = 'set'; delete body.patch;
       body.data = Object.assign({}, cur && !cur.deleted && cur.doc ? cur.doc : {}, { names: [...was, { name: String(mine.name).trim().slice(0, 60), room: String((accountFor(me.name) || {}).room || mine.room || '').slice(0, 40) }], updatedAt: Date.now() });
     }
-    if (((kind === 'settings' && id !== 'educators' && !(id === 'staples' && (kitchenOnly || isOffice(me.name)))) || ((kind === 'threads' || kind === 'projects' || kind === 'inquiries') && op === 'delete')) && !isDirector(me.name)) { err(req, res, 403, kind === 'settings' ? 'Only the director can change Program settings.' : kind === 'projects' ? 'Only the director can remove a project. Close it instead, and it stays in the record.' : kind === 'inquiries' ? 'Only the director can remove a team inquiry. Close it instead, and it stays in the record.' : 'Only the director can remove a thread permanently. Ask the director if this needs to be removed.'); return; }
+    if (((kind === 'settings' && id !== 'educators' && !(id === 'staples' && (kitchenOnly || isOffice(me.name))) && !(MOTM_ID.test(id) && !kitchenOnly && op !== 'delete')) || ((kind === 'threads' || kind === 'projects' || kind === 'inquiries') && op === 'delete')) && !isDirector(me.name)) { err(req, res, 403, kind === 'settings' ? 'Only the director can change Program settings.' : kind === 'projects' ? 'Only the director can remove a project. Close it instead, and it stays in the record.' : kind === 'inquiries' ? 'Only the director can remove a team inquiry. Close it instead, and it stays in the record.' : 'Only the director can remove a thread permanently. Ask the director if this needs to be removed.'); return; }
     // the monthly snack and lunch menus are the director's to add and change
     if (kind === 'menus' && !isOffice(me.name) && !kitchenOnly) { err(req, res, 403, 'Only the director, the office and the kitchen add the monthly menus.'); return; }
     // an observation is removed by the educator who kept it or by the director, or by anyone who has just combined it into another

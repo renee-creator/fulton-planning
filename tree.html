@@ -1857,6 +1857,7 @@ function renderMain(){
   if(view==="story"){renderStory();return}
   if(view==="newsletter"){renderNewsletter();return}
   if(view==="share"){renderShare();return}
+  if(view==="motm"){renderMotm();return}
   if(view==="grant"){renderGrant();return}
   if(view==="conferences"){renderEmbed("conferences");return}
   if(view==="calendar"){renderEmbed("calendar");return}
@@ -2301,7 +2302,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="m-new
    back gesture, returns to the screen before, at the same place. */
 const NAVS=[];let navCur=null;
 function navState(){return {view,currentId:view==="plans"?currentId||null:null,slideOpen:view==="slide"?slideOpen:null,storyOpen:view==="story"?storyOpen:null,kidOpen:view==="child"?kidOpen:null,kidTab:view==="child"?kidTab:null,kidMoment:view==="child"?kidOpenMoment||null:null,projId:view==="projects"?projId||null:null}}
-const NAV_NAMES={recipes:"Recipes",songs:"Songs and stories",books:"Books",today:"Today",grant:"Farm to School",plans:"This week",bin:"Weekly bin",all:"All plans",threads:"Threads",projects:"Projects",lens:"Lens",moments:"Observations",slides:"Slides",walls:"Walls",stories:"Stories",children:"Children",conferences:"Conferences",calendar:"Calendar",settings:"Settings",import:"Bring in plans"};
+const NAV_NAMES={recipes:"Recipes",songs:"Songs and stories",books:"Books",today:"Today",grant:"Farm to School",plans:"This week",bin:"Weekly bin",all:"All plans",threads:"Threads",projects:"Projects",lens:"Lens",moments:"Observations",slides:"Slides",walls:"Walls",stories:"Stories",motm:"Moments of the month",children:"Children",conferences:"Conferences",calendar:"Calendar",settings:"Settings",import:"Bring in plans"};
 function navLabel(s){
   if(s.view==="search")return "Search";
   if(s.view==="drdpreview")return "DRDP review";
@@ -3622,6 +3623,139 @@ function renderSlides(){
   ${deckBar}
   ${ss.length?`<div class="tgrid3" style="margin-top:12px">${ss.map(card).join("")}</div>`:`<div class="empty" style="margin-top:12px">No slides yet.</div>`}`;
 }
+/* ---------- Moments of the month (December 20, 2026) ----------
+   A gathering page in Documentation. Nothing is written here. For every child at our school TREE picks one moment already
+   kept in TREE for a month, the month before by default. A pick is an observation with a photo that tags that one child
+   alone. Each photo is checked on this device by the same face check Share uses, and a photo showing more than one face
+   is left out. One face, the child facing the camera, comes first, then the larger, clearer photo, then the child's own
+   words, then the newest. A child with no photo alone that month is flagged, and so is a pick where no face shows. Any
+   educator can choose another of the child's moments. The choices and the photo checks are kept in settings/motm-YYYY-MM,
+   so a photo is checked once for the whole team. Prints are cut close around the child, as a 4 by 6 card, a half sheet
+   at child height, a letter page or one sheet for the class, upright or landscape, for one, some or all children, with
+   the child's name as Settings shows names and no educator's name. */
+const MOTM_SIZES=[["card","4 by 6 card"],["half","Half sheet, child height"],["letter","Letter page"],["class","Class sheet"]];
+let motmMonth="",motmRoom="All",motmOpen="",motmSize=LS.get("tree.motmsize","card"),motmLand=!!LS.get("tree.motmland",false);
+let motmTick=new Set(),motmDocs=new Map(),motmSubs=new Map(),motmMine=new Map(),motmTimers={},motmBusy={on:false,left:0,fail:false};
+const motmYm=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+function motmDefault(){const d=new Date();return motmYm(new Date(d.getFullYear(),d.getMonth()-1,1))}
+function motmRange(ym){const [y,m]=ym.split("-").map(Number);return [new Date(y,m-1,1).getTime(),new Date(y,m,1).getTime()]}
+function motmName(ym){const [y,m]=ym.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("en-US",{month:"long",year:"numeric"})}
+// the month's record, as the server has it, with what this device changed and has not yet seen saved laid over it
+function motmDoc(ym){const r=motmDocs.get(ym)||{},l=motmMine.get(ym)||{picks:{},faces:{}};
+  return {picks:Object.assign({},r.picks||{},l.picks),faces:Object.assign({},r.faces||{},l.faces)}}
+function motmMineOf(ym){if(!motmMine.has(ym))motmMine.set(ym,{picks:{},faces:{}});return motmMine.get(ym)}
+function motmWatch(ym){if(!db||motmSubs.has(ym))return;
+  motmSubs.set(ym,db.doc("settings/motm-"+ym).onSnapshot(snap=>{const v=snap.exists?snap.data():null;motmDocs.set(ym,v||{});if(view==="motm"&&motmMonth===ym&&!motmBusy.on)renderMotm()},()=>{}))}
+function motmSave(ym){if(!db||VIEW_AS)return;clearTimeout(motmTimers[ym]);motmTimers[ym]=setTimeout(()=>{delete motmTimers[ym];
+  const d=motmDoc(ym);db.doc("settings/motm-"+ym).set(JSON.parse(JSON.stringify({id:"motm-"+ym,month:ym,picks:d.picks,faces:d.faces,updatedAt:Date.now()})))
+    .then(()=>{motmDocs.set(ym,Object.assign({},motmDocs.get(ym)||{},d));motmMine.delete(ym)}).catch(()=>toast("Could not save Moments of the month. Check your connection."))},800)}
+// the moments a child could have for the month, each an observation with a photo that tags that child alone
+function motmCands(c,ym){const [a,b]=motmRange(ym);
+  return [...notices.values()].filter(n=>n&&!n.deleted&&n.photo&&(n.photo.id||n.photo.data)&&!n.photo.pending&&(n.at||0)>=a&&(n.at||0)<b&&(n.children||[]).length===1&&n.children[0]===c.id&&kidInPortfolio(c,"notices",n.id)&&!inqHolds(n.id))}
+const motmWords=(c,n)=>childLines(String(n.noticed||"")+"\n"+String(n.wonder||""),true).filter(l=>l.name===c.first).map(l=>l.words);
+// 1 one face, 0 no face, -1 not checked yet or could not be checked, 2 more than one face
+const motmFace=f=>!f||f.n==null||f.n<0?-1:f.n===1?1:f.n===0?0:2;
+function motmRank(c,ym){const d=motmDoc(ym);const order={1:0,0:1,"-1":2};
+  return motmCands(c,ym).filter(n=>motmFace(d.faces[n.id])!==2).sort((a,b)=>{const fa=d.faces[a.id]||{},fb=d.faces[b.id]||{};
+    return order[motmFace(fa)]-order[motmFace(fb)]||((fb.w||0)*(fb.h||0))-((fa.w||0)*(fa.h||0))||(motmWords(c,b).length?1:0)-(motmWords(c,a).length?1:0)||(b.at||0)-(a.at||0)})}
+function motmPick(c,ym){const r=motmRank(c,ym);const p=motmDoc(ym).picks[c.id];return r.find(n=>n.id===p)||r[0]||null}
+// the line under the photo, the child's own words when the moment has them, otherwise the observation's first sentence
+function motmLine(c,n){const w=motmWords(c,n)[0];if(w)return "“"+displayText(w.replace(/^[“"]+|[”"]+$/g,""),PRINT.names)+"”";
+  const t=displayText(momentBody(n)||String(n.noticed||""),PRINT.names).replace(/\s+/g," ").trim();const s=(t.match(/^.*?[.!?](?=\s|$)/)||[t])[0];return s.length>170?wordCut(s,170)+".":s}
+const motmKids=()=>kidsAt().filter(c=>motmRoom==="All"||c.classroom===motmRoom).sort((a,b)=>String(a.classroom||"").localeCompare(String(b.classroom||""))||a.first.localeCompare(b.first));
+// the photo checks, one photo at a time on this device, each kept for the team once done
+async function motmCheck(ym){if(motmBusy.on||VIEW_AS)return;const d=motmDoc(ym);const todo=[];
+  for(const c of kidsAt())for(const n of motmCands(c,ym))if(!d.faces[n.id])todo.push(n);if(!todo.length)return;
+  motmBusy={on:true,left:todo.length,fail:false};if(view==="motm")renderMotm();
+  try{await shFaceModel()}catch(e){motmBusy={on:false,left:0,fail:true};if(view==="motm")renderMotm();return}
+  const mine=motmMineOf(ym);
+  for(const n of todo){try{const im=await decodeImage(await (await fetchPhoto(photoSrc(n))).blob());const all=await shFindFaces(im);
+      const big=all.reduce((m,f)=>Math.max(m,f.r),0);const fs=all.filter(f=>f.r>=big*0.4).sort((a,b)=>b.r-a.r);const f=fs[0];
+      mine.faces[n.id]=Object.assign({n:fs.length,w:im.width,h:im.height},f?{x:+f.x.toFixed(4),y:+f.y.toFixed(4),r:+f.r.toFixed(4)}:{})}
+    catch(e){mine.faces[n.id]={n:-1}}
+    motmBusy.left--;if(view==="motm"&&motmMonth===ym&&motmBusy.left%4===0)renderMotm()}
+  motmBusy={on:false,left:0,fail:false};motmSave(ym);if(view==="motm")renderMotm()}
+function renderMotm(){const m=$("#main");if(!m)return;if(!motmMonth)motmMonth=motmDefault();const ym=motmMonth;motmWatch(ym);
+  if(motmRoom!=="All"&&!CLASSROOMS.includes(motmRoom))motmRoom="All";
+  const d=motmDoc(ym),kids=motmKids(),rows=kids.map(c=>({c,n:motmPick(c,ym)}));const have=rows.filter(r=>r.n),none=rows.filter(r=>!r.n);
+  const away=have.filter(r=>motmFace(d.faces[r.n.id])===0);for(const id of [...motmTick])if(!have.some(r=>r.c.id===id))motmTick.delete(id);
+  const months=[];{const t=new Date();for(let i=0;i<13;i++)months.push(motmYm(new Date(t.getFullYear(),t.getMonth()-i,1)))}
+  const thumb=n=>{const f=d.faces[n.id];const pos=f&&f.x!=null?`${Math.round(f.x*100)}% ${Math.round(f.y*100)}%`:"50% 40%";return `<img src="${esc(photoThumb(n))}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/5;object-fit:cover;object-position:${pos};border-radius:10px;display:block">`};
+  const card=({c,n})=>{const f=motmFace(d.faces[n.id]),others=motmRank(c,ym).filter(x=>x.id!==n.id);
+    return `<div class="card" style="padding:10px;display:grid;gap:6px;align-content:start"><label class="cnt" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-motmtick="${esc(c.id)}" ${motmTick.has(c.id)?"checked":""}><span><b style="color:var(--ink)">${esc(c.first)}</b>${c.classroom?`, ${esc(c.classroom)} class`:""}</span></label>
+      ${thumb(n)}<div style="font-size:14px">${esc(motmLine(c,n))}</div><div class="cnt">${esc(shortDate(n.at))}${f===0?" · No face shows":f===-1?" · Not checked yet":""}</div>
+      ${others.length?`<button class="linkbtn" data-motmopen="${esc(c.id)}">${motmOpen===c.id?"Close":"Choose another"}</button>`:""}
+      ${motmOpen===c.id?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${others.map(x=>`<button class="linkbtn" data-motmpick="${esc(c.id)}|${esc(x.id)}" aria-label="Use the moment from ${esc(shortDate(x.at))}" style="padding:0">${thumb(x)}<span class="cnt">${esc(shortDate(x.at))}</span></button>`).join("")}</div>`:""}</div>`};
+  const allOn=have.length&&have.every(r=>motmTick.has(r.c.id));
+  m.innerHTML=`<div class="head"><span class="eyebrow">Documentation</span><h2 style="margin-top:4px">Moments of the month</h2>
+    <div class="sub">One moment for each child each month, gathered from what is already in TREE. TREE picks a photo of the child alone, facing the camera when one does.</div></div>
+    <div class="kbar" style="margin:10px 0 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><select data-motmmonth="1" aria-label="Month" style="width:auto">${months.map(x=>`<option value="${x}" ${x===ym?"selected":""}>${esc(motmName(x))}</option>`).join("")}</select>
+      <div class="tseg" role="group" aria-label="Class">${["All",...CLASSROOMS].map(r=>`<button data-motmroom="${esc(r)}" aria-pressed="${motmRoom===r}">${esc(r)}</button>`).join("")}</div></div>
+    ${motmBusy.on?`<div class="hint"><span class="spin"></span> Checking photos, ${motmBusy.left} left. Keep this page open.</div>`:motmBusy.fail?`<div class="hint warnline">Photos could not be checked on this device, so faces are not known yet. Open this page on another device, or choose each moment yourself.</div>`:""}
+    ${none.length?`<section class="card"><div class="secthead"><h3 style="font-size:17px">No photo alone in ${esc(motmName(ym))}</h3><span class="cnt">${none.length}</span></div><div class="cnt">${esc(none.map(r=>r.c.first).join(", "))}. Tag a photo of the child alone in an observation from this month, and it shows here.</div></section>`:""}
+    ${away.length?`<div class="cnt" style="margin:6px 0">${away.length===1?"One pick shows":`${away.length} picks show`} no face, ${esc(away.map(r=>r.c.first).join(", "))}. Choose another if one fits better.</div>`:""}
+    <section class="card"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label class="cnt" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-motmall="1" ${allOn?"checked":""}> Select all ${have.length}</label>
+      <select data-motmsize="1" aria-label="Print size" style="width:auto">${MOTM_SIZES.map(([k,l])=>`<option value="${k}" ${motmSize===k?"selected":""}>${l}</option>`).join("")}</select>
+      <div class="tseg" role="group" aria-label="Shape"><button data-motmland="0" aria-pressed="${!motmLand}">Upright</button><button data-motmland="1" aria-pressed="${motmLand}">Landscape</button></div>
+      <button class="btn small" data-motmprint="1" ${motmTick.size?"":"disabled"}>Print ${motmTick.size||""} ticked</button></div></section>
+    ${have.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px">${have.map(card).join("")}</div>`:`<div class="empty" style="margin-top:12px">No moments for ${esc(motmName(ym))} yet.</div>`}`;
+  if(!motmBusy.on&&!motmBusy.fail)setTimeout(()=>motmCheck(ym),0)}
+document.addEventListener("click",e=>{if(view!=="motm")return;const t=e.target.closest("[data-motmroom],[data-motmopen],[data-motmpick],[data-motmland],[data-motmprint]");if(!t)return;
+  if(t.dataset.motmroom!=null){motmRoom=t.dataset.motmroom;renderMotm();return}
+  if(t.dataset.motmopen!=null){motmOpen=motmOpen===t.dataset.motmopen?"":t.dataset.motmopen;renderMotm();return}
+  if(t.dataset.motmpick!=null){const [cid,nid]=t.dataset.motmpick.split("|");motmMineOf(motmMonth).picks[cid]=nid;motmOpen="";motmSave(motmMonth);renderMotm();return}
+  if(t.dataset.motmland!=null){motmLand=t.dataset.motmland==="1";LS.set("tree.motmland",motmLand);renderMotm();return}
+  if(t.dataset.motmprint!=null){motmPrint(motmMonth,[...motmTick]).catch(er=>{console.warn(er);toast("The print could not be made. Try again.")})}});
+document.addEventListener("change",e=>{if(view!=="motm")return;const t=e.target;
+  if(t.dataset.motmmonth){motmMonth=t.value;motmTick.clear();motmOpen="";renderMotm();return}
+  if(t.dataset.motmsize){motmSize=t.value;LS.set("tree.motmsize",motmSize);return}
+  if(t.dataset.motmtick){if(t.checked)motmTick.add(t.dataset.motmtick);else motmTick.delete(t.dataset.motmtick);renderMotm();return}
+  if(t.dataset.motmall){const kids=motmKids().filter(c=>motmPick(c,motmMonth));if(t.checked)kids.forEach(c=>motmTick.add(c.id));else kids.forEach(c=>motmTick.delete(c.id));renderMotm()}});
+// the photo cut to the shape of the box it fills, close around the child's face when one was found
+function motmCrop(im,f,aspect){const W=im.width,H=im.height,M=Math.max(W,H);let cw=W,ch=W/aspect;if(ch>H){ch=H;cw=H*aspect}let cx=W/2,cy=H/2;
+  if(f&&f.n===1&&f.r){const face=f.r*M/0.78;const want=Math.max(face*3.6,Math.min(W,H)*0.45);if(want<ch){ch=want;cw=ch*aspect;if(cw>W){cw=W;ch=cw/aspect}}cx=f.x*W;cy=f.y*H+ch*0.18}
+  const sx=Math.max(0,Math.min(W-cw,cx-cw/2)),sy=Math.max(0,Math.min(H-ch,cy-ch/2));const k=Math.min(1,1500/Math.max(cw,ch));
+  const c=document.createElement("canvas");c.width=Math.round(cw*k);c.height=Math.round(ch*k);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,sx,sy,cw,ch,0,0,c.width,c.height);
+  return c.toDataURL("image/jpeg",.9)}
+// lines that fit a width, with no word left alone on the last line
+function motmWrap(doc,text,w){const L=doc.splitTextToSize(clean(text),w);if(L.length>1){const last=L[L.length-1].trim();if(!/\s/.test(last)){const prev=L[L.length-2].trim().split(" ");if(prev.length>2){const mv=prev.pop();const nl=mv+" "+last;if(doc.getTextWidth(nl)<=w){L[L.length-2]=prev.join(" ");L[L.length-1]=nl}}}}return L}
+async function motmPrint(ym,ids){const picks=ids.map(id=>children.get(id)).filter(Boolean).map(c=>({c,n:motmPick(c,ym)})).filter(r=>r.n)
+  .sort((a,b)=>String(a.c.classroom||"").localeCompare(String(b.c.classroom||""))||a.c.first.localeCompare(b.c.first));
+  if(!picks.length){toast("Tick one or more first.");return}
+  if(!window.jspdf)await TREE_KIT.loadScript(TREE_KIT.LIB.jspdf,"jspdf").catch(()=>{});if(!window.jspdf){toast("The PDF tool did not load.");return}await loadPrintFonts();
+  const d=motmDoc(ym),size=motmSize,land=motmLand,month=motmName(ym);
+  // each piece's shape, in points
+  const P={card:land?[432,288]:[288,432],half:land?[612,396]:[396,612],letter:land?[792,612]:[612,792]}[size]||[612,792];
+  // each photo is kept at up to 1600 pixels, then cut to the exact shape of the box it fills
+  const ims=[];let k=0;progress(`Getting photos, 0 of ${picks.length}`);
+  for(const r of picks){try{const im=await decodeImage(await (await fetchPhoto(photoSrc(r.n))).blob());const sc=Math.min(1,1600/Math.max(im.width,im.height));
+      const c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ims.push({im:c,f:d.faces[r.n.id]})}
+    catch(e){ims.push(null)}progress(`Getting photos, ${++k} of ${picks.length}`)}
+  const doc=TREE_KIT.pdf({unit:"pt",format:"letter",orientation:size==="letter"||size==="class"?(land?"landscape":"portrait"):(land?"portrait":"landscape")});
+  const put=(x,bx,by,bw,bh)=>{if(x)doc.addImage(motmCrop(x.im,x.f,bw/bh),"JPEG",bx,by,bw,bh,undefined,"FAST")};
+  const piece=(r,x,x0,y0,w,h)=>{const m=Math.round(Math.min(w,h)*0.06),nm=credit(r.c.first),line=motmLine(r.c,r.n),s=Math.min(w,h)/288;
+    const text=(tx,ty,tw,th)=>{const ns=Math.round(20*s);let ls=Math.round(13.5*s),L;pfont(doc,"bm",ls);for(;;){L=motmWrap(doc,line,tw);if(L.length*ls*1.32+ns*1.6+16*s<=th||ls<=8)break;ls-=.5;pfont(doc,"bm",ls)}
+      const total=(nm?ns*1.5:0)+L.length*ls*1.32;let y=ty+Math.max(0,(th-12*s-total)/2);
+      if(nm){pfont(doc,"bs",ns);doc.setTextColor(...D_INK);doc.text(clean(nm),tx+tw/2,y+ns,{align:"center"});y+=ns*1.5}
+      pfont(doc,"bm",ls);doc.setTextColor(...D_INK);L.forEach((l,i)=>doc.text(l,tx+tw/2,y+ls+i*ls*1.32,{align:"center"}));
+      pfont(doc,"fr",Math.max(7,8.5*s));doc.setTextColor(...D_MUTED);doc.text(month,tx+tw/2,ty+th,{align:"center"})};
+    if(w>h){const pw=(w-2*m)*0.6,ph=h-2*m;put(x,x0+m,y0+m,pw,ph);text(x0+m+pw+m,y0+m,w-3*m-pw,ph)}
+    else{const pw=w-2*m,ph=(h-2*m)*0.62;put(x,x0+m,y0+m,pw,ph);text(x0+m,y0+m+ph+m*0.8,pw,h-2*m-ph-m*0.8)}};
+  const dash=()=>{doc.setDrawColor(160,168,163);doc.setLineWidth(.5);doc.setLineDashPattern([3,3],0)},undash=()=>doc.setLineDashPattern([],0);
+  const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight();
+  if(size==="letter")picks.forEach((r,i)=>{if(i)doc.addPage("letter",land?"landscape":"portrait");piece(r,ims[i],0,0,pw,ph)});
+  else if(size==="card"||size==="half"){const [w,h]=P;const two=land?[[(pw-w)/2,(ph-2*h)/2],[(pw-w)/2,ph/2]]:[[(pw-2*w)/2,(ph-h)/2],[pw/2,(ph-h)/2]];
+    for(let i=0;i<picks.length;i+=2){if(i)doc.addPage("letter",land?"portrait":"landscape");
+      [0,1].forEach(j=>{const r=picks[i+j];if(!r)return;const [x,y]=two[j];piece(r,ims[i+j],x,y,w,h);if(size==="card"){dash();doc.rect(x,y,w,h);undash()}});
+      if(size==="half"&&picks[i+1]){dash();if(land)doc.line(14,ph/2,pw-14,ph/2);else doc.line(pw/2,14,pw/2,ph-14);undash()}}}
+  else{const byRoom=new Map();picks.forEach((r,i)=>{const k=r.c.classroom||"";if(!byRoom.has(k))byRoom.set(k,[]);byRoom.get(k).push(i)});let first=true;
+    for(const [room,ix] of byRoom){if(!first)doc.addPage("letter",land?"landscape":"portrait");first=false;const m=36;
+      pfont(doc,"bs",20);doc.setTextColor(...D_INK);doc.text(clean((room?room+" class, ":"")+month),pw/2,m+14,{align:"center"});
+      const top=m+34,aw=pw-2*m,ah=ph-top-m;let cols=land?5:4,tw,th;for(;;){const rows=Math.ceil(ix.length/cols);tw=aw/cols;th=(tw-8)*5/4+24;if(rows*th<=ah||cols>=9)break;cols++}
+      ix.forEach((i,j)=>{const x=m+(j%cols)*tw,y=top+Math.floor(j/cols)*th,iw=tw-8,ih=iw*5/4;put(ims[i],x+4,y,iw,ih);
+        const nm=credit(picks[i].c.first);if(nm){pfont(doc,"bs",Math.max(8,Math.min(12,tw/9)));doc.setTextColor(...D_INK);doc.text(clean(nm),x+tw/2,y+ih+14,{align:"center"})}})}}
+  doc.setProperties({title:"Moments of the month, "+month,creator:"Fulton Community School"});
+  await saveFile(doc.output("blob"),safeFile(`Moments of the month ${month} ${(MOTM_SIZES.find(x=>x[0]===size)||[0,""])[1]}${land?" landscape":""}`)+".pdf")}
 /* ---------- Share ----------
    A post for the school's Instagram, made in the director's view only. A post is gathered from a project, a slide, the
    last two weeks of observations or the weekly bin, never from a team inquiry. Before the director chooses, TREE asks
@@ -5476,7 +5610,7 @@ function renderStaff(){const m=$("#main");if(!m)return;
   staffLoad=staffLoad||loadScript("tree-staff.js?v=ee9be94166","TreeStaff").catch(e=>{staffLoad=null;throw e});
   staffLoad.then(T=>{if(STAFF_VIEWS.includes(view)){staffShownView=view;T.render(view)}}).catch(()=>{m.innerHTML=`<section class="card"><div class="hint warnline">This part of TREE did not load. Check the connection, then reload.</div></section>`})}
 const SUBS={staff:[["stteam","Educators"],["strec","My records"],["stnew","New Educator"],["stgrow","Growth"],["stplan","Growth Plan"],["stjour","Journal"],["stci","Check-ins"],["stmom","Proud Moments"],["stformer","Former educators"],["stpd","PD library"],["stpdd","PD days"],["stpres","Presenting"],["sthb","Policies and Procedures"],["stnotices","Required notices"],["stfh","Family Handbook"],["st27","Coming October 1, 2027"],["stdrill","Drills"],["stfiles","Paper files"]],plans:[["plans","This week"],["bin","Weekly bin"],["all","All plans"],["threads","Threads"],["projects","Projects"],["inquiries","Inquiries"],["lens","Lens"],["connect","Connections"]],
-  docs:[["slides","Slides"],["walls","Walls"],["stories","Stories"],["newsletter","Newsletter"],["share","Share"],["grant","Farm to School"],["gatherings","Gatherings"],["kitchen","Kitchen"]],
+  docs:[["slides","Slides"],["walls","Walls"],["stories","Stories"],["motm","Moments of the month"],["newsletter","Newsletter"],["share","Share"],["grant","Farm to School"],["gatherings","Gatherings"],["kitchen","Kitchen"]],
   children:[["children","Children"],["conferences","Conferences"],["participation","Participation"],["volunteer","Volunteer Jobs"],["drdpreport","DRDP report"]]};
 /* Plans keeps the plan work in its tabs, and below them Planning resources, closed to start, holds the Idea bank, the
    Garden, Artists, Recipes, and Songs and stories with the book collection. Each page keeps
@@ -5485,13 +5619,13 @@ const SUBS={staff:[["stteam","Educators"],["strec","My records"],["stnew","New E
 const planResOk=()=>isDirector()||isKitchenUser()||!!(PROGRAM_DOC&&PROGRAM_DOC.planResOn);
 const PLAN_RES=[["ideabank","Idea bank"],["garden","Garden"],["artists","Artists"],["recipes","Recipes"],["songs","Songs and stories"],["books","Books"]];
 const SECTION_OF={stpres:"staff",stgrow:"staff",stplan:"staff",stjour:"staff",stci:"staff",stmom:"staff",stpdd:"staff",stteam:"staff",strec:"staff",stnew:"staff",stpd:"staff",sthb:"staff",stnotices:"staff",stfh:"staff",st27:"staff",stdrill:"staff",stfiles:"staff",stformer:"staff",drdpreport:"children",drdpreview:"today",drdpopen:"children",kidbooks:"children",wreport:"today",search:"search",today:"today",walks:"today",plans:"plans",all:"plans",threads:"plans",projects:"plans",inquiries:"plans",lens:"plans",import:"plans",bin:"plans",
-  moments:"obs",proofobs:"obs",slides:"docs",slide:"docs",walls:"docs",stories:"docs",story:"docs",newsletter:"docs",share:"docs",grant:"docs",garden:"plans",gatherings:"docs",recipes:"plans",songs:"plans",books:"plans",artists:"plans",museums:"staff",ideabank:"plans",guide:"plans",kitchen:"docs",children:"children",child:"children",conferences:"children",participation:"children",volunteer:"children",calendar:"calendar",settings:"settings",connect:"plans",school:"plans"};
+  moments:"obs",proofobs:"obs",slides:"docs",slide:"docs",walls:"docs",motm:"docs",stories:"docs",story:"docs",newsletter:"docs",share:"docs",grant:"docs",garden:"plans",gatherings:"docs",recipes:"plans",songs:"plans",books:"plans",artists:"plans",museums:"staff",ideabank:"plans",guide:"plans",kitchen:"docs",children:"children",child:"children",conferences:"children",participation:"children",volunteer:"children",calendar:"calendar",settings:"settings",connect:"plans",school:"plans"};
 const TICON={staff:'<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M15.5 5.5h5M15.5 9h5M17 12.5h3.5"/>',connect:'<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7.2 8.2l3.6 7.6M16.8 8.2l-3.6 7.6"/>',kitchen:'<path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M2 11h20"/><path d="M9 7c0-1 1-1 1-2s-1-1-1-2M14 7c0-1 1-1 1-2s-1-1-1-2"/>',obs:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',today:'<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',plans:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',docs:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 16l-5-5-8 8"/>',children:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 20c0-2.4 1.2-4.6 4-5"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'};
 const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="58ac42c7e377";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="f49959bd02b6";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
