@@ -70,3 +70,35 @@ test('Moments of the month picks, flags, keeps a choice and prints', async t => 
   const r = await fx.as(kit, '/api/write', { op: 'set', kind: 'settings', id: 'motm-' + ym, data: { id: 'motm-' + ym, picks: {}, faces: {} } });
   assert.notStrictEqual(r.status, 200);
 });
+
+// a child's year on one sheet, one tile for each month with a moment (December 21, 2026)
+test('the year sheet puts a child\'s moment from each month on one page', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const now = new Date(), y0 = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+  const months = []; for (let d = new Date(y0, 7, 1); d <= now; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) months.push(d);
+  const ph = await jpg(600, 800);
+  const fx = await start({ more: put => {
+    put('children/k1.json', { id: 'k1', first: 'Ava', last: 'Lund', classroom: 'South' });
+    months.forEach((d, i) => put(`notices/y${i}.json`, { id: 'y' + i, at: new Date(d.getFullYear(), d.getMonth(), 12, 10).getTime(), classroom: 'South', by: 'Ann', children: ['k1'], noticed: 'Ava in the garden.', photo: { data: ph, w: 600, h: 800 } }));
+  } });
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  await s.p.evaluate(() => { window.shFaceModel = async () => ({}); window.shFindFaces = async () => [{ x: 0.5, y: 0.35, r: 0.1 }]; });
+  const ym = now.toLocaleDateString('en-CA').slice(0, 7);
+  const r = await s.p.evaluate(async ym => { motmMonth = ym; goView('motm'); await new Promise(r => setTimeout(r, 800));
+    const btn = !!document.querySelector('[data-motmyear]'); let got = null;
+    window.saveFile = async (blob, name) => { const a = new Uint8Array(await blob.arrayBuffer()); let t = ''; for (let i = 0; i < a.length; i += 8192) t += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); got = { name, b64: btoa(t) }; };
+    motmSize = 'letter'; motmLand = false; await motmYearPrint(ym, ['k1']); const one = got;
+    motmSize = 'poster'; await motmYearPrint(ym, ['k1']); return { btn, months: motmYearMonths(ym).length, one, big: got }; }, ym);
+  assert.ok(r.btn, 'the Year sheet button shows');
+  assert.strictEqual(r.months, months.length);
+  assert.match(r.one.name, /^Year sheet Ava \d{4} to \d{4}\.pdf$/);
+  assert.match(r.big.name, /11 by 17/);
+  require('fs').writeFileSync('/tmp/yearsheet.pdf', Buffer.from(r.one.b64, 'base64'));
+  const pdf = Buffer.from(r.one.b64, 'base64').toString('latin1');
+  assert.strictEqual((pdf.match(/\/Type \/Page\b/g) || []).length, 1, 'one page for the child');
+  assert.doesNotMatch(pdf, /Ann/, 'no educator name');
+  assert.deepStrictEqual(s.errors, []);
+  await s.close();
+});

@@ -1133,6 +1133,8 @@ test/s97-project-report.test.js checks the print.
 A plan's More menu has Download 11 by 17 PDF beside Download PDF and Download Word. A Classroom plan prints its two pages side by side on one landscape 11 by 17 sheet, each page at full letter size, so the whole plan, the curriculum web included, hangs as one sheet. An Individual plan is always one upright 11 by 17 sheet, its pages one above the other when it runs past one page. Any other plan enlarges each page onto its own 11 by 17 sheet. Nothing in the plan is laid out again. test/plan-poster.test.js checks it.
 
 ## Moments of the month, December 20, 2026
+- **Year sheet** (December 21, 2026), on Moments of the month, puts each ticked child's chosen moment from every month of the school year so far, August on, on one page in the class sheet's layout, each tile with its month beneath and the child's name and the school year at the top. Letter, or 11 by 17 when that size is chosen, upright or landscape. Nothing new is chosen or written. A month whose photos were never checked crops to the middle of the photo until that month is opened.
+
 
 Documentation, then Moments of the month, gathers one moment for each child at our school for a month, the month before by default, from what is already in TREE. Nothing is written on the page.
 
