@@ -27,6 +27,13 @@ test('a Classroom plan downloads on 11 by 17, two pages side by side on a landsc
   assert.match(got.name, / 11 by 17\.pdf$/);
   assert.strictEqual(got.sizes.length, Math.ceil(got.letterPages / 2), 'a Classroom plan puts two pages on each sheet');
   for (const [w, h] of got.sizes) assert.ok(w === 1224 && h === 792, 'every sheet is landscape 11 by 17');
+  // an Individual plan of more than one page is one landscape sheet too
+  const ind = await s.p.evaluate(async () => { const long = 'Children tested which bridges held over the creek and which washed away. '.repeat(40);
+    const p = { id: 'p2', type: 'individual', classroom: 'South', weekOf: plans.get('p1').weekOf, fields: { area: 'Garden', dates: 'This week', observation: long, intent: long, materials: long, questions: long } };
+    const L = await TREE_KIT.pdfLib(); const plain = await L.PDFDocument.load(await (await makePdf([p], '', 'quiet')).arrayBuffer());
+    let r = null; window.saveFile = async blob => { r = await L.PDFDocument.load(new Uint8Array(await blob.arrayBuffer())); }; await planPoster(p);
+    return { pages: plain.getPageCount(), sheets: r.getPageCount(), w: Math.round(r.getPages()[0].getWidth()) }; });
+  assert.ok(ind.pages >= 2, 'the test plan runs past one page'); assert.strictEqual(ind.sheets, 1); assert.strictEqual(ind.w, 1224);
   assert.deepStrictEqual(s.errors, []);
   await s.close();
 });
