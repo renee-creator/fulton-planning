@@ -5629,7 +5629,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="5c5e1b91db8d";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="c1954a670e51";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -15486,6 +15486,17 @@ function lensWallPhoto(m){const n=m&&notices.get(m.planId);return n&&n.photo&&n.
 // the director chooses the closer reading moment that goes on the sheet, kept with the lens for that class
 document.addEventListener("click",e=>{const t=e.target.closest("[data-lenspick]");if(!t||view!=="lens"||!isDirector()||VIEW_AS)return;
   LENS.wallPick=Object.assign({},LENS.wallPick||{},{[lRoom]:{planId:t.dataset.lenspick,quote:t.dataset.lensq||""}});saveProgram();renderLens()});
+// a theorist's words for the foot of the lens on 11 by 17, checked against the source before they went in (December 21, 2026).
+// The director's own quote in Settings comes first. Malaguzzi 1994, Your Image of the Child, Exchange 3/94, reggioalliance.org.
+// Malaguzzi, the epigraph of Reggio Children's Mosaic of Marks, Words, Material, an exhibition on mark making and drawing.
+const LENS_QUOTES=[
+  {re:/image of the child|competen|capable/i,text:"\u2026the child is strong and beautiful and has very ambitious desires and requests.",by:"Loris Malaguzzi, Your Image of the Child: Where Teaching Begins, 1994"},
+  {re:/graphic|mark|draw|drawing/i,text:"Children can experience their relationship with nature and the things of nature with loving intensity.",by:"Loris Malaguzzi, from Mosaic of Marks, Words, Material, Reggio Children"}];
+function lensQuoteDefault(L){const t=`${(L&&L.name)||""} ${(L&&L.description)||""}`;return LENS_QUOTES.find(q=>q.re.test((L&&L.name)||""))||LENS_QUOTES.find(q=>q.re.test(t))||null}
+function lensQuote(L){if(L&&has(L.wallQuote))return {text:L.wallQuote.replace(/^["\u201c]+|["\u201d]+$/g,"").trim(),by:(L.wallQuoteBy||"").trim()};const q=lensQuoteDefault(L);return q?{text:q.text,by:q.by}:null}
+// the lens sheet measured as wallPoster lays it out, so it is known to fit one 11 by 17 page before it prints
+function lensPosterFits(d){try{if(!window.jspdf)return true;const P=TREE_KIT.SIZES.poster,B=PW*.86;const md=Object.assign({tsize:"l"},d,{pw:B,ph:B*P.h/P.w});
+  const F=cFlow(planDoc({unit:"pt",format:"letter"}),cReady(md),accOf(md.acc)||ACC.story);return !F.over&&F.pages.length===1&&!(F.pages[0].s<.8)}catch(e){return true}}
 function lensWallMoment(room){const scan=lensScan(room);const ms=(scan&&scan.moments)||[];if(!ms.length)return null;const pk=(LENS.wallPick||{})[room];
   return (pk&&ms.find(m=>m.planId===pk.planId&&m.quote===pk.quote))||ms.find(lensWallPhoto)||null}
 function lensRangeStart(){const cur=mondayOf(new Date());if(lRange==="4")return addDays(cur,-21);if(lRange==="8")return addDays(cur,-49);if(lRange==="year")return schoolYearStart();return "0000-00-00"}
@@ -15786,7 +15797,7 @@ function lensSettingsHtml(){
     <div class="fld-label">Languages it covers<div class="chips">${langList(l.languages).map(x=>`<button class="chip ${l.languages.some(y=>y.toLowerCase()===x.toLowerCase())?"on":""}" data-lenslang="${esc(x)}" data-lensfor="${esc(l.id)}">${esc(x)}</button>`).join("")}</div></div>
     <label class="fld-label">How we read a passage, one question on each line<textarea data-lf="${esc(l.id)}|questions" rows="5">${esc(l.questions.join("\n"))}</textarea></label>
     <label class="fld-label">Words that point to a passage, separated by commas<textarea data-lf="${esc(l.id)}|words" rows="3">${esc(l.words.join(", "))}</textarea></label>
-    <label class="fld-label">A quote for the bottom of the 11 by 17 sheet<textarea data-lf="${esc(l.id)}|wallQuote" rows="2">${esc(l.wallQuote||"")}</textarea></label>
+    <label class="fld-label">A theorist's words or an inspiring line for the foot of the 11 by 17 sheet<textarea data-lf="${esc(l.id)}|wallQuote" rows="2" placeholder="${esc((q=>q?q.text+" "+q.by:"")(lensQuoteDefault(l)))}">${esc(l.wallQuote||"")}</textarea></label>
     <label class="fld-label">Who said it<input type="text" data-lf="${esc(l.id)}|wallQuoteBy" value="${esc(l.wallQuoteBy||"")}"></label>
     ${l.words.length?"":`<div class="hint" style="color:var(--clay)">Without words, this lens finds no passages in the plans. Add the words educators would use.</div>`}
     ${lensWordsHtml(l)}${lensDraftHtml(l)}
@@ -16745,7 +16756,7 @@ function cHead(doc,md,A,PWd,ops,y0){
   // a card's second line names the work or where it comes from, set smaller under the title
   if(md.card&&has(md.sub)){cwrap(doc,"fr",14,md.sub,W).slice(0,2).forEach(l=>{ops.push({t:"text",x,y:y+13,k:"fr",s:14,c:D_MUTED,txt:l});y+=19});y+=4}
   // a sheet's opening words, set under the title, such as a lens's meaning above its moment (December 21, 2026)
-  if(has(md.intro)){cwrap(doc,"fr",13,md.intro,W*.9).slice(0,6).forEach(l=>{ops.push({t:"text",x,y:y+12,k:"fr",s:13,c:[70,74,72],txt:l});y+=18});y+=8}
+  if(has(md.intro)){cwrap(doc,"fr",13,md.intro,W*.9).forEach(l=>{ops.push({t:"text",x,y:y+12,k:"fr",s:13,c:[70,74,72],txt:l});y+=18});y+=8}
   const d=(md.details||[]).filter(has).join("   ·   ");if(d){const dl=cwrap(doc,"fr",11,d,W)[0]||"";ops.push({t:"text",x,y:y+11,k:"fr",s:11,c:D_MUTED,txt:dl});y+=25}
   // a card keeps a short rule under its title, and every other sheet a rule across the page
   if(md.card){y+=4;ops.push({t:"line",x1:x-28,y1:y,x2:x+28,y2:y,c:A.c,w:2.6});return y+26}
@@ -16761,11 +16772,12 @@ function cWords(doc,md,A,s,cx,w,y0,ops){
     else if(b.t==="quote"){if(B[i-1]&&B[i-1].t==="quote"){put({t:"dot",x:cx,y:y+3*s,r:2.2,c:A.c});y+=13*s}
       const z=15*s,lh=z*1.28;cwrap(doc,"bm",z,oq+wallWords(b.words)+cq,w*.9).forEach(l=>{put({t:"text",x:cx,y:y+z*.86,k:"bm",s:z,c:D_INK,txt:l});y+=lh});
       if(has(b.by)){put({t:"text",x:cx,y:y+9.5*s,k:"fr",s:9.5*s,c:D_MUTED,txt:ct(doc,b.by)});y+=14*s}y+=6*s}
-    else if(b.t==="box"){const z=13*s,pad=14*s,lh=z*1.42;const ls=cwrap(doc,"bm",z,b.text,w-2*pad);const h=ls.length*lh+2*pad-3*s;
-      const lf=ls.length>5;if(i>0)y+=4*s;put({t:"rect",x:cx-w/2,y,w,h,r:10,fill:[255,255,255],stroke:A.c});ls.forEach((l,j)=>put({t:"text",x:lf?cx-w/2+pad:cx,y:y+pad+z*.84+j*lh,k:"bm",s:z,c:D_INK,txt:l,left:lf}));y+=h+14*s}
+    else if(b.t==="box"){const z=13*s,pad=14*s,lh=z*1.42,bz=9.5*s;const ls=cwrap(doc,"bm",z,b.text,w-2*pad);const by=has(b.by)?cwrap(doc,"fr",bz,b.by,w-2*pad):[];const h=ls.length*lh+2*pad-3*s+(by.length?by.length*bz*1.4+4*s:0);
+      const lf=ls.length>5;if(i>0)y+=4*s;put({t:"rect",x:cx-w/2,y,w,h,r:10,fill:[255,255,255],stroke:A.c});ls.forEach((l,j)=>put({t:"text",x:lf?cx-w/2+pad:cx,y:y+pad+z*.84+j*lh,k:"bm",s:z,c:D_INK,txt:l,left:lf}));
+      by.forEach((l,j)=>put({t:"text",x:cx,y:y+pad+ls.length*lh+4*s+bz*.84+j*bz*1.4,k:"fr",s:bz,c:D_MUTED,txt:l}));y+=h+14*s}
     else if(b.t==="sect"){const lz=9.2*Math.min(s,1.25),z=13*s,lh=z*1.6,wk=b.strong?"bs":"fr";
       if(i>0&&B[i-1].t==="sect")y+=20*s;
-      if(has(b.label)){put({t:"text",x:cx,y:y+lz,k:"fs",s:lz,c:deep(A.c),cs:lz*.16,txt:ct(doc,b.label).replace(/[.]+$/,"").toUpperCase()});y+=lz+8*s}
+      if(has(b.label)){cwrap(doc,"fs",lz,ct(doc,b.label).replace(/[.]+$/,"").toUpperCase(),w*.8).forEach(l=>{put({t:"text",x:cx,y:y+lz,k:"fs",s:lz,c:deep(A.c),cs:lz*.16,txt:l});y+=lz*1.55});y+=8*s-lz*.55}
       // a list of single words, such as an animal's words, sits in two or three columns
       if(b.cols>1&&(b.lines||[]).length>b.cols){const L=(b.lines||[]).filter(has),n=b.cols,cw=Math.min(w/n,150*s),rows=Math.ceil(L.length/n);
         for(let r=0;r<rows;r++){L.slice(r*n,r*n+n).forEach((l,j,R)=>{const off=(j-(R.length-1)/2)*cw;put({t:"text",x:cx+off,y:y+z*.95,k:wk,s:z,c:D_INK,txt:cwrap(doc,wk,z,l,cw-8)[0]||""})});y+=lh}y+=2*s;return}
@@ -17051,7 +17063,9 @@ async function centeredDocx(ch,p,D,A){
     else if(b.t==="quote"){if(B[i-1]&&B[i-1].t==="quote")out.push(P(run("•","fr",9,A.c),{alignment:CEN,spacing:{after:40}}));
       out.push(P(run("“"+wallWords(b.words)+"”","bm",15*s),{alignment:CEN,spacing:{after:has(b.by)?20:100,line:Math.round(15*s*1.28*20),lineRule:"atLeast"}}));
       if(has(b.by))out.push(P(run(b.by,"fr",9.5*s,D_MUTED),{alignment:CEN,spacing:{after:100}}))}
-    else if(b.t==="box")out.push(P(run(b.text,"bm",13*s),{alignment:CEN,border:Object.fromEntries(["top","bottom","left","right"].map(k=>[k,{style:BorderStyle.SINGLE,size:6,color:hex(A.c),space:8}])),indent:{left:300,right:300},spacing:{before:120,after:220,line:Math.round(13*s*1.42*20),lineRule:"atLeast"}}));
+    else if(b.t==="box"){const bd={border:Object.fromEntries(["top","bottom","left","right"].map(k=>[k,{style:BorderStyle.SINGLE,size:6,color:hex(A.c),space:8}])),indent:{left:300,right:300}};
+      out.push(P(run(b.text,"bm",13*s),Object.assign({alignment:CEN,spacing:{before:120,after:has(b.by)?0:220,line:Math.round(13*s*1.42*20),lineRule:"atLeast"}},bd)));
+      if(has(b.by))out.push(P(run(b.by,"fr",9.5*s,D_MUTED),Object.assign({alignment:CEN,spacing:{after:220}},bd)))}
     else if(b.t==="sect"){const z=13*s,wk=b.strong?"bs":"fr";
       if(has(b.label))out.push(P(new TextRun({text:ct(doc,b.label).replace(/[.]+$/,"").toUpperCase(),font:word("fs"),bold:heavy("fs"),size:Math.round(9.2*Math.min(s,1.25)*2),color:hex(deep(A.c)),characterSpacing:Math.round(9.2*.16*20)}),{alignment:CEN,spacing:{before:i>0?Math.round(20*s*20):0,after:80}}));
       const L1=(b.lines||[]).filter(has),lw=b.cols>1&&L1.length>b.cols?Array.from({length:Math.ceil(L1.length/b.cols)},(_,r)=>L1.slice(r*b.cols,r*b.cols+b.cols).join("      ")):L1.map(l=>(b.bullets?"•  ":"")+l);
@@ -17272,12 +17286,20 @@ async function printsClick(t){
   // the lens on 11 by 17 for display, its name and meaning, then one moment from its closer reading with its photo, the
   // words and the lens's reading, and a quote at the foot when the lens has one (December 21, 2026)
   if(kind==="lensposter"){const m=lensWallMoment(lRoom);if(!m&&!has(LENS.description)){toast("This lens has no meaning or closer reading yet.");return true}
-    const mode=PRINT.names,blocks=[];let photos=[],details=[lRoom==="All"?"All classes":lRoom+" class"];
-    if(m){const n=lensWallPhoto(m),scan=lensScan(lRoom)||{},qs=scan.questionsAsked||LENS.questions;if(n){photos=momentPhotos(n);details=[momentRoomsText(n),longDate(iso(new Date(n.at||Date.now())))]}
-      blocks.push({t:"quote",words:displayText(m.quote,mode),by:""});
-      qs.forEach((q,k)=>{const a=(m.answers||[])[k];if(has(a))blocks.push({t:"sect",label:q,text:displayText(a,mode)})})}
-    if(has(LENS.wallQuote))blocks.push({t:"box",text:"\u201c"+wallWords(LENS.wallQuote)+"\u201d"+(has(LENS.wallQuoteBy)?"  "+LENS.wallQuoteBy.trim():"")});
-    const d={centered:true,display:true,type:"report",acc:"individual",title:LENS.name||"Our lens",intro:LENS.description||"",details,photos,blocks};
+    const mode=PRINT.names,sects=[];let photos=[],details=[lRoom==="All"?"All classes":lRoom+" class"],quote=null;
+    if(m){const n=lensWallPhoto(m),scan=lensScan(lRoom)||{},qs=scan.questionsAsked||LENS.questions;if(n){photos=momentPhotos(n).slice(0,1);details=[momentRoomsText(n),longDate(iso(new Date(n.at||Date.now())))]}
+      quote={t:"quote",words:displayText(m.quote,mode),by:""};
+      qs.forEach((q,k)=>{const a=(m.answers||[])[k];if(has(a))sects.push({t:"sect",label:q,text:displayText(a,mode)})})}
+    const lq=lensQuote(LENS),tail=lq?[{t:"box",text:"\u201c"+wallWords(lq.text)+"\u201d",by:lq.by}]:[];
+    const make=(S,q)=>({centered:true,display:true,onePage:true,type:"report",acc:"individual",title:LENS.name||"Our lens",intro:LENS.description||"",details,photos,blocks:[...(quote?[quote]:[]),...S,...(q?tail:[])]});
+    // the sheet is always one page. When the reading runs long, each answer keeps its first sentence, then the last
+    // questions give way, so the photo and the child's words stay (December 21, 2026)
+    const first=t=>(String(t).match(/^[^.!?]+[.!?]+["\u201d')]*/)||[t])[0].trim();
+    const tries=[sects,sects.map(b=>Object.assign({},b,{text:first(b.text)}))];for(let k=sects.length-1;k>=1;k--)tries.push(tries[1].slice(0,k));tries.push([]);
+    if(!window.jspdf)await TREE_KIT.loadScript(TREE_KIT.LIB.jspdf,"jspdf").catch(()=>{});await loadPrintFonts();if(photos.length)await loadPhotos([make([])]);let d=make(tries[tries.length-1]);for(const S of tries){const c=make(S);if(lensPosterFits(c)){d=c;break}}
+    // the reading comes first. The inspiring quote goes in only when the sheet still has room for it, and is left off when
+    // it would crowd the reading (December 21, 2026)
+    if(tail.length){const withQ=make(d.blocks.filter(b=>b.t==="sect"),true);if(lensPosterFits(withQ))d=withQ}
     await wallPoster([d],`Lens ${LENS.name} 11 by 17`);return true}
   if(kind==="threadkids"){const th=threads.get(t.dataset.id);if(!th)return true;const docs=threadKidDocs(th);if(!docs.length){toast("No photo observation with the children's words in this thread yet.");return true}const sz=t.dataset.size||"";if(sz==="poster"&&!word){await wallPoster(docs,`For the classroom ${th.name} 11 by 17`);return true}if(word||sz==="letter"){await out(docs,`For the classroom ${th.name}`);return true}await halfSheets(docs,`For the classroom ${th.name}`);return true}
   // the week's place sheet, from the server, one centred letter page
