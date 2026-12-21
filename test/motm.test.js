@@ -22,6 +22,8 @@ test('Moments of the month picks, flags, keeps a choice and prints', async t => 
     put('notices/m1.json', { id: 'm1', at: last, classroom: 'South', by: 'Ann', children: ['k1'], noticed: 'Ava stacked the stones by the creek.', photo: { data: p400, w: 400, h: 300 } });
     put('notices/m2.json', { id: 'm2', at: last + 1000, classroom: 'South', by: 'Ann', children: ['k1'], noticed: 'Ava watered the beans.\nAva - "They are thirsty"', photo: { data: p800, w: 800, h: 600 } });
     put('notices/m3.json', { id: 'm3', at: last + 2000, classroom: 'South', by: 'Ann', children: ['k1', 'k2'], noticed: 'Ava and Ben built a bridge.', photo: { data: p500, w: 500, h: 500 } });
+    // a work sample of Ava's, the largest photo, is never picked
+    put('notices/m5.json', { id: 'm5', at: last + 4000, classroom: 'South', by: 'Ann', children: ['k1'], noticed: 'Drawing', sample: { medium: 'Drawing' }, photo: { data: p800, w: 800, h: 600 } });
     put('notices/m4.json', { id: 'm4', at: last + 3000, classroom: 'South', by: 'Ann', children: ['k2'], noticed: 'Ben fed the goats.', photo: { data: p600, w: 600, h: 600 } });
   } });
   const b = await chromium.launch();
@@ -32,7 +34,7 @@ test('Moments of the month picks, flags, keeps a choice and prints', async t => 
   await s.p.evaluate(() => goView('motm'));
   await s.p.waitForFunction(() => document.querySelector('[data-motmtick="k1"]') && !/Checking photos/.test(document.body.innerText), null, { timeout: 20000 });
   const seen = await s.p.evaluate(ym => ({ ava: motmPick(children.get('k1'), ym)?.id, ben: motmPick(children.get('k2'), ym)?.id || null, text: document.querySelector('#main').innerText, line: motmLine(children.get('k1'), notices.get('m2')) }), ym);
-  assert.strictEqual(seen.ava, 'm2', 'the photo with one face comes first');
+  assert.strictEqual(seen.ava, 'm2', 'the photo with one face comes first, and a work sample is never picked');
   assert.strictEqual(seen.ben, null, 'a photo with two faces is left out, and a photo with two children tagged is never used');
   assert.match(seen.text, /No photo alone in/); assert.match(seen.text, /Ben, Cal/);
   assert.match(seen.line, /They are thirsty/, 'the child\'s own words are the line');

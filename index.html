@@ -3649,9 +3649,9 @@ function motmWatch(ym){if(!db||motmSubs.has(ym))return;
 function motmSave(ym){if(!db||VIEW_AS)return;clearTimeout(motmTimers[ym]);motmTimers[ym]=setTimeout(()=>{delete motmTimers[ym];
   const d=motmDoc(ym);db.doc("settings/motm-"+ym).set(JSON.parse(JSON.stringify({id:"motm-"+ym,month:ym,picks:d.picks,faces:d.faces,updatedAt:Date.now()})))
     .then(()=>{motmDocs.set(ym,Object.assign({},motmDocs.get(ym)||{},d));motmMine.delete(ym)}).catch(()=>toast("Could not save Moments of the month. Check your connection."))},800)}
-// the moments a child could have for the month, each an observation with a photo that tags that child alone
+// the moments a child could have for the month, each an observation with a photo that tags that child alone, never a work sample
 function motmCands(c,ym){const [a,b]=motmRange(ym);
-  return [...notices.values()].filter(n=>n&&!n.deleted&&n.photo&&(n.photo.id||n.photo.data)&&!n.photo.pending&&(n.at||0)>=a&&(n.at||0)<b&&(n.children||[]).length===1&&n.children[0]===c.id&&kidInPortfolio(c,"notices",n.id)&&!inqHolds(n.id))}
+  return [...notices.values()].filter(n=>n&&!n.deleted&&n.photo&&(n.photo.id||n.photo.data)&&!n.photo.pending&&(n.at||0)>=a&&(n.at||0)<b&&!isSample(n)&&(n.children||[]).length===1&&n.children[0]===c.id&&kidInPortfolio(c,"notices",n.id)&&!inqHolds(n.id))}
 const motmWords=(c,n)=>childLines(String(n.noticed||"")+"\n"+String(n.wonder||""),true).filter(l=>l.name===c.first).map(l=>l.words);
 // 1 one face, 0 no face, -1 not checked yet or could not be checked, 2 more than one face
 const motmFace=f=>!f||f.n==null||f.n<0?-1:f.n===1?1:f.n===0?0:2;
@@ -5625,7 +5625,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="f49959bd02b6";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="cebeec073a7c";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");

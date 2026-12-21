@@ -3283,9 +3283,9 @@ function motmWatch(ym){if(!db||motmSubs.has(ym))return;
 function motmSave(ym){if(!db||VIEW_AS)return;clearTimeout(motmTimers[ym]);motmTimers[ym]=setTimeout(()=>{delete motmTimers[ym];
   const d=motmDoc(ym);db.doc("settings/motm-"+ym).set(JSON.parse(JSON.stringify({id:"motm-"+ym,month:ym,picks:d.picks,faces:d.faces,updatedAt:Date.now()})))
     .then(()=>{motmDocs.set(ym,Object.assign({},motmDocs.get(ym)||{},d));motmMine.delete(ym)}).catch(()=>toast("Could not save Moments of the month. Check your connection."))},800)}
-// the moments a child could have for the month, each an observation with a photo that tags that child alone
+// the moments a child could have for the month, each an observation with a photo that tags that child alone, never a work sample
 function motmCands(c,ym){const [a,b]=motmRange(ym);
-  return [...notices.values()].filter(n=>n&&!n.deleted&&n.photo&&(n.photo.id||n.photo.data)&&!n.photo.pending&&(n.at||0)>=a&&(n.at||0)<b&&(n.children||[]).length===1&&n.children[0]===c.id&&kidInPortfolio(c,"notices",n.id)&&!inqHolds(n.id))}
+  return [...notices.values()].filter(n=>n&&!n.deleted&&n.photo&&(n.photo.id||n.photo.data)&&!n.photo.pending&&(n.at||0)>=a&&(n.at||0)<b&&!isSample(n)&&(n.children||[]).length===1&&n.children[0]===c.id&&kidInPortfolio(c,"notices",n.id)&&!inqHolds(n.id))}
 const motmWords=(c,n)=>childLines(String(n.noticed||"")+"\n"+String(n.wonder||""),true).filter(l=>l.name===c.first).map(l=>l.words);
 // 1 one face, 0 no face, -1 not checked yet or could not be checked, 2 more than one face
 const motmFace=f=>!f||f.n==null||f.n<0?-1:f.n===1?1:f.n===0?0:2;
