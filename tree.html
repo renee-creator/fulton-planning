@@ -3633,7 +3633,7 @@ function renderSlides(){
    so a photo is checked once for the whole team. Prints are cut close around the child, as a half sheet
    at child height, a letter page or one sheet for the class on letter or 11 by 17, upright or landscape, for one, some or all children, with
    the child's name as Settings shows names and no educator's name. */
-const MOTM_SIZES=[["half","Half sheet, child height"],["letter","Letter page"],["class","Class sheet"],["poster","Class sheet, 11 by 17"]];
+const MOTM_SIZES=[["half","Two per page"],["letter","Letter page"],["class","Class sheet"],["poster","Class sheet, 11 by 17"]];
 let motmMonth="",motmRoom="All",motmOpen="",motmSize=(s=>MOTM_SIZES.some(x=>x[0]===s)?s:"half")(LS.get("tree.motmsize","half")),motmLand=!!LS.get("tree.motmland",false);
 let motmTick=new Set(),motmDocs=new Map(),motmSubs=new Map(),motmMine=new Map(),motmTimers={},motmBusy={on:false,left:0,fail:false};
 const motmYm=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
@@ -5629,7 +5629,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="ce96c8100f84";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="04ff0cd6f6e4";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");

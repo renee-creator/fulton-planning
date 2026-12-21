@@ -3267,7 +3267,7 @@ function renderSlides(){
    so a photo is checked once for the whole team. Prints are cut close around the child, as a half sheet
    at child height, a letter page or one sheet for the class on letter or 11 by 17, upright or landscape, for one, some or all children, with
    the child's name as Settings shows names and no educator's name. */
-const MOTM_SIZES=[["half","Half sheet, child height"],["letter","Letter page"],["class","Class sheet"],["poster","Class sheet, 11 by 17"]];
+const MOTM_SIZES=[["half","Two per page"],["letter","Letter page"],["class","Class sheet"],["poster","Class sheet, 11 by 17"]];
 let motmMonth="",motmRoom="All",motmOpen="",motmSize=(s=>MOTM_SIZES.some(x=>x[0]===s)?s:"half")(LS.get("tree.motmsize","half")),motmLand=!!LS.get("tree.motmland",false);
 let motmTick=new Set(),motmDocs=new Map(),motmSubs=new Map(),motmMine=new Map(),motmTimers={},motmBusy={on:false,left:0,fail:false};
 const motmYm=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
