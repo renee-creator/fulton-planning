@@ -14103,7 +14103,8 @@ const LENS_DEFAULT=TREE_LENS.LENS_DEFAULT;
 function normLens(v,i){
   const d=LENS_DEFAULT,list=(a,f)=>Array.isArray(a)?a.map(x=>String(x||"").trim()).filter(Boolean):(f||[]).slice();
   return {id:String(v&&v.id||"")||(i===0?"lens1":uid()),name:String(v&&v.name||"").trim()||d.name,description:String(v&&v.description!=null?v.description:d.description),
-    languages:list(v&&v.languages,d.languages),words:list(v&&v.words,d.words),questions:list(v&&v.questions,d.questions),year:!!(v&&v.year)};
+    languages:list(v&&v.languages,d.languages),words:list(v&&v.words,d.words),questions:list(v&&v.questions,d.questions),year:!!(v&&v.year),
+    wallQuote:String(v&&v.wallQuote||""),wallQuoteBy:String(v&&v.wallQuoteBy||""),wallPick:(v&&v.wallPick&&typeof v.wallPick==="object")?Object.assign({},v.wallPick):{}};
 }
 // A lens is a way of reading the year's documentation. The school can hold several, and the page shows one at a time.
 // Readings are kept against the lens they were made with, so one never writes over another.
@@ -14132,6 +14133,14 @@ function setLens(id){const l=LENSES.find(x=>x.id===id)||LENSES.find(x=>x.year)||
 function lensKey(room){return "lens-"+lensId+"-"+room}
 // readings made before the school held more than one lens belong to the first lens
 function lensScan(room){return scans.get(lensKey(room))||(LENSES[0]&&lensId===LENSES[0].id?scans.get("lens-"+room):null)}
+// the observation with a photo behind a closer reading moment, if it has one
+function lensWallPhoto(m){const n=m&&notices.get(m.planId);return n&&n.photo&&n.photo.w&&!inqHolds(n.id)?n:null}
+// the moment on the lens's 11 by 17 sheet, the one chosen for this class or else the first with a photo
+// the director chooses the closer reading moment that goes on the sheet, kept with the lens for that class
+document.addEventListener("click",e=>{const t=e.target.closest("[data-lenspick]");if(!t||view!=="lens"||!isDirector()||VIEW_AS)return;
+  LENS.wallPick=Object.assign({},LENS.wallPick||{},{[lRoom]:{planId:t.dataset.lenspick,quote:t.dataset.lensq||""}});saveProgram();renderLens()});
+function lensWallMoment(room){const scan=lensScan(room);const ms=(scan&&scan.moments)||[];if(!ms.length)return null;const pk=(LENS.wallPick||{})[room];
+  return (pk&&ms.find(m=>m.planId===pk.planId&&m.quote===pk.quote))||ms.find(lensWallPhoto)||null}
 function lensRangeStart(){const cur=mondayOf(new Date());if(lRange==="4")return addDays(cur,-21);if(lRange==="8")return addDays(cur,-49);if(lRange==="year")return schoolYearStart();return "0000-00-00"}
 function lensPlans(){const s=lensRangeStart();return [...plans.values(),...noticePlans()].filter(p=>p.id!=="example"&&LENS_TYPES.includes(p.type)&&p.weekOf>=s&&(lRoom==="All"||(p.rooms?p.rooms.includes(lRoom):p.classroom===lRoom)))}
 // a lens word matches as a whole word, with the usual endings (maps, mapped, mapping, painted, writing). With widen, a
@@ -14218,7 +14227,7 @@ function renderLens(){
     ${LENSES.length>1?`<div class="filters" style="margin:0 0 4px" role="group" aria-label="Lens">${[...LENSES.filter(l=>l.year),...LENSES.filter(l=>!l.year)].map(l=>`<button class="pill" aria-pressed="${l.id===lensId}" data-lensid="${esc(l.id)}">${esc(l.name)}</button>`).join("")}</div>`:""}
     <div class="actions"><div class="filters" style="margin:0">${["All",...CLASSROOMS].map(r=>`<button class="pill" aria-pressed="${r===lRoom}" data-lroom="${r}">${r}</button>`).join("")}</div>
       <select id="lrange" style="width:auto" aria-label="Weeks to read">${[["4","Last 4 weeks"],["8","Last 8 weeks"],["year","This school year"],["all","All saved plans"]].map(([v,l])=>`<option value="${v}" ${lRange===v?"selected":""}>${l}</option>`).join("")}</select>
-      <select id="llang" style="width:auto" aria-label="Language"><option value="">Every language in the lens</option>${LENS.languages.map(l=>`<option ${lLang===l?"selected":""}>${esc(l)}</option>`).join("")}</select>${printTwo("lens","")}${TREE_KIT.SIZES&&TREE_KIT.SIZES.poster&&has(LENS.description)?`<button class="btn small ghost" data-print="lensposter">Statement, 11 by 17</button>`:""}${LENS.id?`<button class="btn small ghost" data-storylens="${esc(LENS.id)}">Make a story</button>`:""}</div></div>
+      <select id="llang" style="width:auto" aria-label="Language"><option value="">Every language in the lens</option>${LENS.languages.map(l=>`<option ${lLang===l?"selected":""}>${esc(l)}</option>`).join("")}</select>${printTwo("lens","")}${TREE_KIT.SIZES&&TREE_KIT.SIZES.poster&&(has(LENS.description)||lensWallMoment(lRoom))?`<button class="btn small ghost" data-print="lensposter">11 by 17 for display</button>`:""}${LENS.id?`<button class="btn small ghost" data-storylens="${esc(LENS.id)}">Make a story</button>`:""}</div></div>
   <details class="card lenshow"><summary><span class="lbl" style="display:inline">How we read a passage</span> <span class="cnt">${LENS.questions.length} questions</span></summary>
     <ol class="lq">${LENS.questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ol>
     <div class="hint">Read for the thinking. How a product looks is never rated.</div></details>
@@ -14276,7 +14285,9 @@ function renderLens(){
     if(scan.summary)h+=`<div class="ref" style="background:var(--moss-soft)"><div>${esc(scan.summary)}</div></div>`;
     const qs=scan.questionsAsked||LENS.questions;
     h+=`<div class="lmoments">${scan.moments.map(m=>{const p=rec(m.planId);
+      const wp=lensWallMoment(lRoom),onSheet=wp&&wp.planId===m.planId&&wp.quote===m.quote,canPick=!!lensWallPhoto(m);
       return `<div class="lmoment"><div>“${esc(m.quote)}”</div>${p?lensSrc(p,sectionOf(p,m.quote)):`<span class="src">This plan has since been deleted</span>`}
+        ${onSheet?`<div class="cnt"><b>On the 11 by 17 sheet</b></div>`:canPick&&isDirector()&&!VIEW_AS?`<div><button class="linkbtn" data-lenspick="${esc(m.planId)}" data-lensq="${esc(m.quote)}">Use on the 11 by 17</button></div>`:""}
         ${whyLine(m.why,isDirector()?"lens|"+(scan.room||lensKey(lRoom))+"|"+m.planId:"")}
         ${m.language?`<div class="chips"><span class="chip on" style="cursor:default">${esc(m.language)}</span></div>`:""}
         <dl class="lans">${qs.map((q,i)=>`<dt>${esc(q)}</dt><dd>${(m.answers||[])[i]?esc(m.answers[i]):`<span class="muted">Not recorded in the plan</span>`}</dd>`).join("")}</dl></div>`}).join("")}</div>`;
@@ -14428,6 +14439,8 @@ function lensSettingsHtml(){
     <div class="fld-label">Languages it covers<div class="chips">${langList(l.languages).map(x=>`<button class="chip ${l.languages.some(y=>y.toLowerCase()===x.toLowerCase())?"on":""}" data-lenslang="${esc(x)}" data-lensfor="${esc(l.id)}">${esc(x)}</button>`).join("")}</div></div>
     <label class="fld-label">How we read a passage, one question on each line<textarea data-lf="${esc(l.id)}|questions" rows="5">${esc(l.questions.join("\n"))}</textarea></label>
     <label class="fld-label">Words that point to a passage, separated by commas<textarea data-lf="${esc(l.id)}|words" rows="3">${esc(l.words.join(", "))}</textarea></label>
+    <label class="fld-label">A quote for the bottom of the 11 by 17 sheet<textarea data-lf="${esc(l.id)}|wallQuote" rows="2">${esc(l.wallQuote||"")}</textarea></label>
+    <label class="fld-label">Who said it<input type="text" data-lf="${esc(l.id)}|wallQuoteBy" value="${esc(l.wallQuoteBy||"")}"></label>
     ${l.words.length?"":`<div class="hint" style="color:var(--clay)">Without words, this lens finds no passages in the plans. Add the words educators would use.</div>`}
     ${lensWordsHtml(l)}${lensDraftHtml(l)}
     <div class="actions">${sample&&!lensSug[l.id]?`<button class="btn small ghost" data-lensdraft="${esc(l.id)}">Draft this lens</button>`:""}
@@ -14448,6 +14461,7 @@ document.addEventListener("input",e=>{
     else if(k==="description")L.description=t.value;
     else if(k==="questions"){const q=t.value.split(/\n+/).map(x=>x.trim()).filter(Boolean);if(q.length)L.questions=q.slice(0,8)}
     else if(k==="words"){const w=t.value.split(/[,\n]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);L.words=[...new Set(w)].slice(0,120)}
+    else if(k==="wallQuote")L.wallQuote=t.value;else if(k==="wallQuoteBy")L.wallQuoteBy=t.value;
     saveProgram();return}
 });
 document.addEventListener("change",e=>{
@@ -15383,6 +15397,8 @@ function cHead(doc,md,A,PWd,ops,y0){
   tl.forEach((l,i)=>ops.push({t:"text",x,y:y+ts*.82+i*ts*1.08,k:"bs",s:ts,c:D_INK,txt:l}));y+=tl.length*ts*1.08+8;
   // a card's second line names the work or where it comes from, set smaller under the title
   if(md.card&&has(md.sub)){cwrap(doc,"fr",14,md.sub,W).slice(0,2).forEach(l=>{ops.push({t:"text",x,y:y+13,k:"fr",s:14,c:D_MUTED,txt:l});y+=19});y+=4}
+  // a sheet's opening words, set under the title, such as a lens's meaning above its moment (December 21, 2026)
+  if(has(md.intro)){cwrap(doc,"fr",13,md.intro,W*.9).slice(0,6).forEach(l=>{ops.push({t:"text",x,y:y+12,k:"fr",s:13,c:[70,74,72],txt:l});y+=18});y+=8}
   const d=(md.details||[]).filter(has).join("   ·   ");if(d){const dl=cwrap(doc,"fr",11,d,W)[0]||"";ops.push({t:"text",x,y:y+11,k:"fr",s:11,c:D_MUTED,txt:dl});y+=25}
   // a card keeps a short rule under its title, and every other sheet a rule across the page
   if(md.card){y+=4;ops.push({t:"line",x1:x-28,y1:y,x2:x+28,y2:y,c:A.c,w:2.6});return y+26}
@@ -15906,10 +15922,16 @@ async function printsClick(t){
   // child height. The wall's sheets, or a thread's moments with the children's words, at half letter, two to a letter page
   if(kind==="wallkids"){const x=projects.get(t.dataset.id);if(!x)return true;if(!wallDocs(x).length){toast("Choose at least one sheet to hang.");return true}const {docs,long}=await wallReadyDocs(x);if(word){await out(docs,`For the classroom ${x.name}`);return true}await halfSheets(docs,`For the classroom ${x.name}`);wallLongWarn(long);return true}
   // the first page of the lens's prints, what it means here and how we read a passage, alone on an 11 by 17 sheet
-  if(kind==="lensposter"){if(!has(LENS.description)){toast("This lens has no meaning written yet.");return true}
-    const qs=(LENS.questions||[]).filter(has),d={centered:true,display:true,type:"report",acc:"individual",title:LENS.name||"Our lens",details:[lRoom==="All"?"All classes":lRoom+" class"],photos:[],
-      blocks:[{t:"sect",label:"What it means here",text:LENS.description},...(qs.length?[{t:"sect",label:"How we read a passage",lines:qs.map((q,i)=>(i+1)+". "+q)}]:[]),{t:"para",text:"Read for the thinking. How a product looks is never rated."}]};
-    await wallPoster([d],`Lens ${LENS.name} statement 11 by 17`);return true}
+  // the lens on 11 by 17 for display, its name and meaning, then one moment from its closer reading with its photo, the
+  // words and the lens's reading, and a quote at the foot when the lens has one (December 21, 2026)
+  if(kind==="lensposter"){const m=lensWallMoment(lRoom);if(!m&&!has(LENS.description)){toast("This lens has no meaning or closer reading yet.");return true}
+    const mode=PRINT.names,blocks=[];let photos=[],details=[lRoom==="All"?"All classes":lRoom+" class"];
+    if(m){const n=lensWallPhoto(m),scan=lensScan(lRoom)||{},qs=scan.questionsAsked||LENS.questions;if(n){photos=momentPhotos(n);details=[momentRoomsText(n),longDate(iso(new Date(n.at||Date.now())))]}
+      blocks.push({t:"quote",words:displayText(m.quote,mode),by:""});
+      qs.forEach((q,k)=>{const a=(m.answers||[])[k];if(has(a))blocks.push({t:"sect",label:q,text:displayText(a,mode)})})}
+    if(has(LENS.wallQuote))blocks.push({t:"box",text:"\u201c"+wallWords(LENS.wallQuote)+"\u201d"+(has(LENS.wallQuoteBy)?"  "+LENS.wallQuoteBy.trim():"")});
+    const d={centered:true,display:true,type:"report",acc:"individual",title:LENS.name||"Our lens",intro:LENS.description||"",details,photos,blocks};
+    await wallPoster([d],`Lens ${LENS.name} 11 by 17`);return true}
   if(kind==="threadkids"){const th=threads.get(t.dataset.id);if(!th)return true;const docs=threadKidDocs(th);if(!docs.length){toast("No photo observation with the children's words in this thread yet.");return true}const sz=t.dataset.size||"";if(sz==="poster"&&!word){await wallPoster(docs,`For the classroom ${th.name} 11 by 17`);return true}if(word||sz==="letter"){await out(docs,`For the classroom ${th.name}`);return true}await halfSheets(docs,`For the classroom ${th.name}`);return true}
   // the week's place sheet, from the server, one centred letter page
   if(kind==="placesheet"){let j=null;try{j=await window.FP_API("/api/place-sheet",{week:mondayOf(new Date()),room:t.dataset.id||""})}catch(e){toast(e&&e.message||"The place sheet could not be read.");return true}

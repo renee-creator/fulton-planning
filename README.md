@@ -1116,7 +1116,7 @@ test/s96-display-review.test.js checks it.
 ## Thread and lens prints, December 20, 2026
 
 - **Print for the classroom** on a thread is the thread's display, one moment per page with that photo's own words. It prints Two per page as before, as Letter pages, PDF or Word, or on 11 by 17.
-- **Statement, 11 by 17** beside the lens's prints puts its first page, What it means here and How we read a passage, alone on a sheet for a staff room or PD wall. The Summary and Full set stay the team's reflection.
+- **11 by 17 for display** beside the lens's prints (December 21, 2026) puts the lens's name and meaning at the top, then one moment from its closer reading, its photo, its words and the lens's reading of it, and at the foot the quote kept with the lens in Settings, when it has one. The moment is the first in the closer reading with a photo until the director chooses another with Use on the 11 by 17, kept with the lens for each class. The reading questions stay in the Summary and Full set, the team's reflection.
 - **Team records** for threads, projects and the lens never print TREE's notes on why it offered something.
 
 test/s97-project-report.test.js checks it.

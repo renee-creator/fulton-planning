@@ -48,7 +48,7 @@ test('thread classroom sizes, lens statement and team records without TREE notes
     return { got, why: /Why TREE offered it/.test(JSON.stringify(threadDoc(threads.get('t1')))) }; });
   assert.ok(r.got[0].startsWith('half:'), 'two per page as before');
   assert.ok(r.got[1].startsWith('poster:') && /11 by 17/.test(r.got[1]), 'an 11 by 17 choice');
-  assert.ok(r.got[2].startsWith('poster:Lens') && /statement/.test(r.got[2]), 'the lens statement on 11 by 17');
+  assert.ok(r.got[2].startsWith('poster:Lens') && /11 by 17/.test(r.got[2]), 'the lens on 11 by 17');
   assert.strictEqual(r.why, false, 'no note from TREE on the thread print');
   assert.deepStrictEqual(s.errors, []);
   await s.close();
@@ -67,5 +67,32 @@ test('the weekly reading report prints without the screen controls', async t => 
     return { ctl: d('#c1'), rep: d('#r1'), links: d('#a1'), fold: d('#f1'), fab: d('.fab'), tab: d('.tabbar') }; });
   assert.strictEqual(r.ctl, 'none'); assert.notStrictEqual(r.rep, 'none'); assert.strictEqual(r.links, 'none'); assert.strictEqual(r.fold, 'none');
   if (r.fab !== 'missing') assert.strictEqual(r.fab, 'none'); if (r.tab !== 'missing') assert.strictEqual(r.tab, 'none');
+  await s.close();
+});
+
+// The lens on 11 by 17 for display, its meaning, one closer reading moment with a photo, and a quote (December 21, 2026)
+test('the lens 11 by 17 shows the meaning, a chosen moment and a quote', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const sharp = require('sharp');
+  const ph = 'data:image/jpeg;base64,' + (await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 200, g: 150, b: 60 } } }).jpeg().toBuffer()).toString('base64');
+  const fx = await start({ more: put => {
+    put('notices/n1.json', { id: 'n1', at: Date.now() - 864e5, classroom: 'North', by: 'Ann', noticed: 'She joined circles.', photo: { data: ph, w: 600, h: 800 } });
+    put('notices/n3.json', { id: 'n3', at: Date.now() - 864e5, classroom: 'North', by: 'Ann', noticed: 'He drew a map.', photo: { data: ph, w: 600, h: 800 } });
+    put('notices/n2.json', { id: 'n2', at: Date.now() - 864e5, classroom: 'North', by: 'Ann', noticed: 'Chalk soup.' });
+  } });
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  const r = await s.p.evaluate(async () => { lRoom = 'All'; LENS.wallQuote = '"Look, green!"'; LENS.wallQuoteBy = 'A child';
+    scans.set(lensKey('All'), { createdAt: Date.now(), questionsAsked: LENS.questions, moments: [{ planId: 'n2', quote: 'Chalk soup.', answers: ['Soup'] }, { planId: 'n1', quote: 'She joined circles.', answers: ['Joining circles', 'Pencil'] }, { planId: 'n3', quote: 'He drew a map.', answers: ['A map'] }] });
+    const first = lensWallMoment('All').planId; view = 'lens'; renderLens();
+    const pick = document.querySelector('[data-lenspick="n3"]'); if (pick) pick.click(); const chosen = lensWallMoment('All').planId;
+    let doc = null; const real = window.wallPoster; window.wallPoster = async d => { doc = d[0]; }; const el = document.createElement('button'); el.dataset.print = 'lensposter'; await printsClick(el); window.wallPoster = real;
+    return { first, chosen, intro: doc.intro, photo: doc.photos.length, quote: doc.blocks[0].words, box: doc.blocks.find(x => x.t === 'box').text }; });
+  assert.strictEqual(r.first, 'n1', 'the first moment with a photo by default');
+  assert.strictEqual(r.chosen, 'n3', 'the director chooses another');
+  assert.ok(r.intro.length > 10 && r.photo === 1 && r.quote === 'He drew a map.');
+  assert.match(r.box, /Look, green!/); assert.ok(!/""|\u201c"/.test(r.box), 'one set of quote marks');
+  assert.deepStrictEqual(s.errors, []);
   await s.close();
 });
