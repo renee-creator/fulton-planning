@@ -44,14 +44,11 @@ test('wall prints: landscape slides, leftover words, wall page and opening, thre
     x.wall.opening = true; const op = wallDocs(x); out.opening = [op.length, op[0].title, op[0].blocks.map(b => b.t).join(','), op[0].photos.length];
     x.wall.page = 'land'; const wl = wallDocs(x); out.wallLand = wl.map(d => cLayout(doc, d, A).land).join(',');
     delete x.wall.opening; delete x.wall.page; out.wallBack = wallDocs(x).length;
-    // a thread's sheet for the wall, photos first
-    const th = { id: 'tx', name: 'Soup', question: 'What makes it soup?', classroom: 'West', weeks: [], evidence: [], next: ['Real pots', 'Herbs from the garden'] };
-    threads.set(th.id, th); notices.get('m0').threadId = 'tx'; notices.get('m1').threadId = 'tx'; notices.get('m2').threadId = 'tx'; obsIdx = null;
-    const tw = threadWallDoc(th, false), twl = threadWallDoc(th, true);
-    const g = tw.blocks.find(b => b.t === 'grid'); out.thread = [g && g.tiles.length, g && g.tiles.every(x => x.key && x.name), tw.blocks[0].t, tw.blocks.some(b => b.t === 'box'), tw.blocks.some(b => b.t === 'sect' && b.label === 'What we might offer next'), cLayout(doc, tw, A).land, cLayout(doc, twl, A).land];
-    const lw = lensWallDoc(false); out.lens = [typeof lw.title, Array.isArray(lw.blocks), lw.centered, lw.details.includes('All saved plans')];
+    // the thread and lens sheets for the wall were removed on December 20, 2026, since the Wall, slides and Print for the
+    // classroom already put that material on a wall
+    out.gone = [typeof window.threadWallDoc, typeof window.lensWallDoc, typeof window.wallMenu];
     // the half letter and poster prints accept a landscape sheet
-    out.fns = [typeof halfSheets, typeof wallPoster, typeof wallMenu];
+    out.fns = [typeof halfSheets, typeof wallPoster];
     return out;
   });
   assert.deepStrictEqual(r.up, [false, true], 'an upright slide stays upright');
@@ -65,10 +62,8 @@ test('wall prints: landscape slides, leftover words, wall page and opening, thre
   assert.deepStrictEqual(r.opening, [2, 'Soup kitchen', 'para,box,para', 1], 'the opening sheet leads the wall');
   assert.strictEqual(r.wallLand, 'true,true', 'every sheet of a landscape wall turns');
   assert.strictEqual(r.wallBack, 1, 'without the opening, the wall is as before');
-  // since December 20, 2026 each photo carries its own observation's words beneath it, then the question and the team's next steps
-  assert.deepStrictEqual(r.thread, [3, true, 'grid', true, true, false, true], 'the thread sheet leads with photos and their own words, the question and what is next');
-  assert.deepStrictEqual(r.lens, ['string', true, true, false], 'the lens sheet names the class and the months, never the range setting');
-  assert.deepStrictEqual(r.fns, ['function', 'function', 'function']);
+  assert.deepStrictEqual(r.gone, ['undefined', 'undefined', 'undefined'], 'no separate thread or lens sheet for the wall');
+  assert.deepStrictEqual(r.fns, ['function', 'function']);
 
   // the slide page: Landscape under Page, larger tiles, and switching slides leaves nothing from the last one
   const ui = await p.evaluate(async () => {

@@ -14218,7 +14218,7 @@ function renderLens(){
     ${LENSES.length>1?`<div class="filters" style="margin:0 0 4px" role="group" aria-label="Lens">${[...LENSES.filter(l=>l.year),...LENSES.filter(l=>!l.year)].map(l=>`<button class="pill" aria-pressed="${l.id===lensId}" data-lensid="${esc(l.id)}">${esc(l.name)}</button>`).join("")}</div>`:""}
     <div class="actions"><div class="filters" style="margin:0">${["All",...CLASSROOMS].map(r=>`<button class="pill" aria-pressed="${r===lRoom}" data-lroom="${r}">${r}</button>`).join("")}</div>
       <select id="lrange" style="width:auto" aria-label="Weeks to read">${[["4","Last 4 weeks"],["8","Last 8 weeks"],["year","This school year"],["all","All saved plans"]].map(([v,l])=>`<option value="${v}" ${lRange===v?"selected":""}>${l}</option>`).join("")}</select>
-      <select id="llang" style="width:auto" aria-label="Language"><option value="">Every language in the lens</option>${LENS.languages.map(l=>`<option ${lLang===l?"selected":""}>${esc(l)}</option>`).join("")}</select>${printTwo("lens","")}${wallMenu("lenswall","")}${LENS.id?`<button class="btn small ghost" data-storylens="${esc(LENS.id)}">Make a story</button>`:""}</div></div>
+      <select id="llang" style="width:auto" aria-label="Language"><option value="">Every language in the lens</option>${LENS.languages.map(l=>`<option ${lLang===l?"selected":""}>${esc(l)}</option>`).join("")}</select>${printTwo("lens","")}${LENS.id?`<button class="btn small ghost" data-storylens="${esc(LENS.id)}">Make a story</button>`:""}</div></div>
   <details class="card lenshow"><summary><span class="lbl" style="display:inline">How we read a passage</span> <span class="cnt">${LENS.questions.length} questions</span></summary>
     <ol class="lq">${LENS.questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ol>
     <div class="hint">Read for the thinking. How a product looks is never rated.</div></details>
@@ -14849,11 +14849,7 @@ async function planPoster(p){const blob=await makePdf([p],"",'quiet');if(!blob)r
 /* Print for the classroom. The sheets at child height, half letter, two to each letter page turned sideways, made through
    the print kit from the same centred layout as the wall, then set two to a page (November 4, 2026) */
 async function halfSheets(docs,name){
-  // each sheet is laid out at half letter itself, so its words keep their size and read at child height, rather than a
-  // letter sheet shrunk to half (December 20, 2026)
-  const HS=TREE_KIT.SIZES.half,wideD=d=>!d.sq&&!!(d.lp||(d.pos==="left"||d.pos==="right")&&(d.photos||[]).length);
-  docs=docs.map(d=>d&&d.centered&&!d.sq&&!d.pw?Object.assign({},d,wideD(d)?{pw:HS.h,ph:HS.w}:{pw:HS.w,ph:HS.h}):d);
-  if(docs.some(d=>(d.photos||[]).length||(d.blocks||[]).some(b=>b.t==="grid")))await loadPhotos(docs);
+  if(docs.some(d=>(d.photos||[]).length))await loadPhotos(docs);
   const blob=await makePdf(docs,"",'quiet');if(!blob)return;
   let L;try{L=await TREE_KIT.pdfLib()}catch(e){toast("The PDF tool did not load.");return}
   const src=await L.PDFDocument.load(await blob.arrayBuffer());const out=await L.PDFDocument.create();const pages=await out.embedPages(src.getPages());
@@ -14937,10 +14933,6 @@ function storyPrintText(t){return String(t||"").replace(/([.?!]["')]?)\s+/g,"$1\
 function storyDoc(title,fields,meta){
   return {display:true,type:"report",acc:"story",title,meta,blocks:STORY.map(([k,l])=>[l,storyPrintText(fields&&fields[k])]).filter(([,t])=>has(t)).map(([l,t])=>dText(l,t))};
 }
-/* ---------- For the wall: a thread and the lens on one sheet, photos first ----------
-   Made like a slide, for a hallway or a classroom wall. The photos are the largest part, with the question or the
-   meaning in a box and a few lines in the children's and the educators' own words. Upright or landscape, and at letter,
-   poster or child height through the same prints as a wall (December 19, 2026). */
 // the months a set of moments spans, such as September to December 2026, for the line under a wall sheet's title
 function monthSpan(ats){const a=ats.filter(Boolean).sort((x,y)=>x-y);if(!a.length)return "";const f=d=>new Date(d).toLocaleDateString("en-US",{month:"long"}),y=d=>new Date(d).getFullYear(),m=d=>y(d)*12+new Date(d).getMonth();
   const lo=a[0],hi=a[a.length-1];if(m(lo)===m(hi))return f(lo)+" "+y(lo);return y(lo)===y(hi)?`${f(lo)} to ${f(hi)} ${y(hi)}`:`${f(lo)} ${y(lo)} to ${f(hi)} ${y(hi)}`}
@@ -14950,42 +14942,6 @@ function wallCap(n,mode,all){const q=childLines(String(n.noticed||""),true).filt
   if(q)return {name:"\u201c"+displayText(wallWords(q.words),mode,all)+"\u201d",credit:credit(q.name,mode)};
   const t=(momentBody(n)||String(n.noticed||"")).split("\n").filter(has).join(" ").replace(/\s+/g," ").trim(),f=(t.match(/^.*?[.!?](?=\s|$)/)||[t])[0];
   return {name:displayText(f.length>150?wordCut(f,150)+".":f,mode,all),credit:""}}
-const wallTiles=(ns,mode,all)=>ns.map(n=>Object.assign({key:n.id,src:photoSrc(n)},wallCap(n,mode,all)));
-/* For the wall, a thread and the lens on one sheet (December 20, 2026). Up to four photos, each with the words of its own
-   observation beneath it, then the question or the lens's meaning in a box, then the team's thinking, which belongs on the
-   wall as much as the photos do. Upright or landscape, and at letter, poster or child height through the same prints as a
-   wall. */
-function threadWallDoc(t,land,half){const mode=PRINT.names;
-  const ns=threadNotices(t).filter(n=>n.photo&&n.photo.w&&!inqHolds(n.id)).sort((a,b)=>(a.at||0)-(b.at||0));
-  const posts=ns.filter((n,i)=>ns.findIndex(o=>(o.group||o.id)===(n.group||n.id))===i);const ph=spread(posts,half?2:4);
-  const lr=threadLastRemarks(t),now=lr?sentFit(lr.text,220):"",next=(t.next||[]).filter(has).slice(0,3);
-  const all=[t.question||"",now,...ph.map(n=>n.noticed||"")].join("\n");const blocks=[];const tiles=wallTiles(ph,mode,all);
-  if(tiles.length)blocks.push({t:"grid",caps:true,cols:land&&tiles.length===3?3:2,tiles});
-  if(has(t.question))blocks.push({t:"box",text:displayText(t.question,mode,all)});
-  if(has(now))blocks.push({t:"sect",label:"Where it is now",text:displayText(now,mode,all)});
-  if(next.length)blocks.push({t:"sect",label:"What we might offer next",lines:next.map(v=>displayText(v,mode,all))});
-  return Object.assign({centered:true,display:true,type:"report",acc:"smallgroup",title:t.name||"A thread",details:[t.classroom?t.classroom+" class":"All classes",monthSpan(ph.map(n=>n.at))],photos:[],blocks},land?{lp:true}:{})}
-// a sentence from a plan that reads on its own, so not one that begins partway through a thought, and not one naming an educator
-const LENS_BACK=/^(By|And|But|So|Then|This|These|That|Those|It|Its|They|Their|Them|He|She|His|Her|Also|However|Which|Who)\b/;
-function lensWallLine(t){const v=String(t||"").trim();if(!/^[A-Z\u201c"]/.test(v)||LENS_BACK.test(v))return false;
-  const eds=[...new Set([...roster.map(r=>r&&r.name),...GROUPS.map(g=>g&&g.educator)].filter(Boolean).map(x=>String(x).trim().split(/\s+/)[0]).filter(x=>x.length>=3))];
-  return !eds.some(e=>new RegExp("(^|[^A-Za-z])"+e.replace(/[^A-Za-z'-]/g,"")+"(?![A-Za-z])").test(v))}
-function lensWallDoc(land,half){const ps=lensPlans();let ms=lensSorted(ps).kept;
-  if(lLang){const want=lLang.toLowerCase();const ok=new Set(ps.filter(p=>lensMarked(p).some(l=>l.toLowerCase()===want)).map(p=>p.id));ms=ms.filter(m=>ok.has(m.planId))}
-  const withPh=[];const used=new Set();for(const m of [...ms].sort((a,b)=>String(a.week).localeCompare(String(b.week)))){const n=notices.get(m.planId);if(n&&n.photo&&n.photo.w&&!inqHolds(n.id)&&!used.has(n.group||n.id)){used.add(n.group||n.id);withPh.push(n)}}
-  const ph=spread(withPh,half?2:4),phIds=new Set(ph.map(n=>n.id));
-  // the team's thinking comes from the plans in the lens, never from the observations already under the photos
-  const score=m=>m.hits.length*2+(m.text.length>=60?1:0);
-  const top=ms.filter(m=>!notices.get(m.planId)&&!phIds.has(m.planId)&&m.text.length>=40&&m.text.length<=260&&lensWallLine(m.text)).sort((a,b)=>score(b)-score(a)||String(b.week).localeCompare(String(a.week))).slice(0,2);
-  const mode=PRINT.names,all=[...top.map(m=>m.text),...ph.map(n=>n.noticed||"")].join("\n");const blocks=[];const tiles=wallTiles(ph,mode,all);
-  if(tiles.length)blocks.push({t:"grid",caps:true,cols:land&&tiles.length===3?3:2,tiles});
-  const meaning=sentFit(LENS.description||"",220);if(has(meaning))blocks.push({t:"box",text:meaning});
-  if(top.length)blocks.push({t:"sect",label:"From our planning",lines:top.map(m=>displayText(m.text,mode,all))});
-  return Object.assign({centered:true,display:true,type:"report",acc:"individual",title:LENS.name||"Our lens",details:[lRoom==="All"?"All classes":lRoom+" class",monthSpan(ph.map(n=>n.at))],photos:[],blocks},land?{lp:true}:{})}
-// the wall prints in one menu, beside a thread's or the lens's own prints
-function wallMenu(kind,id){const d=(o,sz)=>`data-print="${kind}"${id?` data-id="${esc(id)}"`:""}${o?` data-orient="${o}"`:""}${sz?` data-size="${sz}"`:""}`;
-  return `<details class="pmenu"><summary class="btn small ghost">For the wall</summary><div class="pmenu-list">
-    <button class="linkbtn" ${d("","")}>Upright, PDF</button><button class="linkbtn" ${d("","")} data-word="1">Upright, Word</button><button class="linkbtn" ${d("land","")}>Landscape, PDF</button><button class="linkbtn" ${d("land","")} data-word="1">Landscape, Word</button>${TREE_KIT.SIZES&&TREE_KIT.SIZES.poster?`<button class="linkbtn" ${d("","poster")}>Poster, 11 by 17</button>`:""}<button class="linkbtn" ${d("","half")}>Child height, half letter</button></div></details>`}
 function threadStoryDoc(th){return storyDoc("Project Story, "+th.name,th.story||{},[["Class",[th.classroom,(th.groups||[]).join(", ")].filter(Boolean).join(", ")||"All classes"],["Seen",weeksSpan(th.weeks)]])}
 function projectStoryDoc(x,s){return storyDoc("Project Story, "+x.name,s.fields||{},[["Classes",roomsText(x)],["Seen",weeksSpan(projWeeks(x))||shortDate(s.at)]])}
 function lensDocs(long,cap){
@@ -15944,13 +15900,6 @@ async function printsClick(t){
     await out([transitionDoc(c,j.sections||{})],`Transition summary for the next school ${kidName(c)}`);return true}
   if(kind==="portfolio"){const c=children.get(t.dataset.id);if(!c)return true;if(!portfolioItems(c).length){toast(`There is nothing in ${c.first}'s portfolio yet. Tag ${c.first} in an observation or a slide first.`);return true}await out(portfolioDocs(c),`Portfolio ${c.first}${c.last?" "+c.last:""}`);return true}
   if(kind==="thread"){const th=threads.get(t.dataset.id);if(th)out([threadDoc(th)],`Thread ${th.name}`);return true}
-  if(kind==="threadwall"||kind==="lenswall"){const land=t.dataset.orient==="land",sz=t.dataset.size||"";let docs,name;
-    if(kind==="threadwall"){const th=threads.get(t.dataset.id);if(!th)return true;docs=[threadWallDoc(th,land,sz==="half")];name=`Thread ${th.name} for the wall`}
-    else{docs=[lensWallDoc(land,sz==="half")];name=`Lens ${LENS.name} for the wall`}
-    if(!(docs[0].blocks||[]).length){toast("There is nothing to put on the sheet yet.");return true}
-    if(sz==="poster"&&!word){await wallPoster(docs,name+" poster");return true}
-    if(sz==="half"&&!word){await halfSheets(docs,name+" child height");return true}
-    await out(docs,name+(land?" landscape":""));return true}
   if(kind==="tstory"){const th=threads.get(t.dataset.id);if(th&&th.story)out([threadStoryDoc(th)],`Project story ${th.name}`);return true}
   if(kind==="pstory"){const x=projId&&projects.get(projId);const s=x&&(x.stories||[]).find(s=>s.id===t.dataset.id);if(s)out([projectStoryDoc(x,s)],`Project story ${x.name}${s.label?" "+s.label:""}`);return true}
   if(kind==="projects"){const all=[...projects.values()].sort((a,b)=>(a.status==="closed")-(b.status==="closed")||(b.updatedAt||0)-(a.updatedAt||0));if(!all.length){toast("There are no projects to print yet.");return true}out(all.map(x=>projectDoc(x,long)),`Fulton Community School projects ${mondayOf(new Date())}`);return true}
@@ -16185,7 +16134,7 @@ function threadCard(t,isTracked,weeks,scanIdx,scan){
   if(isTracked&&t.id&&tEdit===t.id)return `<article class="thread" id="th-${t.id}">${threadEditHtml(t)}</article>`;
   const on=new Set(t.weeks||[]);
   const linked=isTracked&&t.id?threadLinkedPlans(t):[];linked.forEach(p=>on.add(p.weekOf));
-  let h=`<article class="thread"${isTracked&&t.id?` id="th-${t.id}"`:""}><div class="secthead"><h3>${esc(t.name)}</h3><span class="status st-${t.status||"emerging"}">${TSTATUS[t.status]||"Emerging"}</span>${isTracked&&t.id?`<span class="actions">${printBtns("thread",t.id,"Print this thread")}${wallMenu("threadwall",t.id)}</span>`:""}</div>`;
+  let h=`<article class="thread"${isTracked&&t.id?` id="th-${t.id}"`:""}><div class="secthead"><h3>${esc(t.name)}</h3><span class="status st-${t.status||"emerging"}">${TSTATUS[t.status]||"Emerging"}</span>${isTracked&&t.id?`<span class="actions">${printBtns("thread",t.id,"Print this thread")}</span>`:""}</div>`;
   if(t.question)h+=`<div class="q">${esc(t.question)}</div>`;
   h+=originHtml(t,isTracked);
   if(t.classroom||(t.groups||[]).length)h+=`<div class="cnt">${[t.classroom&&t.classroom+" class",(t.groups||[]).join(", ")].filter(Boolean).map(esc).join(" · ")}</div>`;
