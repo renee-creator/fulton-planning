@@ -3264,11 +3264,11 @@ function renderSlides(){
    is left out. One face, the child facing the camera, comes first, then the larger, clearer photo, then the child's own
    words, then the newest. A child with no photo alone that month is flagged, and so is a pick where no face shows. Any
    educator can choose another of the child's moments. The choices and the photo checks are kept in settings/motm-YYYY-MM,
-   so a photo is checked once for the whole team. Prints are cut close around the child, as a 4 by 6 card, a half sheet
+   so a photo is checked once for the whole team. Prints are cut close around the child, as a half sheet
    at child height, a letter page or one sheet for the class on letter or 11 by 17, upright or landscape, for one, some or all children, with
    the child's name as Settings shows names and no educator's name. */
-const MOTM_SIZES=[["card","4 by 6 card"],["half","Half sheet, child height"],["letter","Letter page"],["class","Class sheet"],["poster","Class sheet, 11 by 17"]];
-let motmMonth="",motmRoom="All",motmOpen="",motmSize=LS.get("tree.motmsize","card"),motmLand=!!LS.get("tree.motmland",false);
+const MOTM_SIZES=[["half","Half sheet, child height"],["letter","Letter page"],["class","Class sheet"],["poster","Class sheet, 11 by 17"]];
+let motmMonth="",motmRoom="All",motmOpen="",motmSize=(s=>MOTM_SIZES.some(x=>x[0]===s)?s:"half")(LS.get("tree.motmsize","half")),motmLand=!!LS.get("tree.motmland",false);
 let motmTick=new Set(),motmDocs=new Map(),motmSubs=new Map(),motmMine=new Map(),motmTimers={},motmBusy={on:false,left:0,fail:false};
 const motmYm=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
 function motmDefault(){const d=new Date();return motmYm(new Date(d.getFullYear(),d.getMonth()-1,1))}
@@ -3359,7 +3359,7 @@ async function motmPrint(ym,ids){const picks=ids.map(id=>children.get(id)).filte
   if(!window.jspdf)await TREE_KIT.loadScript(TREE_KIT.LIB.jspdf,"jspdf").catch(()=>{});if(!window.jspdf){toast("The PDF tool did not load.");return}await loadPrintFonts();
   const d=motmDoc(ym),size=motmSize,land=motmLand,month=motmName(ym);
   // each piece's shape, in points
-  const P={card:land?[432,288]:[288,432],half:land?[612,396]:[396,612],letter:land?[792,612]:[612,792]}[size]||[612,792];
+  const P={half:land?[612,396]:[396,612],letter:land?[792,612]:[612,792]}[size]||[612,792];
   // each photo is kept at up to 1600 pixels, then cut to the exact shape of the box it fills
   const ims=[];let k=0;progress(`Getting photos, 0 of ${picks.length}`);
   for(const r of picks){try{const im=await decodeImage(await (await fetchPhoto(photoSrc(r.n))).blob());const sc=Math.min(1,1600/Math.max(im.width,im.height));
@@ -3379,10 +3379,10 @@ async function motmPrint(ym,ids){const picks=ids.map(id=>children.get(id)).filte
   const dash=()=>{doc.setDrawColor(160,168,163);doc.setLineWidth(.5);doc.setLineDashPattern([3,3],0)},undash=()=>doc.setLineDashPattern([],0);
   const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight();
   if(size==="letter")picks.forEach((r,i)=>{if(i)doc.addPage("letter",land?"landscape":"portrait");piece(r,ims[i],0,0,pw,ph)});
-  else if(size==="card"||size==="half"){const [w,h]=P;const two=land?[[(pw-w)/2,(ph-2*h)/2],[(pw-w)/2,ph/2]]:[[(pw-2*w)/2,(ph-h)/2],[pw/2,(ph-h)/2]];
+  else if(size==="half"){const [w,h]=P;const two=land?[[(pw-w)/2,(ph-2*h)/2],[(pw-w)/2,ph/2]]:[[(pw-2*w)/2,(ph-h)/2],[pw/2,(ph-h)/2]];
     for(let i=0;i<picks.length;i+=2){if(i)doc.addPage("letter",land?"portrait":"landscape");
-      [0,1].forEach(j=>{const r=picks[i+j];if(!r)return;const [x,y]=two[j];piece(r,ims[i+j],x,y,w,h);if(size==="card"){dash();doc.rect(x,y,w,h);undash()}});
-      if(size==="half"&&picks[i+1]){dash();if(land)doc.line(14,ph/2,pw-14,ph/2);else doc.line(pw/2,14,pw/2,ph-14);undash()}}}
+      [0,1].forEach(j=>{const r=picks[i+j];if(!r)return;const [x,y]=two[j];piece(r,ims[i+j],x,y,w,h)});
+      if(picks[i+1]){dash();if(land)doc.line(14,ph/2,pw-14,ph/2);else doc.line(pw/2,14,pw/2,ph-14);undash()}}}
   else{const byRoom=new Map();picks.forEach((r,i)=>{const k=r.c.classroom||"";if(!byRoom.has(k))byRoom.set(k,[]);byRoom.get(k).push(i)});let first=true;
     for(const [room,ix] of byRoom){if(!first)doc.addPage(sheet,land?"landscape":"portrait");first=false;const m=big?48:36,ts=big?30:20;
       pfont(doc,"bs",ts);doc.setTextColor(...D_INK);doc.text(clean((room?room+" class, ":"")+month),pw/2,m+ts*0.7,{align:"center"});

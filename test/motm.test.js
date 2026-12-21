@@ -43,10 +43,10 @@ test('Moments of the month picks, flags, keeps a choice and prints', async t => 
   await s.p.waitForTimeout(1500);
   const kept = (await fx.as((await fx.login('Dee', 'director-pass-1')).token, '/api/data', {})).body.data.settings['motm-' + ym];
   assert.ok(kept && kept.faces && kept.faces.m2 && kept.faces.m2.n === 1 && kept.faces.m4.n === 2, 'the face checks are saved');
-  // printing the ticked children makes one file, here two cards on one page
+  // printing the ticked children makes one file, here a half sheet, and the 4 by 6 card is gone
   const out = await s.p.evaluate(async ym => { let got = null; window.saveFile = async (blob, name) => { got = { name, size: blob.size, text: await blob.text() }; };
-    motmTick = new Set(['k1']); motmSize = 'card'; motmLand = false; await motmPrint(ym, ['k1']); return got; }, ym);
-  assert.ok(out && out.size > 2000, 'a PDF was made'); assert.match(out.name, /^Moments of the month .* 4 by 6 card\.pdf$/);
+    motmTick = new Set(['k1']); motmSize = 'half'; motmLand = false; await motmPrint(ym, ['k1']); return got; }, ym);
+  assert.ok(out && out.size > 2000, 'a PDF was made'); assert.match(out.name, /^Moments of the month .* Half sheet, child height\.pdf$/); assert.ok(!(await s.p.evaluate(() => MOTM_SIZES.some(x => x[0] === 'card'))));
   assert.doesNotMatch(out.text, /Ann/, 'no educator name is printed');
   for (const [size, land] of [['half', true], ['letter', false], ['class', true], ['poster', false], ['poster', true]]) {
     const o = await s.p.evaluate(async ([ym, size, land]) => { let got = null; window.saveFile = async (blob, name) => { got = { name, size: blob.size }; }; motmSize = size; motmLand = land; await motmPrint(ym, ['k1']); return got; }, [ym, size, land]);
