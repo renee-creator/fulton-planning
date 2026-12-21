@@ -3294,6 +3294,10 @@ function motmRank(c,ym){const d=motmDoc(ym);const order={1:0,0:1,"-1":2};
   return motmCands(c,ym).filter(n=>motmFace(d.faces[n.id])!==2).sort((a,b)=>{const fa=d.faces[a.id]||{},fb=d.faces[b.id]||{};
     return order[motmFace(fa)]-order[motmFace(fb)]||((fb.w||0)*(fb.h||0))-((fa.w||0)*(fa.h||0))||(motmWords(c,b).length?1:0)-(motmWords(c,a).length?1:0)||(b.at||0)-(a.at||0)})}
 function motmPick(c,ym){const r=motmRank(c,ym);const p=motmDoc(ym).picks[c.id];return r.find(n=>n.id===p)||r[0]||null}
+// the child's moment for the month, or, when the month has none, the most recent earlier month of this school year that has
+// one, with the month it is from (December 21, 2026). The year sheet still shows each month's own moment only.
+function motmPickAny(c,ym){const n=motmPick(c,ym);if(n)return {n,ym};const ms=motmYearMonths(ym).slice(0,-1).reverse();
+  for(const k of ms){const x=motmPick(c,k);if(x)return {n:x,ym:k}}return null}
 // the line under the photo, the child's own words when the moment has them, otherwise the observation's first sentence
 function motmLine(c,n){const w=motmWords(c,n)[0];if(w)return "“"+displayText(w.replace(/^[“"]+|[”"]+$/g,""),PRINT.names)+"”";
   const t=displayText(momentBody(n)||String(n.noticed||""),PRINT.names).replace(/\s+/g," ").trim();const s=(t.match(/^.*?[.!?](?=\s|$)/)||[t])[0];return s.length>170?wordCut(s,170)+".":s}
@@ -3312,22 +3316,23 @@ async function motmCheck(ym){if(motmBusy.on||VIEW_AS)return;const d=motmDoc(ym);
   motmBusy={on:false,left:0,fail:false};motmSave(ym);if(view==="motm")renderMotm()}
 function renderMotm(){const m=$("#main");if(!m)return;if(!motmMonth)motmMonth=motmDefault();const ym=motmMonth;motmWatch(ym);motmYearMonths(ym).forEach(motmWatch);
   if(motmRoom!=="All"&&!CLASSROOMS.includes(motmRoom))motmRoom="All";
-  const d=motmDoc(ym),kids=motmKids(),rows=kids.map(c=>({c,n:motmPick(c,ym)}));const have=rows.filter(r=>r.n),none=rows.filter(r=>!r.n);
-  const away=have.filter(r=>motmFace(d.faces[r.n.id])===0);for(const id of [...motmTick])if(!have.some(r=>r.c.id===id))motmTick.delete(id);
+  const d=motmDoc(ym),kids=motmKids(),rows=kids.map(c=>{const p=motmPickAny(c,ym);return {c,n:p?p.n:null,ym:p?p.ym:ym}});const have=rows.filter(r=>r.n),none=rows.filter(r=>!r.n);
+  const older=have.filter(r=>r.ym!==ym);const away=have.filter(r=>motmFace(motmDoc(r.ym).faces[r.n.id])===0);for(const id of [...motmTick])if(!have.some(r=>r.c.id===id))motmTick.delete(id);
   const months=[];{const t=new Date();for(let i=0;i<13;i++)months.push(motmYm(new Date(t.getFullYear(),t.getMonth()-i,1)))}
-  const thumb=n=>{const f=d.faces[n.id];const pos=f&&f.x!=null?`${Math.round(f.x*100)}% ${Math.round(f.y*100)}%`:"50% 40%";return `<img src="${esc(photoThumb(n))}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/5;object-fit:cover;object-position:${pos};border-radius:10px;display:block">`};
-  const card=({c,n})=>{const f=motmFace(d.faces[n.id]),others=motmRank(c,ym).filter(x=>x.id!==n.id);
+  const thumb=(n,k)=>{const f=motmDoc(k||ym).faces[n.id];const pos=f&&f.x!=null?`${Math.round(f.x*100)}% ${Math.round(f.y*100)}%`:"50% 40%";return `<img src="${esc(photoThumb(n))}" alt="" loading="lazy" style="width:100%;aspect-ratio:4/5;object-fit:cover;object-position:${pos};border-radius:10px;display:block">`};
+  const card=({c,n,ym:k})=>{const f=motmFace(motmDoc(k).faces[n.id]),others=motmRank(c,k).filter(x=>x.id!==n.id),from=k!==ym?"From "+motmName(k).split(" ")[0]+" · ":"";
     return `<div class="card" style="padding:10px;display:grid;gap:6px;align-content:start"><label class="cnt" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-motmtick="${esc(c.id)}" ${motmTick.has(c.id)?"checked":""}><span><b style="color:var(--ink)">${esc(c.first)}</b>${c.classroom?`, ${esc(c.classroom)} class`:""}</span></label>
-      ${thumb(n)}<div style="font-size:14px">${esc(motmLine(c,n))}</div><div class="cnt">${esc(shortDate(n.at))}${f===0?" · No face shows":f===-1?" · Not checked yet":""}</div>
+      ${thumb(n,k)}<div style="font-size:14px">${esc(motmLine(c,n))}</div><div class="cnt">${esc(from+shortDate(n.at))}${f===0?" · No face shows":f===-1?" · Not checked yet":""}</div>
       ${others.length?`<button class="linkbtn" data-motmopen="${esc(c.id)}">${motmOpen===c.id?"Close":"Choose another"}</button>`:""}
-      ${motmOpen===c.id?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${others.map(x=>`<button class="linkbtn" data-motmpick="${esc(c.id)}|${esc(x.id)}" aria-label="Use the moment from ${esc(shortDate(x.at))}" style="padding:0">${thumb(x)}<span class="cnt">${esc(shortDate(x.at))}</span></button>`).join("")}</div>`:""}</div>`};
+      ${motmOpen===c.id?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${others.map(x=>`<button class="linkbtn" data-motmpick="${esc(c.id)}|${esc(x.id)}|${esc(k)}" aria-label="Use the moment from ${esc(shortDate(x.at))}" style="padding:0">${thumb(x,k)}<span class="cnt">${esc(shortDate(x.at))}</span></button>`).join("")}</div>`:""}</div>`};
   const allOn=have.length&&have.every(r=>motmTick.has(r.c.id));
   m.innerHTML=`<div class="head"><span class="eyebrow">Documentation</span><h2 style="margin-top:4px">Moments of the month</h2>
     <div class="sub">One moment for each child each month, gathered from what is already in TREE. TREE picks a photo of the child alone, facing the camera when one does.</div></div>
     <div class="kbar" style="margin:10px 0 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><select data-motmmonth="1" aria-label="Month" style="width:auto">${months.map(x=>`<option value="${x}" ${x===ym?"selected":""}>${esc(motmName(x))}</option>`).join("")}</select>
       <div class="tseg" role="group" aria-label="Class">${["All",...CLASSROOMS].map(r=>`<button data-motmroom="${esc(r)}" aria-pressed="${motmRoom===r}">${esc(r)}</button>`).join("")}</div></div>
     ${motmBusy.on?`<div class="hint"><span class="spin"></span> Checking photos, ${motmBusy.left} left. Keep this page open.</div>`:motmBusy.fail?`<div class="hint warnline">Photos could not be checked on this device, so faces are not known yet. Open this page on another device, or choose each moment yourself.</div>`:""}
-    ${none.length?`<section class="card"><div class="secthead"><h3 style="font-size:17px">No photo alone in ${esc(motmName(ym))}</h3><span class="cnt">${none.length}</span></div><div class="cnt">${esc(none.map(r=>r.c.first).join(", "))}. Tag a photo of the child alone in an observation from this month, and it shows here.</div></section>`:""}
+    ${none.length?`<section class="card"><div class="secthead"><h3 style="font-size:17px">No photo alone in ${esc(motmName(ym))}</h3><span class="cnt">${none.length}</span></div><div class="cnt">${esc(none.map(r=>r.c.first).join(", "))}. No photo of the child alone this school year yet. Tag one in an observation, and it shows here.</div></section>`:""}
+    ${older.length?`<div class="cnt" style="margin:6px 0">${older.length===1?"One moment is":`${older.length} moments are`} from an earlier month, ${esc(older.map(r=>r.c.first+" ("+motmName(r.ym).split(" ")[0]+")").join(", "))}, since ${older.length===1?"that child has":"those children have"} no photo alone in ${esc(motmName(ym))}.</div>`:""}
     ${away.length?`<div class="cnt" style="margin:6px 0">${away.length===1?"One pick shows":`${away.length} picks show`} no face, ${esc(away.map(r=>r.c.first).join(", "))}. Choose another if one fits better.</div>`:""}
     <section class="card"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label class="cnt" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-motmall="1" ${allOn?"checked":""}> Select all ${have.length}</label>
       <select data-motmsize="1" aria-label="Print size" style="width:auto">${MOTM_SIZES.map(([k,l])=>`<option value="${k}" ${motmSize===k?"selected":""}>${l}</option>`).join("")}</select>
@@ -3340,7 +3345,7 @@ function renderMotm(){const m=$("#main");if(!m)return;if(!motmMonth)motmMonth=mo
 document.addEventListener("click",e=>{if(view!=="motm")return;const t=e.target.closest("[data-motmroom],[data-motmopen],[data-motmpick],[data-motmland],[data-motmprint],[data-motmyear]");if(!t)return;
   if(t.dataset.motmroom!=null){motmRoom=t.dataset.motmroom;renderMotm();return}
   if(t.dataset.motmopen!=null){motmOpen=motmOpen===t.dataset.motmopen?"":t.dataset.motmopen;renderMotm();return}
-  if(t.dataset.motmpick!=null){const [cid,nid]=t.dataset.motmpick.split("|");motmMineOf(motmMonth).picks[cid]=nid;motmOpen="";motmSave(motmMonth);renderMotm();return}
+  if(t.dataset.motmpick!=null){const [cid,nid,k]=t.dataset.motmpick.split("|");const at=k||motmMonth;motmMineOf(at).picks[cid]=nid;motmOpen="";motmSave(at);renderMotm();return}
   if(t.dataset.motmland!=null){motmLand=t.dataset.motmland==="1";LS.set("tree.motmland",motmLand);renderMotm();return}
   if(t.dataset.motmyear!=null){motmYearPrint(motmMonth,[...motmTick]).catch(er=>{console.warn(er);toast("The year sheet could not be made. Try again.")});return}
   if(t.dataset.motmprint!=null){motmPrint(motmMonth,[...motmTick]).catch(er=>{console.warn(er);toast("The print could not be made. Try again.")})}});
@@ -3348,7 +3353,7 @@ document.addEventListener("change",e=>{if(view!=="motm")return;const t=e.target;
   if(t.dataset.motmmonth){motmMonth=t.value;motmTick.clear();motmOpen="";renderMotm();return}
   if(t.dataset.motmsize){motmSize=t.value;LS.set("tree.motmsize",motmSize);return}
   if(t.dataset.motmtick){if(t.checked)motmTick.add(t.dataset.motmtick);else motmTick.delete(t.dataset.motmtick);renderMotm();return}
-  if(t.dataset.motmall){const kids=motmKids().filter(c=>motmPick(c,motmMonth));if(t.checked)kids.forEach(c=>motmTick.add(c.id));else kids.forEach(c=>motmTick.delete(c.id));renderMotm()}});
+  if(t.dataset.motmall){const kids=motmKids().filter(c=>motmPickAny(c,motmMonth));if(t.checked)kids.forEach(c=>motmTick.add(c.id));else kids.forEach(c=>motmTick.delete(c.id));renderMotm()}});
 // the photo cut to the shape of the box it fills, close around the child's face when one was found
 function motmCrop(im,f,aspect){const W=im.width,H=im.height,M=Math.max(W,H);let cw=W,ch=W/aspect;if(ch>H){ch=H;cw=H*aspect}let cx=W/2,cy=H/2;
   if(f&&f.n===1&&f.r){const face=f.r*M/0.78;const want=Math.max(face*3.6,Math.min(W,H)*0.45);if(want<ch){ch=want;cw=ch*aspect;if(cw>W){cw=W;ch=cw/aspect}}cx=f.x*W;cy=f.y*H+ch*0.18}
@@ -3357,7 +3362,7 @@ function motmCrop(im,f,aspect){const W=im.width,H=im.height,M=Math.max(W,H);let 
   return c.toDataURL("image/jpeg",.9)}
 // lines that fit a width, with no word left alone on the last line
 function motmWrap(doc,text,w){const L=doc.splitTextToSize(clean(text),w);if(L.length>1){const last=L[L.length-1].trim();if(!/\s/.test(last)){const prev=L[L.length-2].trim().split(" ");if(prev.length>2){const mv=prev.pop();const nl=mv+" "+last;if(doc.getTextWidth(nl)<=w){L[L.length-2]=prev.join(" ");L[L.length-1]=nl}}}}return L}
-async function motmPrint(ym,ids){const picks=ids.map(id=>children.get(id)).filter(Boolean).map(c=>({c,n:motmPick(c,ym)})).filter(r=>r.n)
+async function motmPrint(ym,ids){const picks=ids.map(id=>children.get(id)).filter(Boolean).map(c=>{const p=motmPickAny(c,ym);return {c,n:p?p.n:null,ym:p?p.ym:ym}}).filter(r=>r.n)
   .sort((a,b)=>String(a.c.classroom||"").localeCompare(String(b.c.classroom||""))||a.c.first.localeCompare(b.c.first));
   if(!picks.length){toast("Tick one or more first.");return}
   if(!window.jspdf)await TREE_KIT.loadScript(TREE_KIT.LIB.jspdf,"jspdf").catch(()=>{});if(!window.jspdf){toast("The PDF tool did not load.");return}await loadPrintFonts();
@@ -3367,7 +3372,7 @@ async function motmPrint(ym,ids){const picks=ids.map(id=>children.get(id)).filte
   // each photo is kept at up to 1600 pixels, then cut to the exact shape of the box it fills
   const ims=[];let k=0;progress(`Getting photos, 0 of ${picks.length}`);
   for(const r of picks){try{const im=await decodeImage(await (await fetchPhoto(photoSrc(r.n))).blob());const sc=Math.min(1,1600/Math.max(im.width,im.height));
-      const c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ims.push({im:c,f:d.faces[r.n.id]})}
+      const c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ims.push({im:c,f:motmDoc(r.ym).faces[r.n.id]})}
     catch(e){ims.push(null)}progress(`Getting photos, ${++k} of ${picks.length}`)}
   const big=size==="poster",sheet=big?[792,1224]:"letter";
   const doc=TREE_KIT.pdf({unit:"pt",format:sheet,orientation:size==="letter"||size==="class"||big?(land?"landscape":"portrait"):(land?"portrait":"landscape")});
@@ -3377,7 +3382,7 @@ async function motmPrint(ym,ids){const picks=ids.map(id=>children.get(id)).filte
       const total=(nm?ns*1.5:0)+L.length*ls*1.32;let y=ty+Math.max(0,(th-12*s-total)/2);
       if(nm){pfont(doc,"bs",ns);doc.setTextColor(...D_INK);doc.text(clean(nm),tx+tw/2,y+ns,{align:"center"});y+=ns*1.5}
       pfont(doc,"bm",ls);doc.setTextColor(...D_INK);L.forEach((l,i)=>doc.text(l,tx+tw/2,y+ls+i*ls*1.32,{align:"center"}));
-      pfont(doc,"fr",Math.max(7,8.5*s));doc.setTextColor(...D_MUTED);doc.text(month,tx+tw/2,ty+th,{align:"center"})};
+      pfont(doc,"fr",Math.max(7,8.5*s));doc.setTextColor(...D_MUTED);doc.text(motmName(r.ym),tx+tw/2,ty+th,{align:"center"})};
     if(w>h){const pw=(w-2*m)*0.6,ph=h-2*m;put(x,x0+m,y0+m,pw,ph);text(x0+m+pw+m,y0+m,w-3*m-pw,ph)}
     else{const pw=w-2*m,ph=(h-2*m)*0.62;put(x,x0+m,y0+m,pw,ph);text(x0+m,y0+m+ph+m*0.8,pw,h-2*m-ph-m*0.8)}};
   const dash=()=>{doc.setDrawColor(160,168,163);doc.setLineWidth(.5);doc.setLineDashPattern([3,3],0)},undash=()=>doc.setLineDashPattern([],0);
@@ -3395,7 +3400,7 @@ async function motmPrint(ym,ids){const picks=ids.map(id=>children.get(id)).filte
       let cols=1,tw=0;for(let c=1;c<=12;c++){const rows=Math.ceil(ix.length/c),w=Math.min(aw/c,(ah/rows-lab)*4/5+8);if(w>tw){tw=w;cols=c}}
       const th=(tw-8)*5/4+lab,rows=Math.ceil(ix.length/cols),gx=m+(aw-cols*tw)/2,gy=top+Math.max(0,(ah-rows*th)/2);
       ix.forEach((i,j)=>{const r=Math.floor(j/cols),inRow=r===rows-1?ix.length-r*cols:cols,x=gx+(cols-inRow)*tw/2+(j%cols)*tw,y=gy+r*th,iw=tw-8,ih=iw*5/4;put(ims[i],x+4,y,iw,ih);
-        const nm=credit(picks[i].c.first);if(nm){const fs=Math.max(8,Math.min(big?18:12,tw/9));pfont(doc,"bs",fs);doc.setTextColor(...D_INK);doc.text(clean(nm),x+tw/2,y+ih+fs+3,{align:"center"})}})}}
+        const nm=[credit(picks[i].c.first),picks[i].ym!==ym?motmName(picks[i].ym).split(" ")[0]:""].filter(Boolean).join(", ");if(nm){const fs=Math.max(8,Math.min(big?18:12,tw/9));pfont(doc,"bs",fs);doc.setTextColor(...D_INK);doc.text(clean(nm),x+tw/2,y+ih+fs+3,{align:"center"})}})}}
   doc.setProperties({title:"Moments of the month, "+month,creator:"Fulton Community School"});
   await saveFile(doc.output("blob"),safeFile(`Moments of the month ${month} ${(MOTM_SIZES.find(x=>x[0]===size)||[0,""])[1]}${land?" landscape":""}`)+".pdf")}
 /* A child's year on one sheet (December 21, 2026). The moment chosen for the child in each month of the school year, August

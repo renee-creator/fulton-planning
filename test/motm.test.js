@@ -59,7 +59,7 @@ test('Moments of the month picks, flags, keeps a choice and prints', async t => 
   await e.p.evaluate(stub);
   await e.p.evaluate(() => goView('motm'));
   await e.p.waitForSelector('[data-motmopen="k1"]', { timeout: 20000 });
-  await e.p.click('[data-motmopen="k1"]'); await e.p.click('[data-motmpick="k1|m1"]');
+  await e.p.click('[data-motmopen="k1"]'); await e.p.click('[data-motmpick^="k1|m1|"]');
   await e.p.waitForTimeout(2500);
   const dee = (await fx.login('Dee', 'director-pass-1')).token;
   assert.strictEqual((await fx.as(dee, '/api/data', {})).body.data.settings['motm-' + ym].picks.k1, 'm1', 'the educator\'s choice is saved');
@@ -99,6 +99,40 @@ test('the year sheet puts a child\'s moment from each month on one page', async 
   const pdf = Buffer.from(r.one.b64, 'base64').toString('latin1');
   assert.strictEqual((pdf.match(/\/Type \/Page\b/g) || []).length, 1, 'one page for the child');
   assert.doesNotMatch(pdf, /Ann/, 'no educator name');
+  assert.deepStrictEqual(s.errors, []);
+  await s.close();
+});
+
+// a child with no photo alone this month gets the most recent earlier moment of the school year, marked with its month (December 21, 2026)
+test('a child with no moment this month gets the latest earlier one this school year', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const now = new Date(); if (now.getMonth() === 7) { t.skip('August has no earlier month in the school year'); return; }
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 12, 10).getTime(), thisM = new Date(now.getFullYear(), now.getMonth(), 3, 10).getTime();
+  const lastYear = new Date(now.getFullYear() - 1, now.getMonth(), 12, 10).getTime();
+  const ph = await jpg(600, 800);
+  const fx = await start({ more: put => {
+    put('children/k1.json', { id: 'k1', first: 'Ava', last: 'Lund', classroom: 'South' });
+    put('children/k2.json', { id: 'k2', first: 'Ben', last: 'Moss', classroom: 'South' });
+    put('children/k3.json', { id: 'k3', first: 'Cal', last: 'Reed', classroom: 'South' });
+    put('notices/a1.json', { id: 'a1', at: thisM, classroom: 'South', by: 'Ann', children: ['k1'], noticed: 'Ava this month.', photo: { data: ph, w: 600, h: 800 } });
+    put('notices/b1.json', { id: 'b1', at: prev, classroom: 'South', by: 'Ann', children: ['k2'], noticed: 'Ben last month.', photo: { data: ph, w: 600, h: 800 } });
+    put('notices/c1.json', { id: 'c1', at: lastYear, classroom: 'South', by: 'Ann', children: ['k3'], noticed: 'Cal a year ago.', photo: { data: ph, w: 600, h: 800 } });
+  } });
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  await s.p.evaluate(() => { window.shFaceModel = async () => ({}); window.shFindFaces = async () => [{ x: 0.5, y: 0.35, r: 0.1 }]; });
+  const ym = now.toLocaleDateString('en-CA').slice(0, 7);
+  const r = await s.p.evaluate(async ym => { motmMonth = ym; goView('motm'); await new Promise(r => setTimeout(r, 1500));
+    const pa = id => { const p = motmPickAny(children.get(id), ym); return p ? p.n.id + '@' + p.ym : null; };
+    let got = null; window.saveFile = async (blob, name) => { got = name; }; motmSize = 'class'; motmLand = false; await motmPrint(ym, ['k1', 'k2']);
+    return { ava: pa('k1'), ben: pa('k2'), cal: pa('k3'), text: document.querySelector('#main').innerText, got }; }, ym);
+  assert.strictEqual(r.ava, 'a1@' + ym);
+  assert.match(r.ben, /^b1@/, 'Ben gets last month\'s moment');
+  assert.notStrictEqual(r.ben.split('@')[1], ym);
+  assert.strictEqual(r.cal, null, 'nothing from before this school year');
+  assert.match(r.text, /From /); assert.match(r.text, /from an earlier month, Ben/); assert.match(r.text, /No photo alone in[\s\S]*Cal/);
+  assert.ok(r.got, 'the class sheet prints with the earlier moment');
   assert.deepStrictEqual(s.errors, []);
   await s.close();
 });
