@@ -53,3 +53,19 @@ test('thread classroom sizes, lens statement and team records without TREE notes
   assert.deepStrictEqual(s.errors, []);
   await s.close();
 });
+
+// The weekly reading report prints as the report alone (December 21, 2026)
+test('the weekly reading report prints without the screen controls', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const fx = await start({});
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  await s.p.evaluate(() => { document.querySelector('#main').insertAdjacentHTML('beforeend', '<section class="card wrctl" id="c1">Read this week again</section><section class="card wrrep" id="r1"><h3>Report</h3><div class="actions" id="a1"><button>Threads</button></div></section><details class="card fold" id="f1"><summary>What the reading found</summary></details>'); });
+  await s.p.emulateMedia({ media: 'print' });
+  const r = await s.p.evaluate(() => { const d = sel => { const e = document.querySelector(sel); return e ? getComputedStyle(e).display : 'missing'; };
+    return { ctl: d('#c1'), rep: d('#r1'), links: d('#a1'), fold: d('#f1'), fab: d('.fab'), tab: d('.tabbar') }; });
+  assert.strictEqual(r.ctl, 'none'); assert.notStrictEqual(r.rep, 'none'); assert.strictEqual(r.links, 'none'); assert.strictEqual(r.fold, 'none');
+  if (r.fab !== 'missing') assert.strictEqual(r.fab, 'none'); if (r.tab !== 'missing') assert.strictEqual(r.tab, 'none');
+  await s.close();
+});

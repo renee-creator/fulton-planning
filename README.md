@@ -1121,6 +1121,13 @@ test/s96-display-review.test.js checks it.
 
 test/s97-project-report.test.js checks it.
 
+## Weekly reading report print and lens photos, December 21, 2026
+
+- **The Weekly reading report prints as the report alone,** on white, without Read this week again, the year record and its comparison, the add button, the tabs, the links and What the reading found.
+- **The lens's Full set prints each photo once,** beside the first passage from its observation.
+
+test/s97-project-report.test.js checks the print.
+
 ## Plans on 11 by 17, December 20, 2026
 
 A plan's More menu has Download 11 by 17 PDF beside Download PDF and Download Word. A Classroom plan prints its two pages side by side on one landscape 11 by 17 sheet, each page at full letter size, so the whole plan, the curriculum web included, hangs as one sheet. An Individual plan is always one upright 11 by 17 sheet, its pages one above the other when it runs past one page. Any other plan enlarges each page onto its own 11 by 17 sheet. Nothing in the plan is laid out again. test/plan-poster.test.js checks it.

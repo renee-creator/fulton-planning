@@ -135,7 +135,7 @@ h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
 .tmom img{width:100%;height:150px;object-fit:cover;border-radius:10px;background:var(--bg)}.tmomh{font-size:13px;font-weight:700}.tmomt{font-size:13px;color:var(--muted);line-height:1.35}
 .wrpart{margin:10px 0}.wrpart .lbl{margin-bottom:2px}.wrtab{width:100%;border-collapse:collapse;margin:6px 0}.wrtab td{padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:middle}
 .wrspark{display:block}.wrtab td.cnt{white-space:nowrap;font-size:12px}
-@media print{body:has(.wrrep) header,body:has(.wrrep) nav,body:has(.wrrep) .wrbar,body:has(.wrrep) #fab,body:has(.wrrep) .bottomnav{display:none!important}}.pfmore{margin:8px 0}section.pfdone>details.autofold>summary b{font-family:var(--display);font-size:17px}
+/* the weekly reading report prints as the report alone, on white, without the screen controls, the comparison, the add button, the tabs or the links (December 21, 2026) */@media print{body:has(.wrrep) header,body:has(.wrrep) nav,body:has(.wrrep) .wrbar,body:has(.wrrep) #fab,body:has(.wrrep) .fab,body:has(.wrrep) .tabbar,body:has(.wrrep) .tnav,body:has(.wrrep) .bottomnav,body:has(.wrrep) .pageabout,body:has(.wrrep) .wrctl,body:has(.wrrep) .wrrep .actions,body:has(.wrrep) details.fold{display:none!important}html:has(.wrrep),body:has(.wrrep),body:has(.wrrep) main,body:has(.wrrep) #main{background:#fff!important}body:has(.wrrep) .wrrep{border:0!important;box-shadow:none!important;background:#fff!important}}.pfmore{margin:8px 0}section.pfdone>details.autofold>summary b{font-family:var(--display);font-size:17px}
 .sethead{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:22px 4px 6px;font-weight:700}.setcard>summary{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;cursor:pointer;list-style:none;min-height:30px}.setcard>summary::-webkit-details-marker{display:none}.setcard>summary b{font-size:16px}.setcard[open]>summary{margin-bottom:10px}.setbody>.lbl:first-child{display:none}section.card.inset{box-shadow:none;border:1px solid var(--line);margin:10px 0 0}
 .sglist{display:grid;gap:0;border-top:1px solid var(--line)}.sgrow{border-bottom:1px solid var(--line)}.sgrow>summary{display:grid;grid-template-columns:minmax(5.5em,1fr) auto auto;align-items:baseline;gap:2px 12px;padding:10px 4px;cursor:pointer;list-style:none;min-height:44px;box-sizing:border-box}.sgrow>summary::-webkit-details-marker{display:none}.sgrow>summary b{overflow-wrap:anywhere}.sgrow .sglast{text-align:right;min-width:6.5em}.sgbody{display:grid;gap:8px;padding:4px 4px 12px}.sgf{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sgf>span:first-child{min-width:5.5em;color:var(--muted);font-size:13px}.sgf select{width:auto}
 .draftnote{max-width:1180px;margin:0 auto;padding:2px 16px 6px;font-size:13px;color:var(--muted);text-align:center}.draftline{color:var(--muted)}
@@ -5898,7 +5898,7 @@ function wrSpark(c){const w=96,h=22,max=Math.max(1,...c),step=w/Math.max(1,c.len
 // week's reading runs again now, with the new observations, in place of waiting for next Monday. Parts with nothing new
 // keep their reading, so it costs no more than one week's reading.
 function againCardHtml(){if(!isDirector()||VIEW_AS)return "";const r=weeklyRec||{};const running=!!(weeklyBusy||(r.week===mondayOf(new Date())&&!r.done&&!r.failed&&Date.now()-(r.startedAt||0)<15*60e3));
-  return `<section class="card"><div class="secthead"><h3 style="font-size:17px">Read this week again</h3><span class="cnt">${running?"Reading now":r.doneAt?"Last read "+esc(shortDate(r.doneAt)):""}</span></div>
+  return `<section class="card wrctl"><div class="secthead"><h3 style="font-size:17px">Read this week again</h3><span class="cnt">${running?"Reading now":r.doneAt?"Last read "+esc(shortDate(r.doneAt)):""}</span></div>
     <p class="cnt" style="margin:4px 0">Use this after many observations come in at once, such as the Kaymbu look back.</p>
     <p class="cnt" style="margin:4px 0">The week's reading runs again now, for the school and each class. Parts with nothing new keep their reading, so it costs no more than one week's reading.</p>
     <div class="actions"><button class="btn small ghost" data-readagain="1" ${running?"disabled":""}>${running?"Reading":"Read this week again"}</button></div></section>`}
@@ -5912,7 +5912,7 @@ function yearCardHtml(){if(!isDirector()||VIEW_AS)return "";const on=yearOn();co
   const now=scans.get("compare-"+room+"-now"),yr=scans.get("compare-"+room);
   const list=sc=>sc&&(sc.threads||[]).length?`<ul style="margin:4px 0 0;padding-left:20px">${sc.threads.map(t=>`<li>${esc(t.name)}${t.trackedId?`<div class="cnt">A thread we follow</div>`:""}</li>`).join("")}</ul>`:`<div class="cnt">No threads with enough evidence.</div>`;
   const side=(h,sc)=>`<div><div class="lbl">${h}</div>${sc?`<div class="cnt">Read ${esc(shortDate(sc.createdAt))}.</div>${has(sc.summary)?`<p style="margin:6px 0">${esc(sc.summary)}</p>`:""}${list(sc)}${(sc.seenOnce||[]).length?`<div class="lbl" style="margin-top:8px">Seen once, kept for later</div><ul style="margin:4px 0 0;padding-left:20px">${sc.seenOnce.map(o=>`<li>${esc(o.idea)}</li>`).join("")}</ul>`:""}`:`<div class="cnt">Not read yet.</div>`}</div>`;
-  return `<section class="card"><div class="secthead"><h3 style="font-size:17px">The year record</h3><span class="cnt">${on?"In use in the week's reading":"Not in use yet"}</span></div>
+  return `<section class="card wrctl"><div class="secthead"><h3 style="font-size:17px">The year record</h3><span class="cnt">${on?"In use in the week's reading":"Not in use yet"}</span></div>
     <p class="cnt" style="margin:4px 0">With the year record, the week's reading reads the last eight weeks in full and the rest of the school year through what each week found.</p>
     <p class="cnt" style="margin:4px 0">Moments seen once are kept too, so a moment from early in the year can still join a thread later.</p>
     <p class="cnt" style="margin:4px 0">Compare reads Find threads for ${esc(where)} both ways, on the same records. It reads twice, so it costs about two readings. Nothing joins a thread.</p>
@@ -14954,9 +14954,9 @@ function lensDocs(long,cap){
   if(!long){const score=m=>m.hits.length*2+(m.obs?2:0)+(m.text.length>=60?1:0);moments=moments.filter(m=>m.text.length>=40).sort((a,b)=>score(b)-score(a)||b.week.localeCompare(a.week))}
   for(const m of moments){perWeek[m.week]=(perWeek[m.week]||0)+1;if(perWeek[m.week]<=perMax&&shown.length<total)shown.push(m)}
   if(shown.length){blocks.push(dSub(`Passages in educators' words${lLang?", "+lLang:""}`));
-    let lph=0;
+    let lph=0;const lensPhSeen=new Set();
     for(const m of shown){const p=rec(m.planId);const cs=p&&!p.notice?planThreads(p):[];
-      {const on=p&&p.notice&&notices.get(m.planId);if(long&&on&&on.photo&&lph<8){lph++;blocks.push(dPhoto(on,150,false))}}
+      {const on=p&&p.notice&&notices.get(m.planId),pk=on&&(on.group||on.id);if(long&&on&&on.photo&&lph<8&&!lensPhSeen.has(pk)){lensPhSeen.add(pk);lph++;blocks.push(dPhoto(on,150,false))}}
       // the part of the plan a moment came from, so a reader can tell an observation from a provocation being planned
       blocks.push(dQuote(m.text,[whoLine(p),sectName(m.section),long&&cs.length?"thread "+cs[0].t.name:""].filter(Boolean).join(", "),shortWeek(m.week||(p&&p.weekOf))));
 }
