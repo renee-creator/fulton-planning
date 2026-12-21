@@ -48,7 +48,7 @@ test('Moments of the month picks, flags, keeps a choice and prints', async t => 
     motmTick = new Set(['k1']); motmSize = 'card'; motmLand = false; await motmPrint(ym, ['k1']); return got; }, ym);
   assert.ok(out && out.size > 2000, 'a PDF was made'); assert.match(out.name, /^Moments of the month .* 4 by 6 card\.pdf$/);
   assert.doesNotMatch(out.text, /Ann/, 'no educator name is printed');
-  for (const [size, land] of [['half', true], ['letter', false], ['class', true]]) {
+  for (const [size, land] of [['half', true], ['letter', false], ['class', true], ['poster', false], ['poster', true]]) {
     const o = await s.p.evaluate(async ([ym, size, land]) => { let got = null; window.saveFile = async (blob, name) => { got = { name, size: blob.size }; }; motmSize = size; motmLand = land; await motmPrint(ym, ['k1']); return got; }, [ym, size, land]);
     assert.ok(o && o.size > 2000, size + ' prints');
   }
