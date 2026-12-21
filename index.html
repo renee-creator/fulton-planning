@@ -5630,7 +5630,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="e77c2a98f8a4";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="6f329f6a5f99";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -16169,13 +16169,16 @@ async function wallPoster(docs,name){
   for(const pg of pages){const wide=pg.width>pg.height,W=wide?P.h:P.w,H=wide?P.w:P.h;const sh=out.addPage([W,H]);const s=Math.min(W/pg.width,H/pg.height);sh.drawPage(pg,{x:(W-pg.width*s)/2,y:(H-pg.height*s)/2,xScale:s,yScale:s})}
   out.setTitle(name);out.setCreator("Fulton Community School");out.setProducer("TREE");
   await saveFile(new Blob([await out.save()],{type:"application/pdf"}),safeFile(name)+".pdf")}
-/* A plan on 11 by 17 for a classroom wall (December 20, 2026). The plan's own pages, the curriculum web included, each
-   enlarged onto its own 11 by 17 sheet, upright for an upright page, so the plan reads from across the room. Nothing in
-   the plan is laid out again. */
+/* A plan on 11 by 17 for a classroom wall (December 20, 2026). The plan's own pages, the curriculum web included, on 11
+   by 17 sheets. A Classroom plan puts two pages side by side on one landscape sheet. Nothing in the plan is laid out again. */
 async function planPoster(p){const blob=await makePdf([p],"",'quiet');if(!blob)return;
   let L;try{L=await TREE_KIT.pdfLib()}catch(e){toast("The PDF tool did not load.");return}
   const src=await L.PDFDocument.load(await blob.arrayBuffer());const out=await L.PDFDocument.create();const pages=await out.embedPages(src.getPages());const P=TREE_KIT.SIZES.poster;
-  for(const pg of pages){const wide=pg.width>pg.height,W=wide?P.h:P.w,H=wide?P.w:P.h,s=Math.min(W/pg.width,H/pg.height);out.addPage([W,H]).drawPage(pg,{x:(W-pg.width*s)/2,y:(H-pg.height*s)/2,xScale:s,yScale:s})}
+  // a Classroom plan's pages sit two side by side on one landscape sheet, each at its own letter size, so both pages read
+  // together (December 20, 2026). Other plans enlarge each page onto its own sheet.
+  if(p.type==="classroom"){const half=P.h/2;for(let i=0;i<pages.length;i+=2){const sh=out.addPage([P.h,P.w]),two=pages.slice(i,i+2);
+      two.forEach((pg,k)=>{const s=Math.min(half/pg.width,P.w/pg.height),x0=two.length===1?(P.h-pg.width*s)/2:k*half+(half-pg.width*s)/2;sh.drawPage(pg,{x:x0,y:(P.w-pg.height*s)/2,xScale:s,yScale:s})})}}
+  else for(const pg of pages){const wide=pg.width>pg.height,W=wide?P.h:P.w,H=wide?P.w:P.h,s=Math.min(W/pg.width,H/pg.height);out.addPage([W,H]).drawPage(pg,{x:(W-pg.width*s)/2,y:(H-pg.height*s)/2,xScale:s,yScale:s})}
   const name=fileName(p).replace(/\.pdf$/,"")+" 11 by 17";out.setTitle(name);out.setCreator("Fulton Community School");out.setProducer("TREE");
   await saveFile(new Blob([await out.save()],{type:"application/pdf"}),safeFile(name)+".pdf")}
 /* Print for the classroom. The sheets at child height, half letter, two to each letter page turned sideways, made through

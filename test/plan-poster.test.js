@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { start, browser, signedIn } = require('./fixture.js');
 
-test('a plan downloads on 11 by 17, one sheet for each page', async t => {
+test('a Classroom plan downloads on 11 by 17, two pages side by side on a landscape sheet', async t => {
   const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
   const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const wk = d.toLocaleDateString('en-CA');
   const fx = await start({ more: put => {
@@ -25,8 +25,8 @@ test('a plan downloads on 11 by 17, one sheet for each page', async t => {
     return { name: r.name, sizes: doc.getPages().map(p => [Math.round(p.getWidth()), Math.round(p.getHeight())]), letterPages: one.getPageCount() }; });
   assert.ok(got, 'a file was made');
   assert.match(got.name, / 11 by 17\.pdf$/);
-  assert.strictEqual(got.sizes.length, got.letterPages, 'one sheet for each page of the plan');
-  for (const [w, h] of got.sizes) assert.ok((w === 792 && h === 1224) || (w === 1224 && h === 792), 'every sheet is 11 by 17');
+  assert.strictEqual(got.sizes.length, Math.ceil(got.letterPages / 2), 'a Classroom plan puts two pages on each sheet');
+  for (const [w, h] of got.sizes) assert.ok(w === 1224 && h === 792, 'every sheet is landscape 11 by 17');
   assert.deepStrictEqual(s.errors, []);
   await s.close();
 });
