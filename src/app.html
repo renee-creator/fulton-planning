@@ -14218,7 +14218,7 @@ function renderLens(){
     ${LENSES.length>1?`<div class="filters" style="margin:0 0 4px" role="group" aria-label="Lens">${[...LENSES.filter(l=>l.year),...LENSES.filter(l=>!l.year)].map(l=>`<button class="pill" aria-pressed="${l.id===lensId}" data-lensid="${esc(l.id)}">${esc(l.name)}</button>`).join("")}</div>`:""}
     <div class="actions"><div class="filters" style="margin:0">${["All",...CLASSROOMS].map(r=>`<button class="pill" aria-pressed="${r===lRoom}" data-lroom="${r}">${r}</button>`).join("")}</div>
       <select id="lrange" style="width:auto" aria-label="Weeks to read">${[["4","Last 4 weeks"],["8","Last 8 weeks"],["year","This school year"],["all","All saved plans"]].map(([v,l])=>`<option value="${v}" ${lRange===v?"selected":""}>${l}</option>`).join("")}</select>
-      <select id="llang" style="width:auto" aria-label="Language"><option value="">Every language in the lens</option>${LENS.languages.map(l=>`<option ${lLang===l?"selected":""}>${esc(l)}</option>`).join("")}</select>${printTwo("lens","")}${LENS.id?`<button class="btn small ghost" data-storylens="${esc(LENS.id)}">Make a story</button>`:""}</div></div>
+      <select id="llang" style="width:auto" aria-label="Language"><option value="">Every language in the lens</option>${LENS.languages.map(l=>`<option ${lLang===l?"selected":""}>${esc(l)}</option>`).join("")}</select>${printTwo("lens","")}${TREE_KIT.SIZES&&TREE_KIT.SIZES.poster&&has(LENS.description)?`<button class="btn small ghost" data-print="lensposter">Statement, 11 by 17</button>`:""}${LENS.id?`<button class="btn small ghost" data-storylens="${esc(LENS.id)}">Make a story</button>`:""}</div></div>
   <details class="card lenshow"><summary><span class="lbl" style="display:inline">How we read a passage</span> <span class="cnt">${LENS.questions.length} questions</span></summary>
     <ol class="lq">${LENS.questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ol>
     <div class="hint">Read for the thinking. How a product looks is never rated.</div></details>
@@ -14555,8 +14555,7 @@ function threadDoc(t){
   const pr=projectOfThread(t.id);const blocks=[];
   if(has(t.question))blocks.push(dLead("The question we are following",t.question));
   const qs=pickSpread(ev,4);
-  {const w=whyText(t.origin&&t.origin.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})}
-  if(qs.length){blocks.push(dSub("In educators' words"));qs.forEach(e=>{const pl=rec(e.planId);blocks.push(dQuote(e.text,whoLine(pl),shortWeek(e.week||pl.weekOf)));const w=whyText(e.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})})}
+  if(qs.length){blocks.push(dSub("In educators' words"));qs.forEach(e=>{const pl=rec(e.planId);blocks.push(dQuote(e.text,whoLine(pl),shortWeek(e.week||pl.weekOf)))})}
   {const lr=threadLastRemarks(t);if(lr){blocks.push(dSub("Where it is now"));blocks.push(dQuote(lr.text,pBy(byLine(lr.p))))}}
   {const ns=threadNotices(t).filter(n=>n.photo).sort((a,b)=>(a.at||0)-(b.at||0)),posts=ns.filter((n,i)=>ns.findIndex(o=>(o.group||o.id)===(n.group||n.id))===i);
     const ph=spread(posts,2);if(ph.length){blocks.push(dSub("Moments along the way"));ph.forEach(n=>{blocks.push(dPhoto(n,150,false));blocks.push(dText([momentHeading(n),shortDate(n.at)].filter(Boolean).join(", "),firstLine(momentBody(n)||n.noticed,220)))})}}
@@ -14960,7 +14959,7 @@ function lensDocs(long,cap){
       {const on=p&&p.notice&&notices.get(m.planId);if(long&&on&&on.photo&&lph<8){lph++;blocks.push(dPhoto(on,150,false))}}
       // the part of the plan a moment came from, so a reader can tell an observation from a provocation being planned
       blocks.push(dQuote(m.text,[whoLine(p),sectName(m.section),long&&cs.length?"thread "+cs[0].t.name:""].filter(Boolean).join(", "),shortWeek(m.week||(p&&p.weekOf))));
-      {const w=whyText(m.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})}}
+}
     if(moments.length>shown.length)blocks.push({t:"text",label:"",quiet:true,text:`${moments.length-shown.length} more passage${moments.length-shown.length>1?"s are":" is"} on the Lens page.`})}
   else blocks.push(dText("","No passages have been written in these weeks yet."));
   const docs=[{display:true,type:"report",acc:"individual",title:LENS.name,meta,blocks}];
@@ -14972,7 +14971,6 @@ function lensDocs(long,cap){
     {const nw=ps.filter(p=>(p.updatedAt||p.at||0)>(scan.createdAt||0)).length;b.push({t:"text",label:"",quiet:true,text:`Read on ${shortDate(scan.createdAt)}.${nw?` ${nw} plan${nw>1?"s and observations have":" or observation has"} changed or been kept since, and ${nw>1?"are":"is"} not in this reading.`:""}`})}
     scan.moments.forEach(m=>{const p=rec(m.planId);
       b.push(dQuote(m.quote,byLine(p),m.language||""));
-      {const w=whyText(m.why);if(w)b.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})}
       qs.forEach((q,k)=>{const a=(m.answers||[])[k];if(has(a))b.push({t:"qa",q,a})});
       b.push({t:"rule"})});
     if((scan.gaps||[]).length)b.push(dList("What we could notice next",scan.gaps));
@@ -15907,7 +15905,12 @@ async function printsClick(t){
     if(kind==="wallposter"&&!word){await wallPoster(docs,`Wall ${x.name} poster`);wallLongWarn(long);return true}await out(docs,`Wall ${x.name}`);wallLongWarn(long)}return true}
   // child height. The wall's sheets, or a thread's moments with the children's words, at half letter, two to a letter page
   if(kind==="wallkids"){const x=projects.get(t.dataset.id);if(!x)return true;if(!wallDocs(x).length){toast("Choose at least one sheet to hang.");return true}const {docs,long}=await wallReadyDocs(x);if(word){await out(docs,`For the classroom ${x.name}`);return true}await halfSheets(docs,`For the classroom ${x.name}`);wallLongWarn(long);return true}
-  if(kind==="threadkids"){const th=threads.get(t.dataset.id);if(!th)return true;const docs=threadKidDocs(th);if(!docs.length){toast("No photo observation with the children's words in this thread yet.");return true}if(word){await out(docs,`For the classroom ${th.name}`);return true}await halfSheets(docs,`For the classroom ${th.name}`);return true}
+  // the first page of the lens's prints, what it means here and how we read a passage, alone on an 11 by 17 sheet
+  if(kind==="lensposter"){if(!has(LENS.description)){toast("This lens has no meaning written yet.");return true}
+    const qs=(LENS.questions||[]).filter(has),d={centered:true,display:true,type:"report",acc:"individual",title:LENS.name||"Our lens",details:[lRoom==="All"?"All classes":lRoom+" class"],photos:[],
+      blocks:[{t:"sect",label:"What it means here",text:LENS.description},...(qs.length?[{t:"sect",label:"How we read a passage",lines:qs.map((q,i)=>(i+1)+". "+q)}]:[]),{t:"para",text:"Read for the thinking. How a product looks is never rated."}]};
+    await wallPoster([d],`Lens ${LENS.name} statement 11 by 17`);return true}
+  if(kind==="threadkids"){const th=threads.get(t.dataset.id);if(!th)return true;const docs=threadKidDocs(th);if(!docs.length){toast("No photo observation with the children's words in this thread yet.");return true}const sz=t.dataset.size||"";if(sz==="poster"&&!word){await wallPoster(docs,`For the classroom ${th.name} 11 by 17`);return true}if(word||sz==="letter"){await out(docs,`For the classroom ${th.name}`);return true}await halfSheets(docs,`For the classroom ${th.name}`);return true}
   // the week's place sheet, from the server, one centred letter page
   if(kind==="placesheet"){let j=null;try{j=await window.FP_API("/api/place-sheet",{week:mondayOf(new Date()),room:t.dataset.id||""})}catch(e){toast(e&&e.message||"The place sheet could not be read.");return true}
     const d=placeSheetDoc(j);if(!d){toast("Nothing is on the place sheet this week yet.");return true}await out([d],`Place sheet ${mondayOf(new Date())}`);return true}
@@ -16157,7 +16160,7 @@ function threadCard(t,isTracked,weeks,scanIdx,scan){
       <div class="actions"><button class="btn small ghost" data-tplan="${esc(t.id)}">Start an Individual Plan from it</button>
       ${moreMenu(`<label class="cnt">Status <select data-tstatus="${esc(t.id)}" style="width:auto">${Object.entries(TSTATUS).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select></label>
       ${has(t.notes)?"":`<div style="flex-basis:100%">${notesBox}</div>`}
-      <button class="btn small ghost" data-tcplan="${esc(t.id)}">Bring it into the Classroom Plan</button><button class="btn small ghost" data-storythread="${esc(t.id)}">Make a story</button>${threadNotices(t).some(n=>n.photo)?printBtns("threadkids",t.id,"Print for the classroom"):""}<span id="tinq-${esc(t.id)}"><button class="linkbtn" data-tinq="${esc(t.id)}">Open a team inquiry with it</button></span>
+      <button class="btn small ghost" data-tcplan="${esc(t.id)}">Bring it into the Classroom Plan</button><button class="btn small ghost" data-storythread="${esc(t.id)}">Make a story</button>${threadNotices(t).some(n=>n.photo)?`<details class="pmenu"><summary class="btn small ghost">Print for the classroom</summary><div class="pmenu-list"><button class="linkbtn" data-print="threadkids" data-id="${esc(t.id)}">Two per page, PDF</button><button class="linkbtn" data-print="threadkids" data-id="${esc(t.id)}" data-size="letter">Letter pages, PDF</button><button class="linkbtn" data-print="threadkids" data-id="${esc(t.id)}" data-size="letter" data-word="1">Letter pages, Word</button>${TREE_KIT.SIZES&&TREE_KIT.SIZES.poster?`<button class="linkbtn" data-print="threadkids" data-id="${esc(t.id)}" data-size="poster">11 by 17, PDF</button>`:""}</div></details>`:""}<span id="tinq-${esc(t.id)}"><button class="linkbtn" data-tinq="${esc(t.id)}">Open a team inquiry with it</button></span>
       ${pr?"":`<button class="btn small ghost" data-pstart="${esc(t.id)}">Start a project from it</button>${openProjects.length?`<select data-padd="${esc(t.id)}" style="width:auto;max-width:100%" aria-label="Add this thread to a project"><option value="">Add to a project</option>${openProjects.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select>`:""}`}
       ${sample&&(!pr||t.story)?`<span id="tsrw-${t.id}"><button class="btn small ghost" data-tstory="${esc(t.id)}" ${storyBusy[t.id]?"disabled":""}>${storyBusy[t.id]?"Writing":t.story?"Rewrite project story":"Write project story"}</button></span>`:""}
       ${t.story?`${printBtns("tstory",t.id,"Project story PDF",true)}<span id="tsrm-${t.id}"><button class="linkbtn" data-tstoryrm="${esc(t.id)}">Remove story</button></span>`:""}

@@ -1113,6 +1113,14 @@ Video clips. An educator records a clip of up to three minutes on the class phon
 
 test/s96-display-review.test.js checks it.
 
+## Thread and lens prints, December 20, 2026
+
+- **Print for the classroom** on a thread is the thread's display, one moment per page with that photo's own words. It prints Two per page as before, as Letter pages, PDF or Word, or on 11 by 17.
+- **Statement, 11 by 17** beside the lens's prints puts its first page, What it means here and How we read a passage, alone on a sheet for a staff room or PD wall. The Summary and Full set stay the team's reflection.
+- **Team records** for threads, projects and the lens never print TREE's notes on why it offered something.
+
+test/s97-project-report.test.js checks it.
+
 ## Plans on 11 by 17, December 20, 2026
 
 A plan's More menu has Download 11 by 17 PDF beside Download PDF and Download Word. A Classroom plan prints its two pages side by side on one landscape 11 by 17 sheet, each page at full letter size, so the whole plan, the curriculum web included, hangs as one sheet. An Individual plan is always one upright 11 by 17 sheet, its pages one above the other when it runs past one page. Any other plan enlarges each page onto its own 11 by 17 sheet. Nothing in the plan is laid out again. test/plan-poster.test.js checks it.

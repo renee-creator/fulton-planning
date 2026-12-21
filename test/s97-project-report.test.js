@@ -25,3 +25,31 @@ test('the project report is the team\'s record, once and in full', async t => {
   assert.deepStrictEqual(s.errors, []);
   await s.close();
 });
+
+// A thread's Print for the classroom at three sizes, the lens's statement on 11 by 17, and no notes from TREE on the
+// thread and lens prints (December 20, 2026)
+test('thread classroom sizes, lens statement and team records without TREE notes', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const sharp = require('sharp');
+  const ph = 'data:image/jpeg;base64,' + (await sharp({ create: { width: 800, height: 600, channels: 3, background: { r: 90, g: 140, b: 110 } } }).jpeg().toBuffer()).toString('base64');
+  const fx = await start({ more: put => {
+    put('threads/t1.json', { id: 't1', name: 'Bridges', classroom: 'South', question: 'What holds a bridge up?', evidence: [], weeks: [], origin: { why: 'TREE noticed bridges.' } });
+    put('notices/n1.json', { id: 'n1', at: Date.now() - 864e5, classroom: 'South', by: 'Ann', threadId: 't1', noticed: 'The children laid stones across the water.', photo: { data: ph, w: 800, h: 600 } });
+  } });
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  const r = await s.p.evaluate(async () => { const got = []; window.saveFile = async (blob, name) => { got.push(name); };
+    const realPoster = window.wallPoster, realHalf = window.halfSheets; window.wallPoster = async (d, n) => got.push('poster:' + n); window.halfSheets = async (d, n) => got.push('half:' + n);
+    const click = async ds => { const el = document.createElement('button'); Object.assign(el.dataset, ds); await printsClick(el); };
+    await click({ print: 'threadkids', id: 't1' }); await click({ print: 'threadkids', id: 't1', size: 'poster' });
+    LENS.description = LENS.description || 'A meaning'; await click({ print: 'lensposter' });
+    window.wallPoster = realPoster; window.halfSheets = realHalf;
+    return { got, why: /Why TREE offered it/.test(JSON.stringify(threadDoc(threads.get('t1')))) }; });
+  assert.ok(r.got[0].startsWith('half:'), 'two per page as before');
+  assert.ok(r.got[1].startsWith('poster:') && /11 by 17/.test(r.got[1]), 'an 11 by 17 choice');
+  assert.ok(r.got[2].startsWith('poster:Lens') && /statement/.test(r.got[2]), 'the lens statement on 11 by 17');
+  assert.strictEqual(r.why, false, 'no note from TREE on the thread print');
+  assert.deepStrictEqual(s.errors, []);
+  await s.close();
+});
