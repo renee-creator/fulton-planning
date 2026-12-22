@@ -3566,7 +3566,7 @@ async function wsItemDoc(it,slot){const k=it.key;let d=null;
   else if(k.startsWith("w:")){const j=k.indexOf(":",2);d=wallDocs(projects.get(k.slice(j+1))||{})[+k.slice(2,j)]}
   else if(k.startsWith("s:")){const s=slides.get(k.slice(2));d=s?slideDoc(s):null}
   if(!d)return null;const land=slot.k==="L"||slot.k==="Q",ph=(d.photos||[]).length;
-  return Object.assign({},d,land&&slot.k==="L"?{tsize:"l"}:{},{sq:false,flow:false,onePage:true,land:false,lp:land,pos:land?(ph?(d.pos==="right"?"right":"left"):"top"):(d.pos==="left"||d.pos==="right"||!d.pos?"top":d.pos)})}
+  return Object.assign({},d,land&&slot.k==="L"?{tsize:"l"}:{},land&&ph?{sideHead:true}:{},{sq:false,flow:false,onePage:true,land:false,lp:land,pos:land?(ph?(d.pos==="right"?"right":"left"):"top"):(d.pos==="left"||d.pos==="right"||!d.pos?"top":d.pos)})}
 async function wsCapture(fn){const real=window.saveFile;let got=null;window.saveFile=async b=>{got=b};try{await fn()}finally{window.saveFile=real}return got}
 async function wsDocBlob(d,k){if(!d)return null;if(k==="P"||k==="Q")return wsCapture(()=>wallPoster([d],"sheet"));if((d.photos||[]).length)await loadPhotos([d],true);return (await makePdf([d],"",'quiet'))||null}
 async function wsMotm(ym,ids,size,land){const s0=motmSize,l0=motmLand;motmSize=size;motmLand=land;try{return await wsCapture(()=>motmPrint(ym,ids))}finally{motmSize=s0;motmLand=l0}}
@@ -15766,9 +15766,28 @@ function cLayout(doc,md,A){
     if(foot)ops.push({t:"text",x:PWd/2,y:PHd-50,k:"fr",s:8.5,c:D_MUTED,txt:foot});
     return {ops,s,over:false,PW:PWd,PH:PHd,land,sq,full:true};
   }
-  const top=md.bare?90:cHead(doc,md,A,PWd,ops),H=PHd-62-top-(foot?14:0),gap=18;let s=1,over=false;const meas=(k,w)=>cWords(doc,md,A,k,0,w,0,null);
+  const sideHead=!!md.sideHead&&beside&&!sq;
+  const top=md.bare?90:sideHead?34:cHead(doc,md,A,PWd,ops),H=PHd-62-top-(foot?14:0),gap=18;let s=1,over=false;const meas=(k,w)=>cWords(doc,md,A,k,0,w,0,null);
   if(foot)ops.push({t:"text",x:PWd/2,y:PHd-50,k:"fr",s:8.5,c:D_MUTED,txt:foot});
   // the photos beside the words, on the left or the right
+  // a wall sheet that hangs sideways gives the photo the whole height of the page. The title, the class and the date move
+  // into the words' column, so no band across the top takes room from the photo, and the photo's column is only as wide
+  // as the photo, so the words take the rest (December 21, 2026)
+  if(sideHead){const lay0=cPhotos(ps,0,top,W*.64,H),x0=Math.min(...lay0.items.map(o=>o.x)),x1=Math.max(...lay0.items.map(o=>o.x+o.w)),pw=x1-x0,ww=W-pw-34;
+    const px=pos==="right"?CM+ww+34:CM,cx=(pos==="right"?CM:CM+pw+34)+ww/2,head=[];let hh=0;
+    if(md.brand!==undefined?md.brand:PRINT.schoolDocs){head.push({k:"fs",s:9.5,c:deep(A.c),txt:"Fulton Community School",dy:8});hh+=24}
+    if(has(md.title)){let ts=34,tl;for(;;){tl=cwrap(doc,"bs",ts,md.title,ww);if(tl.length<=3||ts<=20)break;ts-=2}tl=tl.slice(0,3);tl.forEach((l,i)=>head.push({k:"bs",s:ts,c:D_INK,txt:l,dy:hh+ts*.82+i*ts*1.1}));hh+=tl.length*ts*1.1+8}
+    const dt=(md.details||[]).filter(has).join("   ·   ");if(dt){head.push({k:"fr",s:11,c:D_MUTED,txt:cwrap(doc,"fr",11,dt,ww)[0]||"",dy:hh+11});hh+=24}
+    const rule=hh;hh+=18;
+    // a few words grow to fill their column, up to twice the usual size, so a short line is read from across the hall
+    s=[2.6,2.3,2,1.8,...CSCALES.filter(k=>k<=1.6)].find(k=>meas(k,ww*.92)<=(H-hh)*.9);if(!s){s=.8;over=true}
+    const wh=meas(s,ww*.92),y0=top+Math.max(0,(H-hh-wh)/2),py=top+(H-lay0.h)/2;
+    lay0.items.forEach(o=>ops.push({t:"img",x:o.x-x0+px,y:o.y-top+py,w:o.w,h:o.h,key:o.p.key,src:o.p.src}));
+    head.forEach(h=>ops.push({t:"text",x:cx,y:y0+h.dy,k:h.k,s:h.s,c:h.c,txt:h.txt}));
+    ops.push({t:"line",x1:cx-ww*.3,y1:y0+rule,x2:cx+ww*.3,y2:y0+rule,c:A.c,w:1});
+    cWords(doc,md,A,s,cx,ww*.92,y0+hh,ops);
+    return {ops,s,over,PW:PWd,PH:PHd,land,sq,pos};
+  }
   if(beside){const pw=W*(sq?.5:.56),ww=W-pw-30;const lay=cPhotos(ps,pos==="right"?CM+ww+30:CM,top,pw,H);
     s=CSCALES.filter(k=>k<=cap[1]).find(k=>meas(k,ww)<=H);if(!s){s=.8;over=true}
     const wh=meas(s,ww),py=top+(H-lay.h)/2;lay.items.forEach(o=>ops.push({t:"img",x:o.x,y:o.y-top+py,w:o.w,h:o.h,key:o.p.key,src:o.p.src}));
