@@ -3446,10 +3446,6 @@ function wsEntry(){const s=[{id:"head",k:"L",x:0,top:81.5,row:"Heading",role:"he
   [[-13,70],[13,70],[-13,58.5],[13,58.5]].forEach(([x,top],i)=>s.push({id:"s"+(i+1),k:"L",x,top,row:"Single moment "+(i+1),role:"kid"}));
   [-13,0,13].forEach((x,i)=>s.push({id:"cl"+(i+1),k:"P",x,top:47,row:"Class sheet "+(i+1),role:"class",i}));
   [-13,0,13].forEach((x,i)=>[-1,1].forEach((d,j)=>s.push({id:"t"+(i+1)+(j?"b":"a"),k:"H",x:x+d*2.75,top:27,row:"Two per page "+(i+1)+(j?", right":", left"),role:"kid",child:true,pair:i})));return s}
-// the entry wall with the class sheets turned sideways and stacked, the Lens beside them and four children at child height
-function wsEntryB(){const s=[{id:"head",k:"L",x:0,top:74.5,row:"Heading",role:"heading"},{id:"lens",k:"P",x:9.5,top:63,row:"The Lens",role:"lens"}];
-  [60,46,32].forEach((top,i)=>s.push({id:"cl"+(i+1),k:"Q",x:-7,top,row:"Class sheet "+(i+1),role:"class",i}));
-  [41,29.5].forEach((top,i)=>[-1,1].forEach((d,j)=>s.push({id:"t"+(i+1)+(j?"b":"a"),k:"H",x:9.5+d*2.75,top,row:"Two per page "+(i+1)+(j?", right":", left"),role:"kid",child:true,pair:i})));return s}
 function wsRoom(){const s=[{id:"cp",k:"Q",x:0,top:67,row:"Classroom plan",role:"cplan"}];
   [0,1,2].forEach(j=>{const x=(j-1)*21;s.push({id:"b"+(j+1),k:"C",x,top:53,row:"Clipboard "+(j+1),role:"plan",g:j});
     [[-4.75,37.5],[4.75,37.5],[-4.75,24],[4.75,24]].forEach(([dx,top],i)=>s.push({id:"e"+(j+1)+(i+1),k:"U",x:x+dx,top,row:"Evidence "+(j+1)+", "+(i+1),role:"ev",g:j}))});return s}
@@ -3461,8 +3457,8 @@ function wsPlaces(){const H=[["O2","Hallway, office door",wsDoor(1)],["O3","Hall
   const JOB={O1:["One project told in four parts, the first thing seen from the piazza.","project"],O3:["A school-wide project.","project"],O5:["Open, for a thread or studio documentation.","thread"],O7:["Open, for a thread or studio documentation.","thread"],
     K1:["The Lens opens the hallway.","lens"],K3:["Open since Farm to School moved to the piazza. A thread fits here.","thread"],K5:["A class's Project Wall, by the classroom doors.","project"],K8:["A class's thread, between the classroom doors.","thread"],K10:["A school-wide thread.","thread"]};
   const job=id=>JOB[id]||(/door/.test((H.find(h=>h[0]===id)||[])[1]||"")?["A door slide, one moment large, with two photos at child height.","slides"]:["",""]);
-  return [{id:"entry",name:"Entry wall, upright class sheets",type:"entry",slots:wsEntry(),job:"We belong here. The Lens, every child on the class sheets, and single moments."},
-    {id:"entry-b",name:"Entry wall, landscape class sheets",type:"entry",slots:wsEntryB(),job:"We belong here. The class sheets sideways and stacked, the Lens beside them, and four children at child height."},{id:"O1",name:"Hallway, above the lunch carts",type:"wall",slots:wsCarts(),job:job("O1")[0],prefer:job("O1")[1]},...H.map(([id,name,slots])=>({id,name,type:"wall",slots,job:job(id)[0],prefer:job(id)[1]})),
+  return [{id:"entry",name:"Entry wall",type:"entry",slots:wsEntry(),job:"We belong here. The Lens, every child on the class sheets, and single moments."},
+    {id:"O1",name:"Hallway, above the lunch carts",type:"wall",slots:wsCarts(),job:job("O1")[0],prefer:job("O1")[1]},...H.map(([id,name,slots])=>({id,name,type:"wall",slots,job:job(id)[0],prefer:job(id)[1]})),
     ...CLASSROOMS.map(r=>({id:"room-"+r.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name:r+" classroom display",type:"room",room:r,slots:wsRoom(),job:"The week's Classroom plan, three plans on clipboards, and each plan's observations as evidence."}))]}
 // every lens the school keeps can fill a spot, each read with its own closer reading
 function wsLensRun(id,fn){const l=LENSES.find(x=>x.id===id);if(!l)return fn();const L0=LENS,i0=lensId;LENS=l;lensId=l.id;let r;try{r=fn()}catch(e){LENS=L0;lensId=i0;throw e}
@@ -3486,7 +3482,10 @@ function wsPool(src,from,to,c){if(!src)return [];const i=String(src).indexOf(":"
     if(cm)seen.add(cm.group||cm.id);
     return [...(cd?[{key:"tc:"+id,at:-1,photo:!!cm,childOk:false,thumb:cm?photoThumb(cm):"",label:"Centerpiece, "+(th.name||"the thread"),open:true,center:true,moment:cm?cm.id:""}]:[]),...threadNotices(th).filter(n=>n&&!n.deleted&&!inqHolds(n.id)&&inR(n.at)).sort((x,y)=>(x.at||0)-(y.at||0)).filter(n=>{const g=n.group||n.id;if(seen.has(g))return false;seen.add(g);return true}).map(n=>wsObsItem(n))]}
   if(t==="lens"){const [lid,room]=id.split("|");return wsLensRun(lid,()=>{const sc=lensScan(room)||{},out=[{key:"lens:"+id,at:0,photo:true,childOk:false,thumb:"",label:"The Lens, "+LENS.name,lens:true}],seen=new Set();
-    (sc.moments||[]).forEach(m=>{const n=notices.get(m.planId);if(n&&!n.deleted&&!seen.has(n.id)&&!inqHolds(n.id)){seen.add(n.id);out.push(wsObsItem(n))}});return out})}
+    (sc.moments||[]).forEach(m=>{const n=notices.get(m.planId);if(n&&!n.deleted&&!seen.has(n.id)&&!inqHolds(n.id)){seen.add(n.id);out.push(wsObsItem(n))}});
+      // a moment the closer reading drew from a plan has no photo. It goes in the adult rows as its quoted words with the
+      // lens's reading, never at child height (December 21, 2026)
+      (sc.moments||[]).forEach((m,k)=>{const pl=!notices.get(m.planId)&&plans.get(m.planId);if(pl&&has(m.quote))out.push({key:"lm:"+id+"|"+k,at:pl.weekOf?parseIso(pl.weekOf).getTime():0,photo:false,childOk:false,thumb:"",label:firstLine(m.quote,60),words:true})});return out})}
   if(t==="project"){const x=projects.get(id);if(!x)return [];const on=!!wallOpeningDoc(x),op=wsOpening(x);
     // the centerpiece is the sheet that opens the Wall, the project's name, the experience it grew from, what may lie
     // underneath and the team's intent, so the center of a section carries the message (December 21, 2026)
@@ -3518,9 +3517,9 @@ function wsFillWall(place,c){const pool=[],seen=new Set();for(const s of [c.src,
   const free=()=>pool.filter(i=>!used.has(i.key)),take=(s,it)=>{out[s.id]=it||null;if(it)used.add(it.key)};
   let need=place.slots.filter(s=>s.child&&!(s.id in out)).length;
   for(const s of wsOrder(place.slots)){if(s.id in out)continue;const f=free();
-    if(s.lead)take(s,(s.k==="P"&&f.find(i=>i.lens))||f.find(i=>i.open)||f.filter(i=>i.childOk).pop()||f.find(i=>i.photo&&!i.lens)||f.find(i=>!i.lens));
+    if(s.lead)take(s,(s.k==="P"&&f.find(i=>i.lens))||f.find(i=>i.open)||f.filter(i=>i.childOk).pop()||f.find(i=>i.photo&&!i.lens)||f.find(i=>!i.lens&&!i.words));
     else if(s.child){take(s,f.find(i=>i.childOk));need--}
-    else{const kids=f.filter(i=>i.childOk).length;take(s,f.find(i=>!i.lens&&!i.open&&(!i.childOk||kids>need)))}}
+    else{const kids=f.filter(i=>i.childOk).length;take(s,f.find(i=>!i.lens&&!i.open&&!i.words&&(!i.childOk||kids>need))||f.find(i=>i.words))}}
   return {pool,out,used}}
 function wsHash(s){let h=0;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return h}
 function wsFillEntry(place,c){const ym=c.month||motmDefault();const kids=kidsAt().map(k=>({c:k,p:motmPickAny(k,ym)})).filter(r=>r.p);
@@ -3558,6 +3557,10 @@ async function wsItemDoc(it,slot){const k=it.key;let d=null;
     // an observation with no heading of its own prints without a title here. Its first words, cut short, read as a
     // broken headline over the same words below (December 21, 2026)
     if(slot.role!=="ev"&&!has(momentHeading(n)))d=Object.assign({},d,{title:""})}
+  else if(k.startsWith("lm:")){const [lid,room,ix]=k.slice(3).split("|");d=wsLensRun(lid,()=>{const sc=lensScan(room)||{},m=(sc.moments||[])[+ix],pl=m&&plans.get(m.planId);if(!m||!pl)return null;
+      const mode=PRINT.names,qs=sc.questionsAsked||LENS.questions,blocks=[{t:"quote",words:displayText(m.quote,mode),by:""}];
+      qs.forEach((q,j)=>{const a=lensWallSeen((m.answers||[])[j]);if(has(a))blocks.push({t:"sect",label:q,text:displayText(a,mode)})});
+      return {centered:true,display:true,type:"report",acc:"individual",title:"",details:[pl.classroom?pl.classroom+" class":"",pl.weekOf?"Week of "+longDate(pl.weekOf):""].filter(Boolean),photos:[],blocks}})}
   else if(k.startsWith("w:open:"))d=wsOpening(projects.get(k.slice(7)));
   else if(k.startsWith("tc:")){const th=threads.get(k.slice(3));d=threadCenterDoc(th,it.moment?notices.get(it.moment):null)}
   else if(k.startsWith("w:")){const j=k.indexOf(":",2);d=wallDocs(projects.get(k.slice(j+1))||{})[+k.slice(2,j)]}
