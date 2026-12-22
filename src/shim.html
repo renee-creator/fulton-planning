@@ -255,15 +255,19 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
       const sid=extra&&extra.cid? ("d."+extra.cid).replace(/[^A-Za-z0-9._:-]/g,"").slice(0,64) : newSid();
       extra=Object.assign({},extra||{},{dev:TAB});
       const e={sid,who:obWho(),op,kind,id,extra:JSON.parse(JSON.stringify(extra||{})),at:Date.now(),n:++OB.n,sent:0,failed:0};
-      // a save made while earlier ones to the same record still wait here goes after them
-      const before=(await obAll()).filter(x=>!x.sent&&x.kind===kind&&x.id===id);
-      await obPut(e);
-      if(before.length){ await obSend(); if(OB.mem.has(sid)&&!OB.mem.get(sid).sent){ obLocal(e); obChanged(); notify(); obSoon(); return Store.data[kind]?.[id]??null; } return Store.data[kind]?.[id]??null; }
-      /* while the save is on its way, the page's copy of the records holds it, and a check for changes leaves this record
-         alone. Before, a check that answered in that moment put back the server's older copy, so an observation could
-         lose the thread it had just started (December 6, 2026). */
+      /* from the moment a save is made, the page's copy of the records holds it, and a check for changes leaves this
+         record alone until the save answers. Before, a check that answered in that moment put back the server's older
+         copy, so an observation could lose the thread it had just started (December 6, 2026). The hold now starts
+         before this device stores its own copy of the save, since another save finishing in that moment redrew the
+         list without an observation just kept, which then came back (December 22, 2026). */
       const key=kind+"/"+id, had=Store.data[kind]&&(id in Store.data[kind])?Store.data[kind][id]:undefined;
       obLocal(e); Store.inflight[key]=(Store.inflight[key]||0)+1;
+      const free=()=>{ Store.inflight[key]--; if(!Store.inflight[key]) delete Store.inflight[key]; };
+      // a save made while earlier ones to the same record still wait here goes after them
+      let before=[];
+      try{ before=(await obAll()).filter(x=>!x.sent&&x.kind===kind&&x.id===id); await obPut(e); }
+      catch(err){ free(); throw err; }
+      if(before.length){ try{ await obSend(); } finally{ free(); } if(OB.mem.has(sid)&&!OB.mem.get(sid).sent){ obLocal(e); obChanged(); notify(); obSoon(); return Store.data[kind]?.[id]??null; } return Store.data[kind]?.[id]??null; }
       let r;
       try{ r=await api("/api/write",{op,kind,id,...extra,sid}); }
       catch(err){
@@ -272,7 +276,7 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
         // a draft keeps its own copy and sends it under the same save id, so only one of them is kept here
         if(extra&&extra.cid){ await obDel(sid); undo(); throw err; }
         obWait(err); e.failed=Date.now(); await obPut(e); obLocal(e); obChanged(); notify(); obSoon(); return Store.data[kind]?.[id]??null; }
-      finally{ Store.inflight[key]--; if(!Store.inflight[key]) delete Store.inflight[key]; }
+      finally{ free(); }
       if(r.written) await obDel(sid); else { e.sent=Date.now(); await obPut(e); obSoon(20000); }
       Store.wroteAt[kind+"/"+id]=Date.now(); Store.data[kind]=Store.data[kind]||{}; if(r.doc) Store.data[kind][id]=r.doc; else delete Store.data[kind][id]; notify(); obChanged(); return r.doc; };
     return { id, path,

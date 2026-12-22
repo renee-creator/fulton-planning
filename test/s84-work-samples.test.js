@@ -34,6 +34,7 @@ test('Work samples are read, tagged and kept, and an unsure one waits', async t 
   const un = got.find(g => !g.kids.length); assert.ok(un, 'nothing is tagged on a guess'); assert.strictEqual(un.sample.check, true); assert.strictEqual(un.sample.written, 'Lrk?'); assert.strictEqual(un.sample.medium, 'Pencil');
   assert.ok(asked.every(a => /Wren/.test(a) && /Lark/.test(a) && /Oil pastel/.test(a)), 'the reader is given our children and our mediums');
   // the unsure one waits on the Observations page and on Today, and is kept once the educator chooses the child
+  await s.p.waitForSelector('.kmph[data-nwedit]', { timeout: 10000 });
   assert.strictEqual(await s.p.$$eval('.kmph[data-nwedit]', els => els.length), 1);
   assert.ok((await s.p.evaluate(() => todayWaiting().map(w => w.t))).includes('A work sample to check'));
   await s.p.click('.kmph[data-nwedit]'); await s.p.waitForSelector('#nf-medium');

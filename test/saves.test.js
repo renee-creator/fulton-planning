@@ -101,3 +101,32 @@ test('A save the server cannot take, or takes and loses, is kept on the phone an
   assert.strictEqual(await s.p.evaluate(() => window.TREE_SAVES_WAITING()), 0);
   assert.deepStrictEqual(s.errors, []); await s.close();
 });
+
+// December 22, 2026. An observation just kept stays on the list. Before, it was in the page's copy of the records only
+// once this device had stored its own copy of the save, and another save finishing in that moment redrew the list without it.
+test('An observation just kept is in the page\'s copy of the records at once, and stays on the list through other saves', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const fx = await start({});
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Ann', '1357', 1100);
+  await s.p.evaluate(() => goView('moments')); await s.p.waitForTimeout(800);
+  const got = await s.p.evaluate(async () => {
+    const mk = w => { const n = newNotice(); n.noticed = w; return n; };
+    // other saves on their way, so their answers redraw the list while this one is being kept
+    for (let i = 0; i < 8; i++) { saveNotice(mk('before ' + i)); await new Promise(r => setTimeout(r, 7)); }
+    const a = mk('The one just kept');
+    saveNotice(a);
+    const atOnce = db.doc('notices/' + a.id).get();
+    let left = 0; const iv = setInterval(() => { if (!notices.has(a.id)) left++; }, 2);
+    for (let i = 0; i < 8; i++) { saveNotice(mk('after ' + i)); await new Promise(r => setTimeout(r, 7)); }
+    await new Promise(r => setTimeout(r, 1500)); clearInterval(iv);
+    return { atOnce: (await atOnce).exists, left, end: notices.has(a.id), kept: [...notices.values()].filter(n => /^(before|after) \d|^The one/.test(n.noticed || '')).length };
+  });
+  assert.strictEqual(got.atOnce, true, 'the page\'s copy holds it from the moment it is kept');
+  assert.strictEqual(got.left, 0, 'it never leaves the list');
+  assert.strictEqual(got.end, true);
+  assert.strictEqual(got.kept, 17, 'every one of the seventeen is kept');
+  assert.deepStrictEqual(s.errors, []);
+  await s.close();
+});

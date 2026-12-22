@@ -6,6 +6,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), zlib = req
 const { spawn, execFileSync } = require('child_process');
 const mock = require('./mock-github.js');
 
+const CODE = 'ann-made-up-passcode-8642';
 const put = (dir, rel, doc, indent) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof doc === 'string' ? doc : JSON.stringify(doc, null, indent == null ? 2 : indent) + '\n'); };
 async function server(dir, env) {
   const gh = await mock.start(dir, 0, { treeDelay: 1500 });
@@ -18,7 +19,9 @@ async function server(dir, env) {
 
 test('the backup holds every staff folder and the director and office names, never a passcode, and restores as the server writes', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tree-rec-'));
-  put(dir, 'access/accounts.json', { accounts: [{ name: 'Ann', code: '8642', v: 1 }] });
+  // a passcode no time stamp or count can hold by chance. With 8642, a time written during the run held those four
+  // digits about one run in a hundred, and the test read it as a passcode (December 22, 2026)
+  put(dir, 'access/accounts.json', { accounts: [{ name: 'Ann', code: CODE, v: 1 }] });
   put(dir, 'access/roles.json', { directors: ['Dee'], office: ['Gia'] });
   put(dir, 'plans/p1.json', { id: 'p1', type: 'classroom', fields: {} });
   put(dir, 'staff/people/ann.json', { name: 'Ann', profile: { role: 'educator' } }, 1);
@@ -39,7 +42,8 @@ test('the backup holds every staff folder and the director and office names, nev
     assert.ok(!b.files['access/accounts.json']);
     const ph = b.manifest.photos; assert.strictEqual(ph.inDrive, 1);
     assert.deepStrictEqual(ph.list.find(p => p.drive), { id: 'k-2026-10-02-abc', size: 12345, drive: '1AbCdEfGhIjKlMnOp', ref: refName });
-    assert.ok(!text.includes('8642'), 'no passcode in the backup');
+    assert.ok(!text.includes(CODE), 'no passcode in the backup');
+    assert.ok(!text.includes('director-pass-1'), 'nor the director passcode the server was started with');
     const file = path.join(dir, 'b.json.gz'); fs.writeFileSync(file, buf);
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'tree-out-'));
     execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'restore-backup.js'), file, out], { stdio: 'ignore' });
