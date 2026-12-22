@@ -4050,7 +4050,7 @@ document.addEventListener("change",e=>{if(view!=="wallsec")return;const t=e.targ
 const TF_Q=[["ages","How old are the children?","Children join us from age 2 through age 5. A child who is still learning to use the toilet is welcome in diapers or pull-ups."],
   ["hours","What are the hours?","Mornings run from 8:30 am to 12:30 pm. The full day runs to 4:00 pm, Tuesday to Friday. Early care opens at 7:30 am, and after care runs to 5:00 pm."],
   ["food","What will my child eat?","We cook every snack and lunch from scratch in our school kitchen. Each week the children wash, prepare and taste fresh produce from local farms together."],
-  ["who","Who will be with my child?","Children learn in three mixed-age classes, North, South and West. Each class has its own team of educators and its own mini atelier."],
+  ["who","How many children are with each educator?","We aim to keep one educator for every 8 children or fewer, well below the state ratio of one educator for every 12 children."],
   ["day","How will I know about my child's day?","Educators photograph and write about what they notice. Each week you receive a class newsletter and photos from your child's week."],
   ["tuition","What is tuition?","Tuition follows the schedule you choose and includes lunch. Rates are on the Enroll page of our website. We accept 4Cs, RCCS and Sonoma Works, and we offer a scholarship to families who qualify."]];
 const TF_TEXT={top:"Thank you for visiting us",statement:"We see every child as competent, capable and a co-constructor of knowledge. What you saw today grows from that belief.",note:"Something we noticed about your child today",
@@ -5975,7 +5975,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="949cd5ba5814";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="fe382a1c02f2";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
