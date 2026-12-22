@@ -45,3 +45,30 @@ test('the tour flyer offers photos with no face, waits for the director and prin
   assert.strictEqual(r.pages, 2, 'one page a side'); assert.ok(r.one);
   assert.deepStrictEqual(s.errors, []);
 });
+
+test('the flyer page stays still while the director types, and keeps every word', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const ph = await jpg(600, 800), day = 864e5, now = Date.now();
+  const fx = await start({ more: put => { for (let i = 0; i < 30; i++) put(`notices/n${i}.json`, { id: 'n' + i, at: now - (40 - i) * day, classroom: 'South', by: 'Ann', children: [], noticed: `Moment ${i} in the garden.`, photo: { data: ph, w: 600, h: 800 } }); } });
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  // a quick stand-in for the face check, so it runs behind the page the whole time she types
+  await s.p.evaluate(() => { window.shFaceModel = async () => ({}); window.shFindFaces = async () => { window.__checks = (window.__checks || 0) + 1; await new Promise(r => setTimeout(r, 120)); return []; }; goView('tourflyer'); });
+  await s.p.waitForTimeout(400);
+  await s.p.evaluate(() => { [...document.querySelectorAll('#main summary')].find(x => x.textContent === 'The words').parentNode.open = true; });
+  const box = s.p.locator('[data-tf="hours"]'); await box.click(); await box.fill('');
+  await s.p.evaluate(() => { window.__box = document.querySelector('[data-tf="hours"]'); });
+  const words = 'Mornings run from 8:30 am to 12:30 pm. On Mondays, our school day ends at 12:30 pm for all children.';
+  await box.pressSequentially(words, { delay: 45 });
+  await s.p.evaluate(() => renderTourflyer());
+  const mid = await s.p.evaluate(() => ({ same: document.querySelector('[data-tf="hours"]') === window.__box, focus: document.activeElement === window.__box, v: window.__box.value }));
+  assert.ok(mid.same && mid.focus, 'the box she is in is never replaced'); assert.strictEqual(mid.v, words);
+  await s.p.locator('[data-tf="do"]').click(); await s.p.waitForTimeout(600);
+  assert.ok(await s.p.evaluate(() => document.activeElement.dataset.tf === 'do'), 'she can go straight to the next box');
+  await s.p.keyboard.press('End'); await s.p.evaluate(() => document.activeElement.blur()); await s.p.waitForTimeout(6000);
+  const end = await s.p.evaluate(async () => ({ v: document.querySelector('[data-tf="hours"]').value, saved: await new Promise(r => db.doc('settings/tourflyer').onSnapshot(x => r((x.data() || {}).text.hours))), open: [...document.querySelectorAll('#main details[open]>summary')].map(x => x.textContent), busy: tfBusy.on, checks: window.__checks }));
+  assert.strictEqual(end.v, words); assert.strictEqual(end.saved, words); assert.ok(end.open.includes('The words'));
+  assert.ok(!end.busy && end.checks <= 30, 'each photo is checked once, and the check does not start over');
+  assert.deepStrictEqual(s.errors, []);
+});
