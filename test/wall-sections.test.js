@@ -1,0 +1,75 @@
+'use strict';
+// Wall sections, a gathering page in Documentation (December 21, 2026). A wall spot is filled from a thread, the lens, a
+// Project Wall, slides, Moments of the month or a class's plans, a holder can be exchanged, child height holders in the
+// hallway take photos only, and the set prints as letter sheets and 11 by 17 sheets at each holder's size. Made-up names only.
+const test = require('node:test');
+const assert = require('node:assert');
+const sharp = require('sharp');
+const { start, browser, signedIn } = require('./fixture.js');
+const jpg = async (w, h) => 'data:image/jpeg;base64,' + (await sharp({ create: { width: w, height: h, channels: 3, background: { r: 120, g: 160, b: 130 } } }).jpeg().toBuffer()).toString('base64');
+const sizes = b64 => { const s = Buffer.from(b64, 'base64').toString('latin1'); return [...s.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)/g)].map(m => Math.round(+m[1]) + 'x' + Math.round(+m[2])); };
+const capture = `window.__got=[];window.saveFile=async(blob,name)=>{const a=new Uint8Array(await blob.arrayBuffer());let t='';for(let i=0;i<a.length;i+=8192)t+=String.fromCharCode.apply(null,a.subarray(i,i+8192));window.__got.push({name,b64:btoa(t)})};`;
+
+test('a hallway section fills from a thread, keeps child height to photos, exchanges and prints', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const ph = await jpg(600, 800), day = 864e5, now = Date.now();
+  const fx = await start({ more: put => {
+    put('threads/t1.json', { id: 't1', name: 'Creek walks', classroom: 'South', createdAt: 1, updatedAt: 1 });
+    for (let i = 0; i < 20; i++) put(`notices/n${i}.json`, Object.assign({ id: 'n' + i, at: now - (30 - i) * day, classroom: 'South', by: 'Ann', threadId: 't1', children: [], noticed: `Moment ${i} at the creek.\nAva - "I see a duck ${i}"` }, i % 5 === 4 ? {} : { photo: { data: ph, w: 600, h: 800 } }, i === 2 ? { sample: true } : {}));
+  } });
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  await s.p.evaluate(capture);
+  const r = await s.p.evaluate(async () => { wsPlaceId = 'O3'; goView('wallsec'); await new Promise(r => setTimeout(r, 600));
+    const place = wsPlaces().find(p => p.id === 'O3'), c = wsCfg('O3'), F = wsFillWall(place, c);
+    const kids = place.slots.filter(x => x.child).map(x => F.out[x.id]), all = place.slots.map(x => F.out[x.id]).filter(Boolean).map(i => i.key);
+    document.querySelector('[data-wsslot="t1"]').click(); const before = F.out.t1.key; const btn = document.querySelector('[data-wspick^="n:"]'); const want = btn.dataset.wspick; btn.click();
+    const after = wsFillWall(place, wsCfg('O3')).out.t1.key;
+    await wsPrint(false); await wsPrint(true);
+    return { n: place.slots.length, src: c.src, kidsOk: kids.every(i => i && i.childOk), dup: all.length !== new Set(all).size, filled: all.length, before, want, after, title: document.querySelector('#main h2').textContent, got: window.__got }; });
+  assert.strictEqual(r.title, 'Wall sections'); assert.strictEqual(r.n, 14); assert.strictEqual(r.src, 'thread:t1');
+  assert.strictEqual(r.filled, 14); assert.ok(r.kidsOk, 'child height holders carry photos of children'); assert.ok(!r.dup, 'no moment twice');
+  assert.notStrictEqual(r.before, r.want); assert.strictEqual(r.after, r.want, 'the exchange holds');
+  const [letter, big] = r.got; assert.match(letter.name, /Wall section Hallway, office door to adult bathroom letter sheets\.pdf/); assert.match(big.name, /11 by 17 sheets\.pdf/);
+  const ls = sizes(letter.b64); assert.strictEqual(ls.filter(x => x === '792x612').length, 8, 'eight landscape letter'); assert.strictEqual(ls.filter(x => x === '612x792').length, 5, 'five upright letter');
+  assert.deepStrictEqual(sizes(big.b64), ['792x1224']);
+  assert.doesNotMatch(Buffer.from(letter.b64, 'base64').toString('latin1'), /\(Ann\)/);
+  assert.deepStrictEqual(s.errors, []);
+  await s.close();
+});
+
+test('the entry wall set and a classroom display print at their sizes', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const ph = await jpg(600, 800), now = new Date(), prev = new Date(now.getFullYear(), now.getMonth() - 1, 12, 10).getTime();
+  const mon = (d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); })(now);
+  const fx = await start({ more: put => {
+    let k = 0; for (const room of ['West', 'North', 'South']) for (let i = 0; i < 5; i++) { const id = 'k' + (k++); put(`children/${id}.json`, { id, first: room[0] + 'kid' + i, last: 'Test', classroom: room });
+      put(`notices/m${id}.json`, { id: 'm' + id, at: prev, classroom: room, by: 'Ann', children: [id], noticed: 'In the garden.', photo: { data: ph, w: 600, h: 800 } }); }
+    put('plans/cp.json', { id: 'cp', type: 'classroom', classroom: 'West', weekOf: mon, educator: 'Ann', status: 'draft', fields: { intentions: 'Water and weight' }, createdAt: 1, updatedAt: 1 });
+    for (const [id, g] of [['g1', 'Iris'], ['g2', 'Lavender']]) put(`plans/${id}.json`, { id, type: 'smallgroup', classroom: 'West', group: g, weekOf: mon, educator: 'Ann', status: 'draft', fields: { rationale: 'Something written.' }, createdAt: 1, updatedAt: 1 });
+    put('plans/i1.json', { id: 'i1', type: 'individual', classroom: 'West', weekOf: mon, educator: 'Ann', focus: 'smallgroup', groups: [], fields: { rationale: 'A written plan.' }, status: 'draft', createdAt: 1, updatedAt: 1 });
+    for (let i = 0; i < 3; i++) put(`notices/e${i}.json`, Object.assign({ id: 'e' + i, at: Date.now() - 1000, classroom: 'West', by: 'Ann', planId: 'g1', children: [], noticed: 'Evidence ' + i + ' for the Iris plan.' }, i ? { photo: { data: ph, w: 600, h: 800 } } : {}));
+  } });
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  await s.p.evaluate(() => { window.shFaceModel = async () => ({}); window.shFindFaces = async () => [{ x: 0.5, y: 0.35, r: 0.1 }]; });
+  await s.p.evaluate(capture);
+  const r = await s.p.evaluate(async () => { wsPlaceId = 'entry'; goView('wallsec'); await new Promise(r => setTimeout(r, 1200));
+    const place = wsPlaces()[0], F = wsFillEntry(place, wsCfg('entry')); const kids = Object.values(F.out).filter(Boolean).map(x => x.c.id);
+    await wsPrint(false); await wsPrint(true);
+    wsPlaceId = 'room-west'; renderWallsec(); await new Promise(r => setTimeout(r, 400)); const rp = wsPlaces().find(p => p.id === 'room-west'), R = wsFillRoom(rp, wsCfg('room-west'));
+    await wsPrint(false); await wsPrint(true);
+    return { kids, uniq: new Set(kids).size, plans: ['b1', 'b2', 'b3'].map(k => R.out[k] && R.out[k].id), cp: R.out.cp && R.out.cp.id, ev: rp.slots.filter(x => x.role === 'ev' && R.out[x.id]).map(x => x.g + ':' + R.out[x.id].key), got: window.__got.map(g => ({ name: g.name, b64: g.b64 })) }; });
+  assert.strictEqual(r.kids.length, 10, 'four single moments and six at child height'); assert.strictEqual(r.uniq, 10);
+  const [el, eb, rl, rb] = r.got;
+  const els = sizes(el.b64); assert.strictEqual(els.length, 8, 'heading, four singles and three Two per page'); assert.ok(els.every(x => x === '792x612'));
+  assert.deepStrictEqual(sizes(eb.b64).filter(x => x === '792x1224').length, sizes(eb.b64).length); assert.ok(sizes(eb.b64).length >= 3, 'the class sheets, and the lens when it has a meaning');
+  assert.strictEqual(r.cp, 'cp'); assert.deepStrictEqual(r.plans.slice().sort(), ['g1', 'g2', 'i1']);
+  const g = rpIndex => r.ev.filter(x => x.startsWith(rpIndex + ':')).length; assert.ok(r.ev.some(x => /n:e0/.test(x)), 'a words only observation is evidence here');
+  assert.strictEqual(r.ev.filter(x => /n:e\d/.test(x)).length, 3, 'the plan\'s own observations fill its holders');
+  assert.ok(sizes(rl.b64).length >= 6 && sizes(rl.b64).every(x => x === '612x792')); assert.deepStrictEqual(sizes(rb.b64), ['1224x792']);
+  assert.deepStrictEqual(s.errors, []);
+  await s.close();
+});

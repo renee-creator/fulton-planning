@@ -1492,6 +1492,7 @@ function renderMain(){
   if(view==="newsletter"){renderNewsletter();return}
   if(view==="share"){renderShare();return}
   if(view==="motm"){renderMotm();return}
+  if(view==="wallsec"){renderWallsec();return}
   if(view==="grant"){renderGrant();return}
   if(view==="conferences"){renderEmbed("conferences");return}
   if(view==="calendar"){renderEmbed("calendar");return}
@@ -1937,7 +1938,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="m-new
    back gesture, returns to the screen before, at the same place. */
 const NAVS=[];let navCur=null;
 function navState(){return {view,currentId:view==="plans"?currentId||null:null,slideOpen:view==="slide"?slideOpen:null,storyOpen:view==="story"?storyOpen:null,kidOpen:view==="child"?kidOpen:null,kidTab:view==="child"?kidTab:null,kidMoment:view==="child"?kidOpenMoment||null:null,projId:view==="projects"?projId||null:null}}
-const NAV_NAMES={recipes:"Recipes",songs:"Songs and stories",books:"Books",today:"Today",grant:"Farm to School",plans:"This week",bin:"Weekly bin",all:"All plans",threads:"Threads",projects:"Projects",lens:"Lens",moments:"Observations",slides:"Slides",walls:"Walls",stories:"Stories",motm:"Moments of the month",children:"Children",conferences:"Conferences",calendar:"Calendar",settings:"Settings",import:"Bring in plans"};
+const NAV_NAMES={recipes:"Recipes",songs:"Songs and stories",books:"Books",today:"Today",grant:"Farm to School",plans:"This week",bin:"Weekly bin",all:"All plans",threads:"Threads",projects:"Projects",lens:"Lens",moments:"Observations",slides:"Slides",walls:"Walls",stories:"Stories",motm:"Moments of the month",wallsec:"Wall sections",children:"Children",conferences:"Conferences",calendar:"Calendar",settings:"Settings",import:"Bring in plans"};
 function navLabel(s){
   if(s.view==="search")return "Search";
   if(s.view==="drdpreview")return "DRDP review";
@@ -3428,6 +3429,193 @@ async function motmYearPrint(ym,ids){const months=motmYearMonths(ym);
       const fs=Math.max(8,Math.min(big?18:12,tw/9));pfont(doc,"bs",fs);doc.setTextColor(...D_INK);doc.text(clean(motmName(x.k).split(" ")[0]),tx+tw/2,ty+ih+fs+3,{align:"center"})})}
   doc.setProperties({title:"Year sheet "+yr,creator:"Fulton Community School"});
   await saveFile(doc.output("blob"),safeFile(`Year sheet ${kids.length===1?(credit(kids[0].c.first)||"child")+" ":""}${yr}${big?" 11 by 17":""}${land?" landscape":""}`)+".pdf")}
+/* ---------- Wall sections (December 21, 2026) ----------
+   A gathering page in Documentation. A wall spot from the hallway, entry, piazza or a classroom is filled with what TREE
+   already holds, a thread, the lens, a Project Wall, slides, Moments of the month, or a class's plans and their
+   observations. Any holder can be exchanged, and the set prints as letter sheets and 11 by 17 sheets, each marked with its
+   holder. Nothing new is written. Child height holders in the hallway, on doors and at the entry always carry a photo. */
+const WS_SZ={P:[11,17],Q:[17,11],L:[11,8.5],U:[8.5,11],C:[8.5,11],H:[5.5,8.5]};
+const WS_KIND={P:"11 by 17, upright",Q:"11 by 17, landscape",L:"Letter, landscape",U:"Letter, upright",C:"Letter, on a clipboard",H:"Half of a Two per page sheet"};
+function wsSection(n,poster){const s=[],mid=(n-1)/2;let t=0,m=0,c=0;for(let j=0;j<n;j++){const x=(j-mid)*14;
+    if(poster&&j===Math.floor(n/2))s.push({id:"p",k:"P",x,top:60.5,row:"Center, 11 by 17",lead:true});
+    else{s.push({id:"t"+(++t),k:"L",x,top:60.5,row:"Top row, "+t});s.push({id:"m"+(++m),k:"L",x,top:49,row:"Middle row, "+m})}
+    s.push({id:"c"+(++c),k:"U",x,top:37.5,row:"Children's row, "+c,child:true})}return s}
+function wsDoor(q){const s=q?[{id:"p",k:"Q",x:0,top:60.5,row:"Door, 11 by 17",lead:true}]:[];return s.concat([-1,1].map((d,i)=>({id:"c"+(i+1),k:"U",x:d*5.75,top:37.5,row:"Door, child height "+(i+1),child:true})))}
+function wsCarts(){return [0,1,2,3].map(j=>({id:"p"+(j+1),k:"Q",x:(j-1.5)*20,top:60.5,row:"Sheet "+(j+1),lead:j===0}))}
+function wsEntry(){const s=[{id:"head",k:"L",x:0,top:81.5,row:"Heading",role:"heading"},{id:"lens",k:"P",x:0,top:68.5,row:"The Lens",role:"lens"}];
+  [[-13,70],[13,70],[-13,58.5],[13,58.5]].forEach(([x,top],i)=>s.push({id:"s"+(i+1),k:"L",x,top,row:"Single moment "+(i+1),role:"kid"}));
+  [-13,0,13].forEach((x,i)=>s.push({id:"cl"+(i+1),k:"P",x,top:47,row:"Class sheet "+(i+1),role:"class",i}));
+  [-13,0,13].forEach((x,i)=>[-1,1].forEach((d,j)=>s.push({id:"t"+(i+1)+(j?"b":"a"),k:"H",x:x+d*2.75,top:27,row:"Two per page "+(i+1)+(j?", right":", left"),role:"kid",child:true,pair:i})));return s}
+function wsRoom(){const s=[{id:"cp",k:"Q",x:0,top:67,row:"Classroom plan",role:"cplan"}];
+  [0,1,2].forEach(j=>{const x=(j-1)*21;s.push({id:"b"+(j+1),k:"C",x,top:53,row:"Clipboard "+(j+1),role:"plan",g:j});
+    [[-4.75,37.5],[4.75,37.5],[-4.75,24],[4.75,24]].forEach(([dx,top],i)=>s.push({id:"e"+(j+1)+(i+1),k:"U",x:x+dx,top,row:"Evidence "+(j+1)+", "+(i+1),role:"ev",g:j}))});return s}
+function wsPlaces(){const H=[["O2","Hallway, office door",wsDoor(1)],["O3","Hallway, office door to adult bathroom",wsSection(5,1)],["O4","Hallway, adult bathroom door",wsDoor(1)],["O5","Hallway, adult bathroom to mop sink",wsSection(2,0)],["O6","Hallway, mop sink door",wsDoor(1)],["O7","Hallway, mop sink to toilet half door",wsSection(1,0)],["O8","Hallway, toilet half door",wsDoor(0)],["O9","Hallway, classroom door, office side",wsDoor(0)],
+    ["K1","Hallway, entry to kitchen door",wsSection(3,1)],["K2","Hallway, kitchen door",wsDoor(0)],["K3","Hallway, kitchen door to toilet door",wsSection(5,1)],["K4","Hallway, toilet door, kitchen side",wsDoor(1)],["K5","Hallway, toilet door to first classroom door",wsSection(5,1)],["K6","Hallway, first classroom door",wsDoor(0)],["K7","Hallway, second classroom door",wsDoor(0)],["K8","Hallway, second to third classroom door",wsSection(5,1)],["K9","Hallway, third classroom door",wsDoor(0)],["K10","Hallway, third classroom door to the exit",wsSection(5,1)],
+    ["Z1","Piazza, food wall by the office",wsSection(2,0)],["Z2","Piazza, recipe wall",wsSection(3,1)]];
+  return [{id:"entry",name:"Entry wall",type:"entry",slots:wsEntry()},{id:"O1",name:"Hallway, above the lunch carts",type:"wall",slots:wsCarts()},...H.map(([id,name,slots])=>({id,name,type:"wall",slots})),
+    ...CLASSROOMS.map(r=>({id:"room-"+r.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name:r+" classroom display",type:"room",room:r,slots:wsRoom()}))]}
+let wsPlaceId=LS.get("tree.wsplace","entry"),wsOpen="",wsDocs=new Map(),wsSubs=new Map(),wsTimers={},wsBusy="";
+const wsDocId=id=>"wallsec-"+String(id).toLowerCase();
+function wsWatch(id){if(!db||wsSubs.has(id))return;wsSubs.set(id,db.doc("settings/"+wsDocId(id)).onSnapshot(snap=>{if(wsTimers[id])return;wsDocs.set(id,snap.exists?(snap.data()||{}):{});if(view==="wallsec"&&wsPlaceId===id&&!wsBusy)renderWallsec()},()=>{}))}
+function wsCfg(id){let c=wsDocs.get(id);if(!c){c={};wsDocs.set(id,c)}if(!c.picks)c.picks={};return c}
+function wsSave(id){if(!db||VIEW_AS)return;clearTimeout(wsTimers[id]);wsTimers[id]=setTimeout(()=>{delete wsTimers[id];const c=wsCfg(id);
+  db.doc("settings/"+wsDocId(id)).set(JSON.parse(JSON.stringify(Object.assign({},c,{id:wsDocId(id),place:id,updatedAt:Date.now()})))).catch(()=>toast("Could not save this wall section. Check your connection."))},700)}
+// what can fill a hallway, door or piazza spot
+function wsSources(){const o=[];threadLiveList().slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))).forEach(t=>o.push(["thread:"+t.id,"Thread, "+(t.name||"untitled")]));
+  if(LENS&&has(LENS.name))["All",...CLASSROOMS].forEach(r=>{if(lensScan(r)||r==="All")o.push(["lens:"+r,"Lens, "+LENS.name+(r==="All"?", all classes":", "+r+" class")])});
+  [...projects.values()].filter(x=>x&&!x.deleted&&x.wall&&(x.wall.sheets||[]).some(s=>s.include)).forEach(x=>o.push(["project:"+x.id,"Project Wall, "+(x.name||"untitled")]));
+  o.push(["slides:all","Slides"]);return o}
+function wsObsItem(n,more){return Object.assign({key:"n:"+n.id,at:n.at||0,photo:!!(n.photo&&n.photo.w),childOk:!!(n.photo&&n.photo.w)&&!isSample(n),thumb:n.photo?photoThumb(n):"",label:firstLine(momentTitle(n)||n.noticed||"Observation",60)},more||{})}
+function wsPool(src,from,to){if(!src)return [];const i=String(src).indexOf(":"),t=String(src).slice(0,i),id=String(src).slice(i+1);
+  const a=from?parseIso(from).getTime():0,b=to?parseIso(addDays(to,1)).getTime():Infinity,inR=x=>(x||0)>=a&&(x||0)<b;
+  if(t==="thread"){const seen=new Set();return threadNotices(threads.get(id)).filter(n=>n&&!n.deleted&&!inqHolds(n.id)&&inR(n.at)).sort((x,y)=>(x.at||0)-(y.at||0)).filter(n=>{const g=n.group||n.id;if(seen.has(g))return false;seen.add(g);return true}).map(n=>wsObsItem(n))}
+  if(t==="lens"){const sc=lensScan(id)||{},out=[{key:"lens:"+id,at:0,photo:true,childOk:false,thumb:"",label:"The Lens, "+LENS.name,lens:true}],seen=new Set();
+    (sc.moments||[]).forEach(m=>{const n=notices.get(m.planId);if(n&&!n.deleted&&!seen.has(n.id)&&!inqHolds(n.id)){seen.add(n.id);out.push(wsObsItem(n))}});return out}
+  if(t==="project"){const x=projects.get(id);if(!x)return [];return wallDocs(x).map((d,k)=>({key:"w:"+k+":"+id,at:k,photo:!!(d.photos||[]).length,childOk:!!(d.photos||[]).length,thumb:((d.photos||[])[0]||{}).src||"",label:d.title||"Wall sheet"}))}
+  if(t==="slides")return [...slides.values()].filter(s=>s&&!s.deleted&&!slideBare(s)&&inR(s.at)).sort((x,y)=>(x.at||0)-(y.at||0)).map(s=>{const n=notices.get(slidePhotos(s)[0]);return {key:"s:"+s.id,at:s.at||0,photo:!!n,childOk:!!n&&!isSample(n),thumb:n?photoThumb(n):"",label:s.title||"Slide"}});
+  return []}
+const wsOrder=slots=>[...slots.filter(s=>s.lead),...slots.filter(s=>!s.lead&&!s.child).sort((a,b)=>b.top-a.top||a.x-b.x),...slots.filter(s=>s.child).sort((a,b)=>b.top-a.top||a.x-b.x)];
+// TREE's own picks, in date order. Child height holders take only photos of children, never written work or words alone,
+// and the adult rows leave enough of those photos for them. A choice made on the page comes first.
+function wsFillWall(place,c){const pool=[],seen=new Set();for(const s of [c.src,c.src2])for(const it of wsPool(s,c.from,c.to))if(!seen.has(it.key)){seen.add(it.key);pool.push(it)}
+  const by=new Map(pool.map(i=>[i.key,i])),out={},used=new Set();
+  for(const s of place.slots){const p=c.picks[s.id];if(p==="empty")out[s.id]=null;else if(p&&by.has(p)&&!used.has(p)&&(!s.child||by.get(p).childOk)){out[s.id]=by.get(p);used.add(p)}}
+  const free=()=>pool.filter(i=>!used.has(i.key)),take=(s,it)=>{out[s.id]=it||null;if(it)used.add(it.key)};
+  let need=place.slots.filter(s=>s.child&&!(s.id in out)).length;
+  for(const s of wsOrder(place.slots)){if(s.id in out)continue;const f=free();
+    if(s.lead)take(s,(s.k==="P"&&f.find(i=>i.lens))||f.filter(i=>i.childOk).pop()||f.find(i=>i.photo&&!i.lens)||f.find(i=>!i.lens));
+    else if(s.child){take(s,f.find(i=>i.childOk));need--}
+    else{const kids=f.filter(i=>i.childOk).length;take(s,f.find(i=>!i.lens&&(!i.childOk||kids>need)))}}
+  return {pool,out,used}}
+function wsHash(s){let h=0;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return h}
+function wsFillEntry(place,c){const ym=c.month||motmDefault();const kids=kidsAt().map(k=>({c:k,p:motmPickAny(k,ym)})).filter(r=>r.p);
+  const by=new Map(kids.map(r=>[r.c.id,r])),out={},used=new Set(),slots=place.slots.filter(s=>s.role==="kid");
+  for(const s of slots){const p=c.picks[s.id];if(p==="empty")out[s.id]=null;else if(p&&by.has(p)&&!used.has(p)){out[s.id]=by.get(p);used.add(p)}}
+  // a face first, the classes taken in turn, and a different run of children each month
+  const face=r=>motmFace(motmDoc(r.p.ym).faces[r.p.n.id])===1?0:1,rooms=[...new Set(kids.map(r=>r.c.classroom||""))].sort();let ri=0;
+  for(const s of slots){if(s.id in out)continue;let pick=null;for(let k=0;k<rooms.length&&!pick;k++){const room=rooms[(ri+k)%rooms.length];
+      pick=kids.filter(r=>!used.has(r.c.id)&&(r.c.classroom||"")===room).sort((x,y)=>face(x)-face(y)||wsHash(x.c.id+ym)-wsHash(y.c.id+ym))[0]||null}
+    ri++;out[s.id]=pick;if(pick)used.add(pick.c.id)}
+  return {ym,kids,out,used}}
+function wsRoomWeeks(room){return [...new Set([...plans.values()].filter(p=>p&&!p.blank&&!p.deleted&&p.weekOf&&p.classroom===room&&PLAN_TYPES.includes(p.type)).map(p=>p.weekOf))].sort().reverse()}
+// a plan's own observations first, the ones it grew from and the ones made in its week and group, then the rest of the
+// class's week for the educator to add by hand
+function wsPlanObs(p,room,week){const ids=new Set([...((p.source&&p.source.ids)||[]),...(p.noticeAdded||[]),...(p.evidenceRefs||[]).filter(r=>r&&r.kind==="obs").map(r=>r.id)]);
+  const ok=n=>n&&!n.deleted&&!inqHolds(n.id),linked=[...notices.values()].filter(n=>ok(n)&&(n.planId===p.id||ids.has(n.id))),lk=new Set(linked.map(n=>n.id));
+  const wk=planWeekObs(p).filter(n=>ok(n)&&!lk.has(n.id)),seen=new Set([...lk,...wk.map(n=>n.id)]),a=parseIso(week).getTime(),b=parseIso(addDays(week,7)).getTime();
+  const rest=[...notices.values()].filter(n=>ok(n)&&n.classroom===room&&(n.at||0)>=a&&(n.at||0)<b&&!seen.has(n.id));
+  const ord=l=>l.slice().sort((x,y)=>(y.photo&&y.photo.w?1:0)-(x.photo&&x.photo.w?1:0)||(y.at||0)-(x.at||0));
+  return [...ord(linked).map(n=>wsObsItem(n,{linked:true})),...ord(wk).map(n=>wsObsItem(n,{linked:true})),...ord(rest).map(n=>wsObsItem(n,{linked:false}))]}
+function wsFillRoom(place,c){const weeks=wsRoomWeeks(place.room),week=weeks.includes(c.week)?c.week:(weeks[0]||"");
+  const all=[...plans.values()].filter(p=>p&&!p.blank&&!p.deleted&&week&&p.weekOf===week&&p.classroom===place.room&&PLAN_TYPES.includes(p.type));
+  const cp=all.find(p=>p.type==="classroom")||null,others=all.filter(p=>p.type!=="classroom").sort((a,b)=>planTitle(a).localeCompare(planTitle(b)));
+  const out={cp},usedP=new Set(),by=new Map(others.map(p=>[p.id,p])),bs=place.slots.filter(s=>s.role==="plan"),evs=place.slots.filter(s=>s.role==="ev");
+  for(const s of bs){const p=c.picks[s.id];if(p==="empty")out[s.id]=null;else if(p&&by.has(p)&&!usedP.has(p)){out[s.id]=by.get(p);usedP.add(p)}}
+  for(const s of bs){if(s.id in out)continue;const p=others.find(x=>!usedP.has(x.id))||null;out[s.id]=p;if(p)usedP.add(p.id)}
+  const usedN=new Set(),pools={};for(const s of bs)pools[s.g]=out[s.id]?wsPlanObs(out[s.id],place.room,week):[];
+  for(const s of evs){const p=c.picks[s.id],it=p&&p!=="empty"&&pools[s.g].find(i=>i.key===p);if(p==="empty")out[s.id]=null;else if(it&&!usedN.has(p)){out[s.id]=it;usedN.add(p)}}
+  for(const s of evs){if(s.id in out)continue;const it=pools[s.g].find(i=>i.linked&&!usedN.has(i.key))||null;out[s.id]=it;if(it)usedN.add(it.key)}
+  return {weeks,week,others,out,pools,usedN,usedP}}
+// the sheet for a holder, from the print the source already has, turned upright or sideways to suit the holder
+async function wsItemDoc(it,slot){const k=it.key;let d=null;
+  if(k.startsWith("lens:"))return await lensPosterDoc(k.slice(5));
+  if(k.startsWith("n:")){const n=notices.get(k.slice(2));if(!n)return null;d=slot.role==="ev"||(!slot.child&&!slot.lead)?momentDoc(n):threadKidDoc(n,"")}
+  else if(k.startsWith("w:")){const j=k.indexOf(":",2);d=wallDocs(projects.get(k.slice(j+1))||{})[+k.slice(2,j)]}
+  else if(k.startsWith("s:")){const s=slides.get(k.slice(2));d=s?slideDoc(s):null}
+  if(!d)return null;const land=slot.k==="L"||slot.k==="Q",ph=(d.photos||[]).length;
+  return Object.assign({},d,land&&slot.k==="L"?{tsize:"l"}:{},{sq:false,flow:false,onePage:true,land:false,lp:land,pos:land?(ph?(d.pos==="right"?"right":"left"):"top"):(d.pos==="left"||d.pos==="right"||!d.pos?"top":d.pos)})}
+async function wsCapture(fn){const real=window.saveFile;let got=null;window.saveFile=async b=>{got=b};try{await fn()}finally{window.saveFile=real}return got}
+async function wsDocBlob(d,k){if(!d)return null;if(k==="P"||k==="Q")return wsCapture(()=>wallPoster([d],"sheet"));if((d.photos||[]).length)await loadPhotos([d],true);return (await makePdf([d],"",'quiet'))||null}
+async function wsMotm(ym,ids,size,land){const s0=motmSize,l0=motmLand;motmSize=size;motmLand=land;try{return await wsCapture(()=>motmPrint(ym,ids))}finally{motmSize=s0;motmLand=l0}}
+const wsHeading=c=>String(c.heading==null?"We belong here":c.heading).trim();
+async function wsJobs(place,c){const jobs=[],add=(s,blob,x)=>{if(blob)jobs.push(Object.assign({k:s.k,row:s.row,blob},x||{}))};
+  if(place.type==="wall"){const F=wsFillWall(place,c);for(const s of wsOrder(place.slots)){const it=F.out[s.id];if(it)add(s,await wsDocBlob(await wsItemDoc(it,s),s.k))}}
+  else if(place.type==="entry"){const F=wsFillEntry(place,c),ym=F.ym;
+    for(const s of place.slots){
+      if(s.role==="heading"){const h=wsHeading(c);if(h)add(s,await makePdf([{centered:true,display:true,type:"report",acc:"story",pos:"top",lp:true,tsize:"l",title:h,details:[],photos:[],blocks:[]}],"",'quiet'))}
+      else if(s.role==="lens"){const d=await lensPosterDoc("All");if(d)add(s,await wsCapture(()=>wallPoster([d],"sheet")))}
+      else if(s.role==="class"){const room=CLASSROOMS[s.i],ids=room?F.kids.filter(r=>r.c.classroom===room).map(r=>r.c.id):[];if(ids.length)add(s,await wsMotm(ym,ids,"poster",false),{row:room+" class sheet"})}
+      else if(s.k==="L"&&F.out[s.id])add(s,await wsMotm(ym,[F.out[s.id].c.id],"letter",true))}
+    for(let i=0;i<3;i++){const ids=place.slots.filter(s=>s.pair===i).map(s=>F.out[s.id]).filter(Boolean).map(r=>r.c.id);if(ids.length)add({k:"L",row:"Two per page "+(i+1)},await wsMotm(ym,ids,"half",false))}}
+  else{const F=wsFillRoom(place,c);for(const s of place.slots){const v=F.out[s.id];if(!v)continue;
+      if(s.role==="cplan")add(s,await wsCapture(()=>planPoster(v)));
+      else if(s.role==="plan")add(s,await makePdf([v],"",'quiet'),{all:true,row:s.row+", "+planTitle(v)});
+      else add(s,await wsDocBlob(await wsItemDoc(v,s),s.k))}}
+  return jobs}
+// the set, each sheet at its holder's size with a small mark for where it hangs. The 11 by 17 sheets print apart from the
+// letter sheets, and a plan on a clipboard keeps every page.
+async function wsPrint(big){const place=wsPlaces().find(p=>p.id===wsPlaceId);if(!place||wsBusy)return;const c=wsCfg(place.id);wsBusy=big?"big":"letter";renderWallsec();
+  try{progress("Making the sheets");const jobs=(await wsJobs(place,c)).filter(j=>(j.k==="P"||j.k==="Q")===!!big);
+    if(!jobs.length){toast(big?"This spot has no 11 by 17 sheets to print yet.":"This spot has no letter sheets to print yet.");return}
+    const L=await TREE_KIT.pdfLib(),out=await L.PDFDocument.create(),font=await out.embedFont(L.StandardFonts.Helvetica),code=/^[OKZ]\d/.test(place.id)?place.id+", ":"";
+    for(const j of jobs){const src=await L.PDFDocument.load(await j.blob.arrayBuffer()),all=src.getPages(),pages=await out.embedPages(j.all?all:all.slice(0,1));const W=WS_SZ[j.k][0]*72,H=WS_SZ[j.k][1]*72;
+      for(const pg of pages){const sh=out.addPage([W,H]),s=Math.min(W/pg.width,H/pg.height);sh.drawPage(pg,{x:(W-pg.width*s)/2,y:(H-pg.height*s)/2,xScale:s,yScale:s});
+        sh.drawText((code+j.row).replace(/[^\x20-\x7E]/g," ").slice(0,90),{x:14,y:9,size:7,font,color:L.rgb(.55,.57,.56)})}}
+    const name=`Wall section ${place.name} ${big?"11 by 17 sheets":"letter sheets"}`;out.setTitle(name);out.setCreator("Fulton Community School");out.setProducer("TREE");
+    await saveFile(new Blob([await out.save({useObjectStreams:false})],{type:"application/pdf"}),safeFile(name)+".pdf")}
+  finally{wsBusy="";if(view==="wallsec")renderWallsec()}}
+function renderWallsec(){const m=$("#main");if(!m)return;const places=wsPlaces(),place=places.find(p=>p.id===wsPlaceId)||places[0];wsPlaceId=place.id;wsWatch(place.id);const c=wsCfg(place.id);
+  let ctl="",F=null,tiles={},notes=[],tray="";const open=place.slots.find(s=>s.id===wsOpen)||null;
+  const opt=(list,v)=>list.map(([k,t])=>`<option value="${esc(k)}" ${k===v?"selected":""}>${esc(t)}</option>`).join("");
+  const fld=(label,inner)=>`<label class="fld-label" style="display:grid;gap:4px;min-width:0">${esc(label)}${inner}</label>`;
+  const pickBtn=(key,thumb,label,sub)=>`<button class="linkbtn" data-wspick="${esc(key)}" style="padding:0;text-align:left;display:grid;gap:4px;align-content:start">${thumb?`<img src="${esc(thumb)}" alt="" loading="lazy" style="width:100%;aspect-ratio:5/4;object-fit:cover;border-radius:8px;display:block">`:`<span style="display:block;aspect-ratio:5/4;border:1px solid var(--line,#cfd3d1);border-radius:8px;padding:6px;font-size:12px;overflow:hidden;color:var(--ink)">${esc(label)}</span>`}<span class="cnt">${esc(thumb?label:"")}${sub?`${thumb?" · ":""}${esc(sub)}`:""}</span></button>`;
+  const grid=h=>`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:8px">${h}</div>`;
+  const acts=`<div class="actions" style="margin-top:10px"><button class="btn small ghost" data-wspick="empty">Leave empty</button>${open&&c.picks[open.id]?`<button class="btn small ghost" data-wspick="">Back to TREE's pick</button>`:""}</div>`;
+  if(place.type==="wall"){const srcs=wsSources();if(!c.src||!srcs.some(s=>s[0]===c.src))c.src=srcs[0][0];if(!c.to)c.to=iso(new Date());if(!c.from)c.from=addDays(c.to,-56);
+    F=wsFillWall(place,c);for(const s of place.slots){const it=F.out[s.id];tiles[s.id]=it?{thumb:it.thumb,label:it.label}:null}
+    ctl=fld("Source",`<select data-ws="src">${opt(srcs,c.src)}</select>`)+fld("Second source, to fill what is left",`<select data-ws="src2">${opt([["","None"],...srcs.filter(s=>s[0]!==c.src)],c.src2||"")}</select>`)
+      +fld("From",`<input type="date" data-ws="from" value="${esc(c.from)}">`)+fld("To",`<input type="date" data-ws="to" value="${esc(c.to)}">`);
+    const work=place.slots.filter(s=>!s.child&&F.out[s.id]&&F.out[s.id].photo&&!F.out[s.id].childOk&&!F.out[s.id].lens).length;if(work)notes.push(`${work===1?"One photo in the adult rows shows":`${work} photos in the adult rows show`} written work.`);
+    if(place.slots.some(s=>s.child))notes.push("Child height holders take photos only.");
+    if(open){const list=F.pool.filter(i=>!F.used.has(i.key)&&(!open.child||i.childOk)&&(!i.lens||open.k==="P")).slice(0,36);
+      tray=(list.length?grid(list.map(i=>pickBtn(i.key,i.thumb,i.label,i.at>1e9?shortDate(i.at):"")).join("")):`<div class="cnt" style="margin-top:8px">Nothing else from ${c.src2?"these sources":"this source"} fits this holder${open.child?", since child height holders take photos of children only":""}. Widen the dates or add a second source.</div>`)+acts}}
+  else if(place.type==="entry"){const t=new Date(),months=[];for(let i=0;i<13;i++)months.push(motmYm(new Date(t.getFullYear(),t.getMonth()-i,1)));if(!c.month)c.month=motmDefault();
+    motmWatch(c.month);motmYearMonths(c.month).forEach(motmWatch);F=wsFillEntry(place,c);
+    for(const s of place.slots){if(s.role==="heading")tiles[s.id]=wsHeading(c)?{label:wsHeading(c),fixed:true}:null;
+      else if(s.role==="lens")tiles[s.id]=LENS&&(has(LENS.description)||lensWallMoment("All"))?{label:"The Lens, "+(LENS.name||""),fixed:true}:null;
+      else if(s.role==="class"){const room=CLASSROOMS[s.i],n=room?F.kids.filter(r=>r.c.classroom===room).length:0;tiles[s.id]=n?{label:`${room} class sheet, ${n} children`,fixed:true}:null}
+      else{const r=F.out[s.id];tiles[s.id]=r?{thumb:photoThumb(r.p.n),label:r.c.first}:null}}
+    ctl=fld("Month",`<select data-ws="month">${opt(months.map(x=>[x,motmName(x)]),c.month)}</select>`)+fld("Heading",`<input data-ws="heading" value="${esc(wsHeading(c))}">`);
+    notes.push("The class sheets and the Lens come as they are. Change a child's moment on Moments of the month.");
+    if(open){if(open.role==="kid"){const list=F.kids.filter(r=>!F.used.has(r.c.id)).sort((a,b)=>String(a.c.classroom||"").localeCompare(String(b.c.classroom||""))||a.c.first.localeCompare(b.c.first)).slice(0,80);
+        tray=grid(list.map(r=>pickBtn(r.c.id,photoThumb(r.p.n),r.c.first,r.c.classroom||"")).join(""))+acts}
+      else tray=`<div class="cnt" style="margin-top:8px">${open.role==="heading"?"Type the heading above. Leave it blank for no heading sheet.":open.role==="lens"?"This is the Lens on 11 by 17 for display, as the Lens page prints it.":"This is the class sheet from Moments of the month for this month."}</div>`}}
+  else{F=wsFillRoom(place,c);c.week=F.week;
+    for(const s of place.slots){const v=F.out[s.id];tiles[s.id]=!v?null:s.role==="cplan"?{label:"Classroom plan, week of "+shortDate(parseIso(F.week).getTime()),fixed:true}:s.role==="plan"?{label:planTitle(v)}:{thumb:v.thumb,label:v.label}}
+    ctl=fld("Week",F.weeks.length?`<select data-ws="week">${opt(F.weeks.map(w=>[w,"Week of "+longDate(w)]),F.week)}</select>`:`<span class="cnt">No plans for this class yet.</span>`);
+    notes.push("Plans print with every page for the clipboards. Evidence is each plan's own observations, with or without a photo.");
+    if(open){if(open.role==="plan"){const list=F.others.filter(p=>!F.usedP.has(p.id));tray=(list.length?grid(list.map(p=>pickBtn(p.id,"",planTitle(p),"")).join("")):`<div class="cnt" style="margin-top:8px">No other small group or individual plan for this class that week.</div>`)+acts}
+      else if(open.role==="ev"){const list=(F.pools[open.g]||[]).filter(i=>!F.usedN.has(i.key)).slice(0,36);
+        tray=(list.length?grid(list.map(i=>pickBtn(i.key,i.thumb,i.label,(i.linked?"":"From the class that week, ")+shortDate(i.at))).join("")):`<div class="cnt" style="margin-top:8px">No other observation for this plan or this class that week.</div>`)+acts}
+      else tray=`<div class="cnt" style="margin-top:8px">This is the Classroom plan for the week, on 11 by 17 with both pages side by side.</div>`}}
+  const filled=place.slots.filter(s=>tiles[s.id]).length,empty=place.slots.length-filled;
+  const count=k=>place.slots.filter(s=>k.includes(s.k)).length,shape=[[count("P"),"upright 11 by 17"],[count("Q"),"landscape 11 by 17"],[count("L")+count("H")/2,"landscape letter"],[count("U"),"upright letter"],[count("C"),"clipboards"]].filter(x=>x[0]).map(x=>x[0]+" "+x[1]).join(", ");
+  const bx=place.slots.map(s=>{const [w,h]=WS_SZ[s.k];return [s.x-w/2,s.x+w/2,s.top,s.top-h]}),x0=Math.min(...bx.map(a=>a[0]))-2,x1=Math.max(...bx.map(a=>a[1]))+2,y1=Math.max(...bx.map(a=>a[2]))+2,y0=Math.min(...bx.map(a=>a[3]))-2,W=x1-x0,H=y1-y0;
+  const tile=s=>{const [w,h]=WS_SZ[s.k],t=tiles[s.id],on=wsOpen===s.id;
+    return `<button data-wsslot="${esc(s.id)}" aria-pressed="${on}" aria-label="${esc(s.row+", "+WS_KIND[s.k]+(t?", "+t.label:", empty"))}" title="${esc(s.row+(t?", "+t.label:", empty"))}" style="position:absolute;left:${((s.x-w/2-x0)/W*100).toFixed(2)}%;top:${((y1-s.top)/H*100).toFixed(2)}%;width:${(w/W*100).toFixed(2)}%;height:${(h/H*100).toFixed(2)}%;padding:0;overflow:hidden;background:#fff;border-radius:4px;cursor:pointer;border:${on?"3px solid var(--accent,#8c4632)":t?"1px solid #9aa09d":"1px dashed #b9bfbc"};${s.k==="C"?"border-top:6px solid #a9805c;":""}">
+      ${t&&t.thumb?`<img src="${esc(t.thumb)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`:`<span style="display:block;padding:4px;font-size:11px;line-height:1.25;color:${t?"var(--ink)":"#8a908d"};overflow:hidden">${esc(t?t.label:"Empty")}</span>`}</button>`};
+  m.innerHTML=`<div class="head"><span class="eyebrow">Documentation</span><h2 style="margin-top:4px">Wall sections</h2>
+    <div class="sub">Fill a wall spot with what is already in TREE, exchange any holder, and print the set.</div></div>
+    <section class="card" style="display:grid;gap:12px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">${fld("Place",`<select data-ws="place">${opt(places.map(p=>[p.id,p.name]),place.id)}</select>`)}${ctl}</div>
+      <div class="cnt">${esc(shape)}.</div></section>
+    <div class="hint" style="margin:10px 0">${filled} of ${place.slots.length} holders filled${empty?`, ${empty} empty`:""}. ${esc(notes.join(" "))}</div>
+    <section class="card"><div class="secthead"><h3 style="font-size:17px">The section as it hangs</h3><span class="cnt">Tap a holder to exchange it</span></div>
+      <div style="position:relative;width:100%;max-width:${Math.round(Math.min(1100,W*15))}px;margin:8px auto 0;aspect-ratio:${W.toFixed(1)}/${H.toFixed(1)};background:#fff">${place.slots.map(tile).join("")}</div></section>
+    ${open?`<section class="card" style="border-color:var(--accent,#8c4632)"><div class="secthead"><h3 style="font-size:17px">${esc(open.row)}</h3><span class="cnt">${esc(WS_KIND[open.k])}${tiles[open.id]?" · "+esc(tiles[open.id].label):" · Empty"}</span></div>${tray}</section>`:""}
+    <section class="card"><div class="actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <button class="btn small" data-wsprint="letter" ${wsBusy?"disabled":""}>${wsBusy==="letter"?"Making the letter sheets":"Print the letter sheets"}</button>
+      ${count("PQ")?`<button class="btn small" data-wsprint="big" ${wsBusy?"disabled":""}>${wsBusy==="big"?"Making the 11 by 17 sheets":"Print the 11 by 17 sheets"}</button>`:""}
+      ${Object.keys(c.picks).length?`<button class="btn small ghost" data-wsreset="1">Start over from TREE's picks</button>`:""}</div>
+      <div class="cnt" style="margin-top:6px">Each sheet prints at its holder's size with a small mark for where it hangs. Choices are kept for the team.</div></section>`}
+document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset]");if(!t)return;
+  if(t.dataset.wsslot!=null){wsOpen=wsOpen===t.dataset.wsslot?"":t.dataset.wsslot;renderWallsec();return}
+  const c=wsCfg(wsPlaceId);
+  if(t.dataset.wspick!=null){if(VIEW_AS||!wsOpen)return;const v=t.dataset.wspick;if(v)c.picks[wsOpen]=v;else delete c.picks[wsOpen];wsSave(wsPlaceId);renderWallsec();return}
+  if(t.dataset.wsreset!=null){if(VIEW_AS)return;c.picks={};wsOpen="";wsSave(wsPlaceId);renderWallsec();return}
+  if(t.dataset.wsprint!=null)wsPrint(t.dataset.wsprint==="big").catch(er=>{console.warn(er);wsBusy="";toast("The set could not be made. Try again.");if(view==="wallsec")renderWallsec()})});
+document.addEventListener("change",e=>{if(view!=="wallsec")return;const t=e.target,k=t.dataset&&t.dataset.ws;if(!k)return;
+  if(k==="place"){wsPlaceId=t.value;LS.set("tree.wsplace",wsPlaceId);wsOpen="";renderWallsec();return}
+  if(VIEW_AS)return;const c=wsCfg(wsPlaceId);c[k]=t.value;if(k==="src"||k==="week"||k==="month"){c.picks={};wsOpen=""}if(k==="src"&&c.src2===c.src)c.src2="";wsSave(wsPlaceId);renderWallsec()});
 /* ---------- Share ----------
    A post for the school's Instagram, made in the director's view only. A post is gathered from a project, a slide, the
    last two weeks of observations or the weekly bin, never from a team inquiry. Before the director chooses, TREE asks
@@ -5281,7 +5469,7 @@ function renderStaff(){const m=$("#main");if(!m)return;
   staffLoad=staffLoad||loadScript("tree-staff.js?v=__STAFF_V__","TreeStaff").catch(e=>{staffLoad=null;throw e});
   staffLoad.then(T=>{if(STAFF_VIEWS.includes(view)){staffShownView=view;T.render(view)}}).catch(()=>{m.innerHTML=`<section class="card"><div class="hint warnline">This part of TREE did not load. Check the connection, then reload.</div></section>`})}
 const SUBS={staff:[["stteam","Educators"],["strec","My records"],["stnew","New Educator"],["stgrow","Growth"],["stplan","Growth Plan"],["stjour","Journal"],["stci","Check-ins"],["stmom","Proud Moments"],["stformer","Former educators"],["stpd","PD library"],["stpdd","PD days"],["stpres","Presenting"],["sthb","Policies and Procedures"],["stnotices","Required notices"],["stfh","Family Handbook"],["st27","Coming October 1, 2027"],["stdrill","Drills"],["stfiles","Paper files"]],plans:[["plans","This week"],["bin","Weekly bin"],["all","All plans"],["threads","Threads"],["projects","Projects"],["inquiries","Inquiries"],["lens","Lens"],["connect","Connections"]],
-  docs:[["slides","Slides"],["walls","Walls"],["stories","Stories"],["motm","Moments of the month"],["newsletter","Newsletter"],["share","Share"],["grant","Farm to School"],["gatherings","Gatherings"],["kitchen","Kitchen"]],
+  docs:[["slides","Slides"],["walls","Walls"],["stories","Stories"],["motm","Moments of the month"],["wallsec","Wall sections"],["newsletter","Newsletter"],["share","Share"],["grant","Farm to School"],["gatherings","Gatherings"],["kitchen","Kitchen"]],
   children:[["children","Children"],["conferences","Conferences"],["participation","Participation"],["volunteer","Volunteer Jobs"],["drdpreport","DRDP report"]]};
 /* Plans keeps the plan work in its tabs, and below them Planning resources, closed to start, holds the Idea bank, the
    Garden, Artists, Recipes, and Songs and stories with the book collection. Each page keeps
@@ -5290,7 +5478,7 @@ const SUBS={staff:[["stteam","Educators"],["strec","My records"],["stnew","New E
 const planResOk=()=>isDirector()||isKitchenUser()||!!(PROGRAM_DOC&&PROGRAM_DOC.planResOn);
 const PLAN_RES=[["ideabank","Idea bank"],["garden","Garden"],["artists","Artists"],["recipes","Recipes"],["songs","Songs and stories"],["books","Books"]];
 const SECTION_OF={stpres:"staff",stgrow:"staff",stplan:"staff",stjour:"staff",stci:"staff",stmom:"staff",stpdd:"staff",stteam:"staff",strec:"staff",stnew:"staff",stpd:"staff",sthb:"staff",stnotices:"staff",stfh:"staff",st27:"staff",stdrill:"staff",stfiles:"staff",stformer:"staff",drdpreport:"children",drdpreview:"today",drdpopen:"children",kidbooks:"children",wreport:"today",search:"search",today:"today",walks:"today",plans:"plans",all:"plans",threads:"plans",projects:"plans",inquiries:"plans",lens:"plans",import:"plans",bin:"plans",
-  moments:"obs",proofobs:"obs",slides:"docs",slide:"docs",walls:"docs",motm:"docs",stories:"docs",story:"docs",newsletter:"docs",share:"docs",grant:"docs",garden:"plans",gatherings:"docs",recipes:"plans",songs:"plans",books:"plans",artists:"plans",museums:"staff",ideabank:"plans",guide:"plans",kitchen:"docs",children:"children",child:"children",conferences:"children",participation:"children",volunteer:"children",calendar:"calendar",settings:"settings",connect:"plans",school:"plans"};
+  moments:"obs",proofobs:"obs",slides:"docs",slide:"docs",walls:"docs",motm:"docs",wallsec:"docs",stories:"docs",story:"docs",newsletter:"docs",share:"docs",grant:"docs",garden:"plans",gatherings:"docs",recipes:"plans",songs:"plans",books:"plans",artists:"plans",museums:"staff",ideabank:"plans",guide:"plans",kitchen:"docs",children:"children",child:"children",conferences:"children",participation:"children",volunteer:"children",calendar:"calendar",settings:"settings",connect:"plans",school:"plans"};
 const TICON={staff:'<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M15.5 5.5h5M15.5 9h5M17 12.5h3.5"/>',connect:'<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7.2 8.2l3.6 7.6M16.8 8.2l-3.6 7.6"/>',kitchen:'<path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M2 11h20"/><path d="M9 7c0-1 1-1 1-2s-1-1-1-2M14 7c0-1 1-1 1-2s-1-1-1-2"/>',obs:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',today:'<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',plans:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',docs:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 16l-5-5-8 8"/>',children:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 20c0-2.4 1.2-4.6 4-5"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'};
 const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
@@ -14927,11 +15115,13 @@ async function halfSheets(docs,name){
 // a thread's sheets for the classroom. Each photo observation with the children's words on it, as the wall shows a moment
 function threadKidDocs(th){const ns=threadNotices(th).filter(n=>n.photo&&!inqHolds(n.id)).sort((a,b)=>(a.at||0)-(b.at||0));
   const posts=ns.filter((n,i)=>ns.findIndex(o=>(o.group||o.id)===(n.group||n.id))===i);const mode=PRINT.names;
-  return posts.map(n=>{const grp=noteGroup(n).filter(g=>g.photo).slice(0,3);const qs=uniqLines(childLines(n.noticed,true).filter(childsWords)).slice(0,4);
+  return posts.map(n=>threadKidDoc(n,th.name,mode))}
+// one observation for a child height sheet, its photos and the children's own words
+function threadKidDoc(n,name,mode){mode=mode||PRINT.names;const grp=noteGroup(n).filter(g=>g.photo).slice(0,3);const qs=uniqLines(childLines(n.noticed,true).filter(childsWords)).slice(0,4);
     const all=qs.map(q=>q.name+" - "+q.words).join("\n")+"\n"+grp.map(m=>m.noticed).join("\n");
     const blocks=qs.map(q=>({t:"quote",words:displayText(q.words,mode,all),by:credit(q.name,mode)}));
     if(!blocks.length)blocks.push({t:"para",text:displayText(firstLine(momentBody(n)||n.noticed,200),mode,all)});
-    return {centered:true,display:true,type:"report",acc:"story",title:displayText(momentHeading(n)||th.name,mode,all),details:momentDetails(n),photos:grp.flatMap(momentPhotos),blocks}})}
+    return {centered:true,display:true,type:"report",acc:"story",title:displayText(momentHeading(n)||name||"Observation",mode,all),details:momentDetails(n),photos:grp.flatMap(momentPhotos),blocks}}
 /* The weekly place sheet, from /api/place-sheet. What is alive on site this week, the animals and the bin, on one centred
    letter page through the print kit. Read defensively, each missing part left out (November 4, 2026) */
 function placeSheetDoc(j){if(!j||typeof j!=="object")return null;const S=k=>{const v=j[k];return Array.isArray(v)?v:v&&Array.isArray(v.items)?v.items:[]};
@@ -15919,6 +16109,23 @@ async function onePage(make,from,to){
   for(let n=from;n>to;n--){const d=make(n);let ok=false;try{ok=planPageCount(d[0])<=1}catch(e){ok=true}if(ok)return d}
   return make(to);
 }
+// the lens on 11 by 17 for display as a sheet, for the Lens page and for a wall section
+async function lensPosterDoc(room){const m=lensWallMoment(room);if(!m&&!has(LENS.description))return null;
+    const mode=PRINT.names,sects=[];let photos=[],details=[room==="All"?"All classes":room+" class"],quote=null;
+    if(m){const n=lensWallPhoto(m),scan=lensScan(room)||{},qs=scan.questionsAsked||LENS.questions;if(n){photos=momentPhotos(n).slice(0,1);details=[momentRoomsText(n),longDate(iso(new Date(n.at||Date.now())))]}
+      quote={t:"quote",words:displayText(m.quote,mode),by:""};
+      qs.forEach((q,k)=>{const a=lensWallSeen((m.answers||[])[k]);if(has(a))sects.push({t:"sect",label:q,text:displayText(a,mode)})})}
+    const lq=lensQuote(LENS),tail=lq?[{t:"box",text:"\u201c"+wallWords(lq.text)+"\u201d",by:lq.by}]:[];
+    const make=(S,q)=>({centered:true,display:true,onePage:true,capS:1.15,type:"report",acc:"individual",title:LENS.name||"Our lens",intro:LENS.description||"",details,photos,blocks:[...(quote?[quote]:[]),...S,...(q?tail:[])]});
+    // the sheet is always one page. When the reading runs long, each answer keeps its first sentence, then the last
+    // questions give way, so the photo and the child's words stay (December 21, 2026)
+    const first=t=>(String(t).match(/^[^.!?]+[.!?]+["\u201d')]*/)||[t])[0].trim();
+    const tries=[sects,sects.map(b=>Object.assign({},b,{text:first(b.text)}))];for(let k=sects.length-1;k>=1;k--)tries.push(tries[1].slice(0,k));tries.push([]);
+    if(!window.jspdf)await TREE_KIT.loadScript(TREE_KIT.LIB.jspdf,"jspdf").catch(()=>{});await loadPrintFonts();if(photos.length)await loadPhotos([make([])]);let d=make(tries[tries.length-1]);for(const S of tries){const c=make(S);if(lensPosterFits(c)){d=c;break}}
+    // the reading comes first. The inspiring quote goes in only when the sheet still has room for it, and is left off when
+    // it would crowd the reading (December 21, 2026)
+    if(tail.length){const withQ=make(d.blocks.filter(b=>b.t==="sect"),true);if(lensPosterFits(withQ))d=withQ}
+    return d}
 async function printsClick(t){
   if(t.dataset.word!=="1")pvLast=t;
   // the official wording of each DRDP level, for any print that carries a level
@@ -15976,21 +16183,7 @@ async function printsClick(t){
   // the first page of the lens's prints, what it means here and how we read a passage, alone on an 11 by 17 sheet
   // the lens on 11 by 17 for display, its name and meaning, then one moment from its closer reading with its photo, the
   // words and the lens's reading, and a quote at the foot when the lens has one (December 21, 2026)
-  if(kind==="lensposter"){const m=lensWallMoment(lRoom);if(!m&&!has(LENS.description)){toast("This lens has no meaning or closer reading yet.");return true}
-    const mode=PRINT.names,sects=[];let photos=[],details=[lRoom==="All"?"All classes":lRoom+" class"],quote=null;
-    if(m){const n=lensWallPhoto(m),scan=lensScan(lRoom)||{},qs=scan.questionsAsked||LENS.questions;if(n){photos=momentPhotos(n).slice(0,1);details=[momentRoomsText(n),longDate(iso(new Date(n.at||Date.now())))]}
-      quote={t:"quote",words:displayText(m.quote,mode),by:""};
-      qs.forEach((q,k)=>{const a=lensWallSeen((m.answers||[])[k]);if(has(a))sects.push({t:"sect",label:q,text:displayText(a,mode)})})}
-    const lq=lensQuote(LENS),tail=lq?[{t:"box",text:"\u201c"+wallWords(lq.text)+"\u201d",by:lq.by}]:[];
-    const make=(S,q)=>({centered:true,display:true,onePage:true,capS:1.15,type:"report",acc:"individual",title:LENS.name||"Our lens",intro:LENS.description||"",details,photos,blocks:[...(quote?[quote]:[]),...S,...(q?tail:[])]});
-    // the sheet is always one page. When the reading runs long, each answer keeps its first sentence, then the last
-    // questions give way, so the photo and the child's words stay (December 21, 2026)
-    const first=t=>(String(t).match(/^[^.!?]+[.!?]+["\u201d')]*/)||[t])[0].trim();
-    const tries=[sects,sects.map(b=>Object.assign({},b,{text:first(b.text)}))];for(let k=sects.length-1;k>=1;k--)tries.push(tries[1].slice(0,k));tries.push([]);
-    if(!window.jspdf)await TREE_KIT.loadScript(TREE_KIT.LIB.jspdf,"jspdf").catch(()=>{});await loadPrintFonts();if(photos.length)await loadPhotos([make([])]);let d=make(tries[tries.length-1]);for(const S of tries){const c=make(S);if(lensPosterFits(c)){d=c;break}}
-    // the reading comes first. The inspiring quote goes in only when the sheet still has room for it, and is left off when
-    // it would crowd the reading (December 21, 2026)
-    if(tail.length){const withQ=make(d.blocks.filter(b=>b.t==="sect"),true);if(lensPosterFits(withQ))d=withQ}
+  if(kind==="lensposter"){const d=await lensPosterDoc(lRoom);if(!d){toast("This lens has no meaning or closer reading yet.");return true}
     await wallPoster([d],`Lens ${LENS.name} 11 by 17`);return true}
   if(kind==="threadkids"){const th=threads.get(t.dataset.id);if(!th)return true;const docs=threadKidDocs(th);if(!docs.length){toast("No photo observation with the children's words in this thread yet.");return true}const sz=t.dataset.size||"";if(sz==="poster"&&!word){await wallPoster(docs,`For the classroom ${th.name} 11 by 17`);return true}if(word||sz==="letter"){await out(docs,`For the classroom ${th.name}`);return true}await halfSheets(docs,`For the classroom ${th.name}`);return true}
   // the week's place sheet, from the server, one centred letter page

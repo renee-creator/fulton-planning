@@ -64,7 +64,8 @@ const forViewer = (kind, doc, director, office) => {
 // the three pantry records belong to Kitchen TREE (pantry.js) and reach a page only through /api/pantry/
 const DIRECTOR_SETTINGS = ['display', 'keeping', 'saves', 'readable', 'staffnotes', 'watch', 'backuppics', 'lulu', 'pantry', 'pantrylist', 'pantrytasks', 'learned'];
 // Moments of the month, settings/motm-YYYY-MM, hold each month's picks and photo checks, which any educator may change (December 20, 2026)
-const MOTM_ID = /^motm-\d{4}-\d{2}$/;
+// Moments of the month and Wall sections keep the team's choices in settings, so any educator may save them
+const MOTM_ID = /^(motm-\d{4}-\d{2}|wallsec-[a-z0-9-]{1,40})$/;
 const directorSetting = (kind, id) => kind === 'settings' && DIRECTOR_SETTINGS.includes(id);
 const DIRECTOR_FIELDS = ['feedback', 'feedbackBy', 'feedbackAt', 'reviewedAt', 'reviewedBy', 'byDirector'];
 // every box on the Individual and Classroom plans has writing before a plan is sent to the director, except Final remarks
