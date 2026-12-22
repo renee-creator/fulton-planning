@@ -61,13 +61,15 @@ test('the entry wall set and a classroom display print at their sizes', async t 
   const r = await s.p.evaluate(async () => { wsPlaceId = 'entry'; goView('wallsec'); await new Promise(r => setTimeout(r, 1200));
     const place = wsPlaces()[0], F = wsFillEntry(place, wsCfg('entry')); const kids = Object.values(F.out).filter(Boolean).map(x => x.c.id);
     await wsPrint(false); await wsPrint(true);
+    wsPlaceId = 'entry-b'; renderWallsec(); await new Promise(r => setTimeout(r, 400)); await wsPrint(true); const eb2 = window.__got.pop();
     wsPlaceId = 'room-west'; renderWallsec(); await new Promise(r => setTimeout(r, 400)); const rp = wsPlaces().find(p => p.id === 'room-west'), R = wsFillRoom(rp, wsCfg('room-west'));
     await wsPrint(false); await wsPrint(true);
-    return { kids, uniq: new Set(kids).size, plans: ['b1', 'b2', 'b3'].map(k => R.out[k] && R.out[k].id), cp: R.out.cp && R.out.cp.id, ev: rp.slots.filter(x => x.role === 'ev' && R.out[x.id]).map(x => x.g + ':' + R.out[x.id].key), got: window.__got.map(g => ({ name: g.name, b64: g.b64 })) }; });
+    return { kids, uniq: new Set(kids).size, plans: ['b1', 'b2', 'b3'].map(k => R.out[k] && R.out[k].id), cp: R.out.cp && R.out.cp.id, ev: rp.slots.filter(x => x.role === 'ev' && R.out[x.id]).map(x => x.g + ':' + R.out[x.id].key), eb2: eb2.b64, got: window.__got.map(g => ({ name: g.name, b64: g.b64 })) }; });
   assert.strictEqual(r.kids.length, 10, 'four single moments and six at child height'); assert.strictEqual(r.uniq, 10);
   const [el, eb, rl, rb] = r.got;
   const els = sizes(el.b64); assert.ok(els.length >= 14, 'heading, four singles, three Two per page, and the class sheets in halves'); assert.ok(els.every(x => x === '792x612'));
   assert.deepStrictEqual(sizes(eb.b64).filter(x => x === '792x1224').length, sizes(eb.b64).length); assert.ok(sizes(eb.b64).length >= 3, 'the class sheets, and the lens when it has a meaning');
+  assert.strictEqual(sizes(r.eb2).filter(x => x === '1224x792').length, 3, 'three landscape class sheets on the other entry layout');
   assert.strictEqual(r.cp, 'cp'); assert.deepStrictEqual(r.plans.slice().sort(), ['g1', 'g2', 'i1']);
   const g = rpIndex => r.ev.filter(x => x.startsWith(rpIndex + ':')).length; assert.ok(r.ev.some(x => /n:e0/.test(x)), 'a words only observation is evidence here');
   assert.strictEqual(r.ev.filter(x => /n:e\d/.test(x)).length, 3, 'the plan\'s own observations fill its holders');

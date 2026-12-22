@@ -3812,6 +3812,10 @@ function wsEntry(){const s=[{id:"head",k:"L",x:0,top:81.5,row:"Heading",role:"he
   [[-13,70],[13,70],[-13,58.5],[13,58.5]].forEach(([x,top],i)=>s.push({id:"s"+(i+1),k:"L",x,top,row:"Single moment "+(i+1),role:"kid"}));
   [-13,0,13].forEach((x,i)=>s.push({id:"cl"+(i+1),k:"P",x,top:47,row:"Class sheet "+(i+1),role:"class",i}));
   [-13,0,13].forEach((x,i)=>[-1,1].forEach((d,j)=>s.push({id:"t"+(i+1)+(j?"b":"a"),k:"H",x:x+d*2.75,top:27,row:"Two per page "+(i+1)+(j?", right":", left"),role:"kid",child:true,pair:i})));return s}
+// the entry wall with the class sheets turned sideways and stacked, the Lens beside them and four children at child height
+function wsEntryB(){const s=[{id:"head",k:"L",x:0,top:74.5,row:"Heading",role:"heading"},{id:"lens",k:"P",x:9.5,top:63,row:"The Lens",role:"lens"}];
+  [60,46,32].forEach((top,i)=>s.push({id:"cl"+(i+1),k:"Q",x:-7,top,row:"Class sheet "+(i+1),role:"class",i}));
+  [41,29.5].forEach((top,i)=>[-1,1].forEach((d,j)=>s.push({id:"t"+(i+1)+(j?"b":"a"),k:"H",x:9.5+d*2.75,top,row:"Two per page "+(i+1)+(j?", right":", left"),role:"kid",child:true,pair:i})));return s}
 function wsRoom(){const s=[{id:"cp",k:"Q",x:0,top:67,row:"Classroom plan",role:"cplan"}];
   [0,1,2].forEach(j=>{const x=(j-1)*21;s.push({id:"b"+(j+1),k:"C",x,top:53,row:"Clipboard "+(j+1),role:"plan",g:j});
     [[-4.75,37.5],[4.75,37.5],[-4.75,24],[4.75,24]].forEach(([dx,top],i)=>s.push({id:"e"+(j+1)+(i+1),k:"U",x:x+dx,top,row:"Evidence "+(j+1)+", "+(i+1),role:"ev",g:j}))});return s}
@@ -3823,7 +3827,8 @@ function wsPlaces(){const H=[["O2","Hallway, office door",wsDoor(1)],["O3","Hall
   const JOB={O1:["One project told in four parts, the first thing seen from the piazza.","project"],O3:["A school-wide project.","project"],O5:["Open, for a thread or studio documentation.","thread"],O7:["Open, for a thread or studio documentation.","thread"],
     K1:["The Lens opens the hallway.","lens"],K3:["Open since Farm to School moved to the piazza. A thread fits here.","thread"],K5:["A class's Project Wall, by the classroom doors.","project"],K8:["A class's thread, between the classroom doors.","thread"],K10:["A school-wide thread.","thread"]};
   const job=id=>JOB[id]||(/door/.test((H.find(h=>h[0]===id)||[])[1]||"")?["A door slide, one moment large, with two photos at child height.","slides"]:["",""]);
-  return [{id:"entry",name:"Entry wall",type:"entry",slots:wsEntry(),job:"We belong here. The Lens, every child on the class sheets, and single moments."},{id:"O1",name:"Hallway, above the lunch carts",type:"wall",slots:wsCarts(),job:job("O1")[0],prefer:job("O1")[1]},...H.map(([id,name,slots])=>({id,name,type:"wall",slots,job:job(id)[0],prefer:job(id)[1]})),
+  return [{id:"entry",name:"Entry wall, upright class sheets",type:"entry",slots:wsEntry(),job:"We belong here. The Lens, every child on the class sheets, and single moments."},
+    {id:"entry-b",name:"Entry wall, landscape class sheets",type:"entry",slots:wsEntryB(),job:"We belong here. The class sheets sideways and stacked, the Lens beside them, and four children at child height."},{id:"O1",name:"Hallway, above the lunch carts",type:"wall",slots:wsCarts(),job:job("O1")[0],prefer:job("O1")[1]},...H.map(([id,name,slots])=>({id,name,type:"wall",slots,job:job(id)[0],prefer:job(id)[1]})),
     ...CLASSROOMS.map(r=>({id:"room-"+r.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name:r+" classroom display",type:"room",room:r,slots:wsRoom(),job:"The week's Classroom plan, three plans on clipboards, and each plan's observations as evidence."}))]}
 // every lens the school keeps can fill a spot, each read with its own closer reading
 function wsLensRun(id,fn){const l=LENSES.find(x=>x.id===id);if(!l)return fn();const L0=LENS,i0=lensId;LENS=l;lensId=l.id;let r;try{r=fn()}catch(e){LENS=L0;lensId=i0;throw e}
@@ -3935,7 +3940,7 @@ async function wsJobs(place,c){const jobs=[],add=(s,blob,x)=>{if(blob)jobs.push(
     for(const s of place.slots){
       if(s.role==="heading"){const h=wsHeading(c);if(h)add(s,await makePdf([{centered:true,display:true,type:"report",acc:"story",pos:"top",lp:true,tsize:"l",title:h,details:[],photos:[],blocks:[]}],"",'quiet'))}
       else if(s.role==="lens"){const d=await wsLensRun(c.lens||wsYearLens(),()=>lensPosterDoc("All"));if(d)add(s,await wsCapture(()=>wallPoster([d],"sheet")))}
-      else if(s.role==="class"){const room=CLASSROOMS[s.i],ids=room?F.kids.filter(r=>r.c.classroom===room).map(r=>r.c.id):[];if(ids.length)add(s,await wsMotm(ym,ids,"poster",false),{row:room+" class sheet"})}
+      else if(s.role==="class"){const room=CLASSROOMS[s.i],ids=room?F.kids.filter(r=>r.c.classroom===room).map(r=>r.c.id):[];if(ids.length)add(s,await wsMotm(ym,ids,"poster",s.k==="Q"),{row:room+" class sheet"})}
       else if(s.k==="L"&&F.out[s.id])add(s,await wsMotm(ym,[F.out[s.id].c.id],"letter",true))}
     for(let i=0;i<3;i++){const ids=place.slots.filter(s=>s.pair===i).map(s=>F.out[s.id]).filter(Boolean).map(r=>r.c.id);if(ids.length)add({k:"L",row:"Two per page "+(i+1)},await wsMotm(ym,ids,"half",false))}}
   else{const F=wsFillRoom(place,c);for(const s of place.slots){const v=F.out[s.id];if(!v)continue;
@@ -5895,7 +5900,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="8dcfd7ccad47";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="5ea145720e04";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
