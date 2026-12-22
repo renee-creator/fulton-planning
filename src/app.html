@@ -3678,18 +3678,21 @@ document.addEventListener("change",e=>{if(view!=="wallsec")return;const t=e.targ
 /* ---------- Tour flyer ----------
    One sheet a touring family takes home (December 21, 2026). The food side is Food at Fulton Community School as Farm to
    School makes it. The school side has three photos with no face in them, how we see children, the answers families
-   wonder about, lines for a note written by hand, and the way to enroll with a code to scan. The director keeps the
+   wonder about, and the way to enroll with a code to scan. The director keeps the
    words and chooses the photos here, in settings/tourflyer. A photo is offered only when the check on this device found
    no face in it, and nothing prints before the director has chosen the three. */
 const TF_Q=[["ages","How old are the children?","Children join us from age 2 through age 5. A child who is still learning to use the toilet is welcome in diapers or pull-ups."],
   ["hours","What are the hours?","Mornings run from 8:30 am to 12:30 pm. The full day runs to 4:00 pm, Tuesday to Friday. Early care opens at 7:30 am, and after care runs to 5:00 pm."],
   ["food","What will my child eat?","We cook every snack and lunch from scratch in our school kitchen. Each week the children wash, prepare and taste fresh produce from local farms together."],
   ["who","How many children are with each educator?","We aim to keep one educator for every 8 children or fewer, well below the state ratio of one educator for every 12 children."],
+  ["do","What will my child do here?","Children follow their own questions through long projects in clay, paint, cooking and the garden. Our three acres are home to goats, chickens, rabbits and a tortoise."],
   ["day","How will I know about my child's day?","Educators photograph and write about what they notice. Each week you receive a class newsletter and photos from your child's week."],
+  ["year","How does the school year run?","The school year runs from the middle of August through the end of May, and we offer summer sessions."],
+  ["fam","How do families take part?","Families are part of our community. Each family gives 10 participation hours a year, at school or from home."],
   ["tuition","What is tuition?","Tuition follows the schedule you choose and includes lunch. Rates are on the Enroll page of our website. We accept 4Cs, RCCS and Sonoma Works, and we offer a scholarship to families who qualify."]];
-const TF_TEXT={top:"Thank you for visiting us",statement:"We see every child as competent, capable and a co-constructor of knowledge. What you saw today grows from that belief.",note:"Something we noticed about your child today",
+const TF_TEXT={top:"Fulton Community School & Farm",statement:"Thank you for visiting us. We see every child as competent, capable and a co-constructor of knowledge. What you saw today grows from that belief.",
   close:"We would love to welcome your family. We are enrolling now for the 2027 to 2028 school year. Scan the code to begin your enrollment form. If you are still wondering about anything, please call or write to us.",sign:"Renee Whitlock-Hemsouvanh, Director",contact:"707-523-8035  ·  Renee@childfamilycommunity.com  ·  fultoncommunityschool.com",link:"https://family.1core.com/re/#/parent-inquiry/91589EED-AF95-45F0-9EC9-0F9C20182DDF"};
-const TF_LABEL={top:"The line at the top",statement:"How we see children",note:"The label over the lines to write on",close:"The closing words",sign:"Who to reach",contact:"Telephone and email",link:"The link the code opens, such as the enrollment form"};
+const TF_LABEL={top:"The line at the top",statement:"How we see children",close:"The closing words",sign:"Who to reach",contact:"Telephone and email",link:"The link the code opens, such as the enrollment form"};
 for(const [k,,a] of TF_Q)TF_TEXT[k]=a;
 let tfData=null,tfSub=null,tfTimer=0,tfBusy={on:false,left:0,fail:false};
 function tfWatch(){if(!db||tfSub)return;tfSub=db.doc("settings/tourflyer").onSnapshot(snap=>{if(tfTimer)return;tfData=snap.exists?(snap.data()||{}):{};if(view==="tourflyer"&&!tfBusy.on&&!(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.tf))renderTourflyer()},()=>{})}
@@ -3716,10 +3719,9 @@ async function tourSchoolDoc(){const ns=tfPicks().map(id=>notices.get(id)).filte
   {const r=foodPhotoRow(ns,165);if(r){r.items.forEach(x=>x.cap="");blocks.push(r)}}
   if(tfVal("statement"))blocks.push(dLead("",tfVal("statement")));
   const qa=TF_Q.map(([k,q])=>[q,tfVal(k)]).filter(x=>x[1]);if(qa.length){blocks.push({t:"minor",text:"What families often wonder"});for(const [q,a] of qa)blocks.push({t:"qa",q,a})}
-  if(tfVal("note"))blocks.push({t:"writein",label:tfVal("note"),n:2});
   const link=tfVal("link"),qr=await tfQr(link);let close=tfVal("close");if(!qr)close=close.replace(/\s*Scan the code[^.]*\./,"");
   if(close)blocks.push({t:"step",text:close,by:[tfVal("sign"),tfVal("contact")].filter(Boolean),qr,link});
-  return {display:true,type:"report",acc:"smallgroup",onePage:true,title:tfVal("top")||"Fulton Community School & Farm",meta:[["Fulton Community School & Farm","1225 Fulton Road, Santa Rosa  ·  License 493009877"]],blocks}}
+  return {display:true,type:"report",acc:"classroom",onePage:true,title:tfVal("top")||"Fulton Community School & Farm",meta:[["A Reggio-inspired, nature-based early childhood program","1225 Fulton Road, Santa Rosa  ·  License 493009877"]],blocks}}
 function renderTourflyer(){const m=$("#main");if(!m)return;tfWatch();const c=tfCfg(),dir=isDirector(),pool=tfPool(),clear=tfClear(),unk=pool.filter(n=>tfFace(n)==null).length,picks=tfPicks(),saved=c.picks.length>0;
   motmYearMonths(mNow()).slice(-5).forEach(motmWatch);if(dir&&unk&&!tfBusy.on&&!tfBusy.fail)setTimeout(tfCheck,0);
   const ta=(k,rows)=>`<label class="fld-label" style="display:grid;gap:4px;min-width:0">${esc(TF_LABEL[k]||(TF_Q.find(x=>x[0]===k)||[])[1]||k)}<textarea data-tf="${k}" rows="${rows}" ${dir?"":"disabled"} style="width:100%">${esc(tfVal(k))}</textarea></label>`;
@@ -3735,7 +3737,7 @@ function renderTourflyer(){const m=$("#main");if(!m)return;tfWatch();const c=tfC
       <div class="kmgrid" style="margin-top:8px">${clear.slice(0,60).map(n=>`<button type="button" class="kmph" data-tfpick="${esc(n.id)}" ${picks.includes(n.id)?'style="outline:3px solid var(--moss)"':""}><img src="${esc(photoThumb(n))}" alt="" loading="lazy"><span>${esc(shortDate(n.at).replace(/, \d{4}$/,""))}</span></button>`).join("")}</div></details>`:""}
     ${dir&&(empty.length||noLink||noContact)?`<div class="cnt" style="margin-top:12px"><b>Still to fill in.</b> ${esc([...empty.map(q=>"“"+q+"”"),noContact?"the telephone and email":"",noLink?"the link for the code to scan":""].filter(Boolean).join(", "))}. A question with no answer stays off the flyer.</div>`:""}
     <details style="margin-top:12px" ${dir&&(empty.length||noLink||noContact)?"open":""}><summary><b>The words</b></summary>
-      <div style="display:grid;gap:10px;margin-top:8px">${ta("top",1)}${ta("statement",2)}${TF_Q.map(([k])=>ta(k,2)).join("")}${ta("note",1)}${ta("close",3)}${ta("sign",1)}${ta("contact",1)}${ta("link",1)}</div></details></section>`}
+      <div style="display:grid;gap:10px;margin-top:8px">${ta("top",1)}${ta("statement",2)}${TF_Q.map(([k])=>ta(k,2)).join("")}${ta("close",3)}${ta("sign",1)}${ta("contact",1)}${ta("link",1)}</div></details></section>`}
 document.addEventListener("click",e=>{if(view!=="tourflyer"||!isDirector())return;const t=e.target.closest("[data-tfuse],[data-tfpick]");if(!t)return;const c=tfCfg();
   if(t.dataset.tfuse){c.picks=tfPicks();tfSave();renderTourflyer();return}
   const id=t.dataset.tfpick,cur=tfPicks();if(cur.includes(id))return;c.picks=[...cur.slice(1),id].slice(-3);tfSave();renderTourflyer()});
@@ -16349,7 +16351,7 @@ async function printsClick(t){
   if(kind==="farmweek"){const d=farmWallWeek(t.dataset.id);if(!d){toast("The kitchen's order for this week has not arrived yet.");return true}await out([d],`Our food this week ${t.dataset.id}`);return true}
   if(kind==="drdprep"){const ds=drdpReportDocs(t.dataset.id);if(!ds.length){toast("No class has children on the roster.");return true}await out(ds,`DRDP evidence ${t.dataset.id==="All"?"all classes":t.dataset.id}`);return true}
   if(kind==="fimpact"){await out([impactDoc(t.dataset.id)],`Farm to School impact ${periodName(t.dataset.id)}`);return true}
-  if(kind==="ftour"){if(!tfCfg().picks.length){toast("Choose the photos on the Tour flyer page first.");goView("tourflyer");return true}await out([tourDoc(),await tourSchoolDoc()],"Tour flyer, Fulton Community School");return true}
+  if(kind==="ftour"){if(!tfCfg().picks.length){toast("Choose the photos on the Tour flyer page first.");goView("tourflyer");return true}await out([Object.assign(tourDoc(),{acc:"classroom"}),await tourSchoolDoc()],"Tour flyer, Fulton Community School");return true}
   if(kind==="fthanks"){const keys=t.dataset.pick?[...thanksPick]:null;if(keys&&!keys.length){toast("Tick one or more first.");return true}const ds=thanksDocs(t.dataset.id,keys);if(!ds.length){toast("No farm is in the orders or bins for that quarter yet.");return true}if(!word){await thanksPdf(t.dataset.id,keys);return true}await out(ds,`Farm thank-you cards ${periodName(t.dataset.id)}`);return true}
   if(kind==="frecipe"){if(!libData)await loadLibrary();const d=recipeDoc(t.dataset.id);if(!d){toast("Write the recipe on the Kitchen page first.");return true}await out([d],`Recipe ${MENU_MONTH(t.dataset.id)}`);return true}
   if(kind==="aboutme"){const c=children.get(t.dataset.id);if(!c||!c.aboutMe){toast("The family has not made the book yet.");return true}

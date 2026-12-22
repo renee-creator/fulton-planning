@@ -1362,7 +1362,7 @@ GitHub runs TREE's tests by itself and emails the owner when a run fails. It hol
 
 ## Tour flyer (December 21, 2026)
 
-Documentation has a Tour flyer page. It makes one sheet a family takes home from a tour. One side is Food at Fulton Community School as Farm to School makes it. The other side is about the school. It has three photos, how we see children, the answers families often wonder about, lines for a note written by hand, and a closing box with who to reach and a code to scan that opens the enrollment form.
+Documentation has a Tour flyer page. It makes one sheet a family takes home from a tour. One side is Food at Fulton Community School as Farm to School makes it. The other side is about the school. It has three photos, how we see children, the answers families often wonder about, and a closing box with who to reach and a code to scan that opens the enrollment form.
 
 - **No faces.** The page offers a photo only when the check on this device found no face in it, from the last 120 days. The check is the same one Moments of the month uses and costs nothing. Nothing prints before the director has chosen the three photos, so she looks at each one first.
 - **Her words.** Every line is a box under The words. A question with no answer stays off the flyer. With no link, the code and the line about scanning stay off.

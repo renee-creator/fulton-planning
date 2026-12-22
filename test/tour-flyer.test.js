@@ -34,8 +34,8 @@ test('the tour flyer offers photos with no face, waits for the director and prin
   assert.deepStrictEqual(r.after, ['n3', 'n2', 'n0'], 'a new photo takes the place of the first');
   assert.deepStrictEqual(r.photos, ['n3', 'n2', 'n0']);
   assert.ok(r.qr > 20, 'the code to scan is drawn'); assert.strictEqual(r.by[0], 'Renee Whitlock-Hemsouvanh, Director');
-  assert.strictEqual(r.qa, 6); assert.ok(!/[()\u2014:]/.test(r.text.replace(/\d:\d\d/g, '')), 'no parentheses, long dashes or colons in the words');
-  assert.strictEqual(r.qa2, 5, 'a question with no answer stays off'); assert.ok(!/Scan the code/.test(r.close2) && !r.qr2, 'no code, no line about scanning');
+  assert.strictEqual(r.qa, 9); assert.ok(!/[()\u2014:]/.test(r.text.replace(/\d:\d\d/g, '')), 'no parentheses, long dashes or colons in the words');
+  assert.strictEqual(r.qa2, 8, 'a question with no answer stays off'); assert.ok(!/Scan the code/.test(r.close2) && !r.qr2, 'no code, no line about scanning');
   assert.strictEqual(r.pages, 2, 'one page a side'); assert.ok(r.one);
   assert.deepStrictEqual(s.errors, []);
 });
