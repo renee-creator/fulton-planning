@@ -1939,7 +1939,7 @@ const SCHOOL_NAME = 'When you write in your own words, call the school we and ou
 // the careful lane uses Sonnet to save cost (November 16, 2026), with no end date since November 17. The director
 // moves it back to the careful models by setting CAREFUL_USE_OPUS to yes on Render.
 const CAREFUL_SAVING = !/^(yes|on|true|1)$/i.test(String(process.env.CAREFUL_USE_OPUS || '').trim());
-const SAVING_MODELS = ['claude-sonnet-5-5', 'claude-sonnet-4-6'];
+const SAVING_MODELS = ['claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-sonnet-4-6'];
 async function askClaude(content, careful, extra) {
   // the careful lane uses Sonnet to save cost until the director chooses otherwise on Render
   const saving = careful && CAREFUL_SAVING;
