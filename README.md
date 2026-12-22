@@ -1359,3 +1359,13 @@ GitHub runs TREE's tests by itself and emails the owner when a run fails. It hol
 - December 19, 2026. The Family page's data now waits for the educator records after TREE starts, as the Family Handbook and the enrollment pages already did. Before, a family who opened the page in the first moments after a restart could see an empty questionnaire, checklist and packing list, since that wording lives in the educator records. The wording test found it, failing about half the time.
 
 - Dec 19, 2026. The GitHub test run now installs a browser first, so all key tests run there (before, 9 that open TREE pages were skipped), and the run fails if any key test is skipped. The nightly full run on GitHub was removed, since the TREE program watch runs the full set each morning. The owner approved this change. Nothing in TREE itself changed.
+
+## Tour flyer (December 21, 2026)
+
+Documentation has a Tour flyer page. It makes one sheet a family takes home from a tour. One side is Food at Fulton Community School as Farm to School makes it. The other side is about the school. It has three photos, how we see children, the answers families often wonder about, lines for a note written by hand, and a closing box with who to reach and a code to scan that opens the enrollment form.
+
+- **No faces.** The page offers a photo only when the check on this device found no face in it, from the last 120 days. The check is the same one Moments of the month uses and costs nothing. Nothing prints before the director has chosen the three photos, so she looks at each one first.
+- **Her words.** Every line is a box under The words. A question with no answer stays off the flyer. With no link, the code and the line about scanning stay off.
+- **Where the facts came from.** The first words were checked against the school website and the 2026 Family Handbook on December 21, 2026.
+- **Printing.** Print the tour flyer, two sides, on the page. The Farm to School button prints the same two sides and sends the director to the page first when no photos are chosen.
+- Kept in settings/tourflyer, which only the director changes. The code is drawn by vendor/qrcode.js.
