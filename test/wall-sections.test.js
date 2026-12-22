@@ -14,7 +14,7 @@ test('a hallway section fills from a thread, keeps child height to photos, excha
   const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
   const ph = await jpg(600, 800), day = 864e5, now = Date.now();
   const fx = await start({ more: put => {
-    put('threads/t1.json', { id: 't1', name: 'Creek walks', classroom: 'South', createdAt: 1, updatedAt: 1 });
+    put('threads/t1.json', { id: 't1', name: 'Creek walks', question: 'What stories does the creek hold for us?', classroom: 'South', createdAt: 1, updatedAt: 1 });
     for (let i = 0; i < 20; i++) put(`notices/n${i}.json`, Object.assign({ id: 'n' + i, at: now - (30 - i) * day, classroom: 'South', by: 'Ann', threadId: 't1', children: [], noticed: `Moment ${i} at the creek.\nAva - "I see a duck ${i}"` }, i % 5 === 4 ? {} : { photo: { data: ph, w: 600, h: 800 } }, i === 2 ? { sample: true } : {}));
   } });
   const b = await chromium.launch();
@@ -28,9 +28,10 @@ test('a hallway section fills from a thread, keeps child height to photos, excha
     const after = wsFillWall(place, wsCfg('O3')).out.t1.key;
     await wsPrint(false); await wsPrint(true);
     wsPlaceId = 'K1'; renderWallsec(); const k1 = wsCfg('K1').src; wsPlaceId = 'O3'; renderWallsec();
-    return { job: place.job, lensSrc: wsSources().filter(x => x[0].startsWith('lens:')).length, k1, n: place.slots.length, src: c.src, kidsOk: kids.every(i => i && i.childOk), dup: all.length !== new Set(all).size, filled: all.length, before, want, after, title: document.querySelector('#main h2').textContent, got: window.__got }; });
+    const cen = wsFillWall(place, wsCfg('O3')).out.p, cdoc = await wsItemDoc(cen, place.slots.find(x => x.id === 'p'));
+    return { cen: cen.key, intro: cdoc.intro, cphoto: cdoc.photos.length, cmoment: cen.moment, job: place.job, lensSrc: wsSources().filter(x => x[0].startsWith('lens:')).length, k1, n: place.slots.length, src: c.src, keys: all, kidsOk: kids.every(i => i && i.childOk), dup: all.length !== new Set(all).size, filled: all.length, before, want, after, title: document.querySelector('#main h2').textContent, got: window.__got }; });
   assert.strictEqual(r.title, 'Wall sections'); assert.match(r.job, /school-wide project/i); assert.ok(r.lensSrc >= 1 && r.k1 && r.k1.startsWith('lens:'), 'every lens is a source and the lens opens the hallway'); assert.strictEqual(r.n, 14); assert.strictEqual(r.src, 'thread:t1');
-  assert.strictEqual(r.filled, 14); assert.ok(r.kidsOk, 'child height holders carry photos of children'); assert.ok(!r.dup, 'no moment twice');
+  assert.strictEqual(r.filled, 14); assert.strictEqual(r.cen, 'tc:t1', 'the centerpiece is the thread\'s own'); assert.match(r.intro, /What stories does the creek hold/); assert.strictEqual(r.cphoto, 1); assert.ok(!r.keys.includes('n:' + r.cmoment), 'its moment is not repeated'); assert.ok(r.kidsOk, 'child height holders carry photos of children'); assert.ok(!r.dup, 'no moment twice');
   assert.notStrictEqual(r.before, r.want); assert.strictEqual(r.after, r.want, 'the exchange holds');
   const [letter, big] = r.got; assert.match(letter.name, /Wall section Hallway, office door to adult bathroom on letter paper\.pdf/); assert.match(big.name, /11 by 17 sheets\.pdf/);
   const ls = sizes(letter.b64); assert.strictEqual(ls.filter(x => x === '792x612').length, 10, 'eight landscape letter and the two halves of the 11 by 17'); assert.strictEqual(ls.filter(x => x === '612x792').length, 5, 'five upright letter');

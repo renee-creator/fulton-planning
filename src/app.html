@@ -3475,9 +3475,11 @@ function wsSources(){const o=[];threadLiveList().slice().sort((a,b)=>String(a.na
   [...projects.values()].filter(x=>x&&!x.deleted&&x.wall&&(x.wall.sheets||[]).some(s=>s.include)).forEach(x=>o.push(["project:"+x.id,"Project Wall, "+(x.name||"untitled")]));
   o.push(["slides:all","Slides"]);return o}
 function wsObsItem(n,more){return Object.assign({key:"n:"+n.id,at:n.at||0,photo:!!(n.photo&&n.photo.w),childOk:!!(n.photo&&n.photo.w)&&!isSample(n),thumb:n.photo?photoThumb(n):"",label:firstLine(momentTitle(n)||n.noticed||"Observation",60)},more||{})}
-function wsPool(src,from,to){if(!src)return [];const i=String(src).indexOf(":"),t=String(src).slice(0,i),id=String(src).slice(i+1);
+function wsPool(src,from,to,c){if(!src)return [];const i=String(src).indexOf(":"),t=String(src).slice(0,i),id=String(src).slice(i+1);
   const a=from?parseIso(from).getTime():0,b=to?parseIso(addDays(to,1)).getTime():Infinity,inR=x=>(x||0)>=a&&(x||0)<b;
-  if(t==="thread"){const seen=new Set();return threadNotices(threads.get(id)).filter(n=>n&&!n.deleted&&!inqHolds(n.id)&&inR(n.at)).sort((x,y)=>(x.at||0)-(y.at||0)).filter(n=>{const g=n.group||n.id;if(seen.has(g))return false;seen.add(g);return true}).map(n=>wsObsItem(n))}
+  if(t==="thread"){const th=threads.get(id),seen=new Set(),cm=th?wsThreadCenter(th,Object.assign({},c,{from,to})):null,cd=th?threadCenterDoc(th,cm):null;
+    if(cm)seen.add(cm.group||cm.id);
+    return [...(cd?[{key:"tc:"+id,at:-1,photo:!!cm,childOk:false,thumb:cm?photoThumb(cm):"",label:"Centerpiece, "+(th.name||"the thread"),open:true,center:true,moment:cm?cm.id:""}]:[]),...threadNotices(th).filter(n=>n&&!n.deleted&&!inqHolds(n.id)&&inR(n.at)).sort((x,y)=>(x.at||0)-(y.at||0)).filter(n=>{const g=n.group||n.id;if(seen.has(g))return false;seen.add(g);return true}).map(n=>wsObsItem(n))]}
   if(t==="lens"){const [lid,room]=id.split("|");return wsLensRun(lid,()=>{const sc=lensScan(room)||{},out=[{key:"lens:"+id,at:0,photo:true,childOk:false,thumb:"",label:"The Lens, "+LENS.name,lens:true}],seen=new Set();
     (sc.moments||[]).forEach(m=>{const n=notices.get(m.planId);if(n&&!n.deleted&&!seen.has(n.id)&&!inqHolds(n.id)){seen.add(n.id);out.push(wsObsItem(n))}});return out})}
   if(t==="project"){const x=projects.get(id);if(!x)return [];const on=!!wallOpeningDoc(x),op=wsOpening(x);
@@ -3487,11 +3489,25 @@ function wsPool(src,from,to){if(!src)return [];const i=String(src).indexOf(":"),
       ...wallDocs(x).map((d,k)=>({key:"w:"+k+":"+id,at:k,photo:!!(d.photos||[]).length,childOk:!!(d.photos||[]).length,thumb:((d.photos||[])[0]||{}).src||"",label:d.title||"Wall sheet"})).slice(on?1:0)]}
   if(t==="slides")return [...slides.values()].filter(s=>s&&!s.deleted&&!slideBare(s)&&inR(s.at)).sort((x,y)=>(x.at||0)-(y.at||0)).map(s=>{const n=notices.get(slidePhotos(s)[0]);return {key:"s:"+s.id,at:s.at||0,photo:!!n,childOk:!!n&&!isSample(n),thumb:n?photoThumb(n):"",label:s.title||"Slide"}});
   return []}
+// a thread's centerpiece, in the shape of the Lens sheet. The thread's name, the question we are following, one moment
+// with its photo and the children's own words, and the team's latest Where it is now. All of it is already in the thread.
+function wsThreadMoments(th,from,to){const a=from?parseIso(from).getTime():0,b=to?parseIso(addDays(to,1)).getTime():Infinity;
+  return threadNotices(th).filter(n=>n&&!n.deleted&&n.photo&&n.photo.w&&!isSample(n)&&!inqHolds(n.id)&&(n.at||0)>=a&&(n.at||0)<b).sort((x,y)=>(y.at||0)-(x.at||0))}
+function wsThreadCenter(th,c){const ms=wsThreadMoments(th,c&&c.from,c&&c.to);const words=n=>childLines(n.noticed,true).filter(childsWords).length;
+  return ms.find(n=>n.id===(c&&c.center))||ms.find(words)||ms[0]||null}
+function threadCenterDoc(th,n){if(!th)return null;const mode=PRINT.names,blocks=[];let photos=[],details=[th.classroom?th.classroom+" class":"All classes"];
+  if(n){photos=momentPhotos(n).slice(0,1);details=[momentRoomsText(n)||details[0],longDate(iso(new Date(n.at||Date.now())))];const all=String(n.noticed||"");
+    const qs=uniqLines(childLines(n.noticed,true).filter(childsWords)).slice(0,2);
+    if(qs.length)qs.forEach(q=>blocks.push({t:"quote",words:displayText(q.words,mode,all),by:credit(q.name,mode)}));
+    else blocks.push({t:"para",text:displayText(firstLine(momentBody(n)||n.noticed,220),mode,all)})}
+  const lr=threadLastRemarks(th);if(lr&&has(lr.text))blocks.push({t:"sect",label:"Where it is now",text:displayText(sentFit(lr.text,320),mode)});
+  if(!has(th.question)&&!blocks.length)return null;
+  return {centered:true,display:true,onePage:true,capS:1.15,type:"report",acc:"story",title:displayText(th.name||"A thread",mode),intro:has(th.question)?displayText(th.question,mode):"",details,photos,blocks}}
 const wsOpening=x=>x&&x.wall?wallOpeningDoc(Object.assign({},x,{wall:Object.assign({},x.wall,{opening:true})})):null;
 const wsOrder=slots=>[...slots.filter(s=>s.lead),...slots.filter(s=>!s.lead&&!s.child).sort((a,b)=>b.top-a.top||a.x-b.x),...slots.filter(s=>s.child).sort((a,b)=>b.top-a.top||a.x-b.x)];
 // TREE's own picks, in date order. Child height holders take only photos of children, never written work or words alone,
 // and the adult rows leave enough of those photos for them. A choice made on the page comes first.
-function wsFillWall(place,c){const pool=[],seen=new Set();for(const s of [c.src,c.src2])for(const it of wsPool(s,c.from,c.to))if(!seen.has(it.key)){seen.add(it.key);pool.push(it)}
+function wsFillWall(place,c){const pool=[],seen=new Set();for(const s of [c.src,c.src2])for(const it of wsPool(s,c.from,c.to,c))if(!seen.has(it.key)){seen.add(it.key);pool.push(it)}
   const by=new Map(pool.map(i=>[i.key,i])),out={},used=new Set();
   for(const s of place.slots){const p=c.picks[s.id];if(p==="empty")out[s.id]=null;else if(p&&by.has(p)&&!used.has(p)&&(!s.child||by.get(p).childOk)&&(s.lead||!by.get(p).open)){out[s.id]=by.get(p);used.add(p)}}
   const free=()=>pool.filter(i=>!used.has(i.key)),take=(s,it)=>{out[s.id]=it||null;if(it)used.add(it.key)};
@@ -3535,6 +3551,7 @@ async function wsItemDoc(it,slot){const k=it.key;let d=null;
   if(k.startsWith("lens:")){const [lid,room]=k.slice(5).split("|");return await wsLensRun(lid,()=>lensPosterDoc(room||"All"))}
   if(k.startsWith("n:")){const n=notices.get(k.slice(2));if(!n)return null;d=slot.role==="ev"||(!slot.child&&!slot.lead)?momentDoc(n):threadKidDoc(n,"")}
   else if(k.startsWith("w:open:"))d=wsOpening(projects.get(k.slice(7)));
+  else if(k.startsWith("tc:")){const th=threads.get(k.slice(3));d=threadCenterDoc(th,it.moment?notices.get(it.moment):null)}
   else if(k.startsWith("w:")){const j=k.indexOf(":",2);d=wallDocs(projects.get(k.slice(j+1))||{})[+k.slice(2,j)]}
   else if(k.startsWith("s:")){const s=slides.get(k.slice(2));d=s?slideDoc(s):null}
   if(!d)return null;const land=slot.k==="L"||slot.k==="Q",ph=(d.photos||[]).length;
@@ -3589,7 +3606,10 @@ function renderWallsec(){const m=$("#main");if(!m)return;const places=wsPlaces()
       +fld("From",`<input type="date" data-ws="from" value="${esc(c.from)}">`)+fld("To",`<input type="date" data-ws="to" value="${esc(c.to)}">`);
     const work=place.slots.filter(s=>!s.child&&F.out[s.id]&&F.out[s.id].photo&&!F.out[s.id].childOk&&!F.out[s.id].lens).length;if(work)notes.push(`${work===1?"One photo in the adult rows shows":`${work} photos in the adult rows show`} written work.`);
     if(place.slots.some(s=>s.child))notes.push("Child height holders take photos only.");
-    if(open){const list=F.pool.filter(i=>!F.used.has(i.key)&&(!open.child||i.childOk)&&(!i.lens||open.k==="P")&&(!i.open||open.lead)).slice(0,36);
+    const cen=open&&F.out[open.id]&&F.out[open.id].center?F.out[open.id]:null;
+    if(cen){const th=threads.get(cen.key.slice(3)),ms=wsThreadMoments(th,c.from,c.to).filter(n=>n.id!==cen.moment).slice(0,24);
+      tray=`<div class="cnt" style="margin-top:8px">The centerpiece carries the thread's name, the question we are following, one moment and Where it is now. Choose the moment it shows.</div>`+(ms.length?grid(ms.map(n=>pickBtn("tcm:"+n.id,photoThumb(n),firstLine(momentTitle(n)||n.noticed||"",60),shortDate(n.at))).join("")):"")+acts}
+    else if(open){const list=F.pool.filter(i=>!F.used.has(i.key)&&(!open.child||i.childOk)&&(!i.lens||open.k==="P")&&(!i.open||open.lead)).slice(0,36);
       tray=(list.length?grid(list.map(i=>pickBtn(i.key,i.thumb,i.label,i.at>1e9?shortDate(i.at):"")).join("")):`<div class="cnt" style="margin-top:8px">Nothing else from ${c.src2?"these sources":"this source"} fits this holder${open.child?", since child height holders take photos of children only":""}. Widen the dates or add a second source.</div>`)+acts}}
   else if(place.type==="entry"){const t=new Date(),months=[];for(let i=0;i<13;i++)months.push(motmYm(new Date(t.getFullYear(),t.getMonth()-i,1)));if(!c.month)c.month=motmDefault();if(!LENSES.some(l=>l.id===c.lens))c.lens=wsYearLens();
     motmWatch(c.month);motmYearMonths(c.month).forEach(motmWatch);F=wsFillEntry(place,c);
@@ -3632,7 +3652,7 @@ function renderWallsec(){const m=$("#main");if(!m)return;const places=wsPlaces()
 document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset]");if(!t)return;
   if(t.dataset.wsslot!=null){wsOpen=wsOpen===t.dataset.wsslot?"":t.dataset.wsslot;renderWallsec();return}
   const c=wsCfg(wsPlaceId);
-  if(t.dataset.wspick!=null){if(VIEW_AS||!wsOpen)return;const v=t.dataset.wspick;if(v)c.picks[wsOpen]=v;else delete c.picks[wsOpen];wsSave(wsPlaceId);renderWallsec();return}
+  if(t.dataset.wspick!=null){if(VIEW_AS||!wsOpen)return;const v=t.dataset.wspick;if(v.startsWith("tcm:"))c.center=v.slice(4);else if(v)c.picks[wsOpen]=v;else{delete c.picks[wsOpen];delete c.center}wsSave(wsPlaceId);renderWallsec();return}
   if(t.dataset.wsreset!=null){if(VIEW_AS)return;c.picks={};wsOpen="";wsSave(wsPlaceId);renderWallsec();return}
   if(t.dataset.wsprint!=null)wsPrint(t.dataset.wsprint==="big").catch(er=>{console.warn(er);wsBusy="";toast("The set could not be made. Try again.");if(view==="wallsec")renderWallsec()})});
 document.addEventListener("change",e=>{if(view!=="wallsec")return;const t=e.target,k=t.dataset&&t.dataset.ws;if(!k)return;
