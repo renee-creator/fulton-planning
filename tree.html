@@ -3915,7 +3915,10 @@ function wsFillRoom(place,c){const weeks=wsRoomWeeks(place.room),week=weeks.incl
 // the sheet for a holder, from the print the source already has, turned upright or sideways to suit the holder
 async function wsItemDoc(it,slot){const k=it.key;let d=null;
   if(k.startsWith("lens:")){const [lid,room]=k.slice(5).split("|");return await wsLensRun(lid,()=>lensPosterDoc(room||"All"))}
-  if(k.startsWith("n:")){const n=notices.get(k.slice(2));if(!n)return null;d=slot.role==="ev"||(!slot.child&&!slot.lead)?momentDoc(n):threadKidDoc(n,"")}
+  if(k.startsWith("n:")){const n=notices.get(k.slice(2));if(!n)return null;d=slot.role==="ev"||(!slot.child&&!slot.lead)?momentDoc(n):threadKidDoc(n,"");
+    // an observation with no heading of its own prints without a title here. Its first words, cut short, read as a
+    // broken headline over the same words below (December 21, 2026)
+    if(slot.role!=="ev"&&!has(momentHeading(n)))d=Object.assign({},d,{title:""})}
   else if(k.startsWith("w:open:"))d=wsOpening(projects.get(k.slice(7)));
   else if(k.startsWith("tc:")){const th=threads.get(k.slice(3));d=threadCenterDoc(th,it.moment?notices.get(it.moment):null)}
   else if(k.startsWith("w:")){const j=k.indexOf(":",2);d=wallDocs(projects.get(k.slice(j+1))||{})[+k.slice(2,j)]}
@@ -5892,7 +5895,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="95b9f22618aa";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="8dcfd7ccad47";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
