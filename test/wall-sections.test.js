@@ -27,8 +27,9 @@ test('a hallway section fills from a thread, keeps child height to photos, excha
     document.querySelector('[data-wsslot="t1"]').click(); const before = F.out.t1.key; const btn = document.querySelector('[data-wspick^="n:"]'); const want = btn.dataset.wspick; btn.click();
     const after = wsFillWall(place, wsCfg('O3')).out.t1.key;
     await wsPrint(false); await wsPrint(true);
-    return { n: place.slots.length, src: c.src, kidsOk: kids.every(i => i && i.childOk), dup: all.length !== new Set(all).size, filled: all.length, before, want, after, title: document.querySelector('#main h2').textContent, got: window.__got }; });
-  assert.strictEqual(r.title, 'Wall sections'); assert.strictEqual(r.n, 14); assert.strictEqual(r.src, 'thread:t1');
+    wsPlaceId = 'K1'; renderWallsec(); const k1 = wsCfg('K1').src; wsPlaceId = 'O3'; renderWallsec();
+    return { job: place.job, lensSrc: wsSources().filter(x => x[0].startsWith('lens:')).length, k1, n: place.slots.length, src: c.src, kidsOk: kids.every(i => i && i.childOk), dup: all.length !== new Set(all).size, filled: all.length, before, want, after, title: document.querySelector('#main h2').textContent, got: window.__got }; });
+  assert.strictEqual(r.title, 'Wall sections'); assert.match(r.job, /school-wide project/i); assert.ok(r.lensSrc >= 1 && r.k1 && r.k1.startsWith('lens:'), 'every lens is a source and the lens opens the hallway'); assert.strictEqual(r.n, 14); assert.strictEqual(r.src, 'thread:t1');
   assert.strictEqual(r.filled, 14); assert.ok(r.kidsOk, 'child height holders carry photos of children'); assert.ok(!r.dup, 'no moment twice');
   assert.notStrictEqual(r.before, r.want); assert.strictEqual(r.after, r.want, 'the exchange holds');
   const [letter, big] = r.got; assert.match(letter.name, /Wall section Hallway, office door to adult bathroom on letter paper\.pdf/); assert.match(big.name, /11 by 17 sheets\.pdf/);
