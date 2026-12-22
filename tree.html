@@ -4049,8 +4049,7 @@ document.addEventListener("change",e=>{if(view!=="wallsec")return;const t=e.targ
    no face in it, and nothing prints before the director has chosen the three. */
 const TF_Q=[["ages","How old are the children?","Children join us from age 2 through age 5. A child who is still learning to use the toilet is welcome in diapers or pull-ups."],
   ["hours","What are the hours?","Mornings run from 8:30 am to 12:30 pm. The full day runs to 4:00 pm, Tuesday to Friday. Early care opens at 7:30 am, and after care runs to 5:00 pm."],
-  ["food","What will my child eat?","We cook every snack and lunch from scratch in our school kitchen. Each week the children wash, prepare and taste fresh produce from local farms together."],
-  ["who","How many children are with each educator?","We aim to keep one educator for every 8 children or fewer, well below the state ratio of one educator for every 12 children."],
+  ["who","How many children are with each educator?","We keep about one educator for every 6 children. The state allows one for every 12."],
   ["do","What will my child do here?","Children follow their own questions through long projects in clay, paint, cooking and the garden. Our three acres are home to goats, chickens, rabbits and a tortoise."],
   ["day","How will I know about my child's day?","Educators photograph and write about what they notice. Each week you receive a class newsletter and photos from your child's week."],
   ["year","How does the school year run?","The school year runs from the middle of August through the end of May, and we offer summer sessions."],
@@ -4058,7 +4057,10 @@ const TF_Q=[["ages","How old are the children?","Children join us from age 2 thr
   ["tuition","What is tuition?","Tuition follows the schedule you choose and includes lunch. Rates are on the Enroll page of our website. We accept 4Cs, RCCS and Sonoma Works, and we offer a scholarship to families who qualify."]];
 const TF_TEXT={top:"Fulton Community School & Farm",statement:"Thank you for visiting us. We see every child as competent, capable and a co-constructor of knowledge. What you saw today grows from that belief.",
   close:"We would love to welcome your family. We are enrolling now for the 2027 to 2028 school year. Scan the code to begin your enrollment form. If you are still wondering about anything, please call or write to us.",sign:"Renee Whitlock-Hemsouvanh, Director",contact:"707-523-8035  ·  Renee@childfamilycommunity.com  ·  fultoncommunityschool.com",link:"https://family.1core.com/re/#/parent-inquiry/91589EED-AF95-45F0-9EC9-0F9C20182DDF"};
-const TF_LABEL={top:"The line at the top",statement:"How we see children",close:"The closing words",sign:"Who to reach",contact:"Telephone and email",link:"The link the code opens, such as the enrollment form"};
+// the four short facts across the flyer, a few large words and what they mean, with a bar between them
+Object.assign(TF_TEXT,{f1:"2 to 5 | years of age",f2:"About 1 to 6 | educators to children",f3:"3 acres | of gardens, animals and open yard",f4:"Every meal | cooked from scratch here"});
+const tfFacts=()=>["f1","f2","f3","f4"].map(k=>tfVal(k).split("|").map(x=>x.trim())).filter(x=>x[0]);
+const TF_LABEL={f1:"First short fact, the large words, a bar, then the small words",f2:"Second short fact",f3:"Third short fact",f4:"Fourth short fact",top:"The line at the top",statement:"How we see children",close:"The closing words",sign:"Who to reach",contact:"Telephone and email",link:"The link the code opens, such as the enrollment form"};
 for(const [k,,a] of TF_Q)TF_TEXT[k]=a;
 let tfData=null,tfSub=null,tfTimer=0,tfBusy={on:false,left:0,fail:false};
 function tfWatch(){if(!db||tfSub)return;tfSub=db.doc("settings/tourflyer").onSnapshot(snap=>{if(tfTimer)return;tfData=snap.exists?(snap.data()||{}):{};if(view==="tourflyer"&&!tfBusy.on&&!(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.tf))renderTourflyer()},()=>{})}
@@ -4073,7 +4075,8 @@ const tfClear=()=>tfPool().filter(n=>tfFace(n)===0);
 // the three photos, the director's own choice once made, otherwise the newest three with no face, one from each observation
 function tfPicks(){const c=tfCfg();const have=c.picks.filter(id=>notices.get(id)&&!notices.get(id).deleted);if(have.length)return have.slice(0,3);
   const seen=new Set(),out=[];for(const n of tfClear()){const g=n.group||n.id;if(seen.has(g))continue;seen.add(g);out.push(n.id);if(out.length>=3)break}return out}
-async function tfCheck(){if(tfBusy.on||VIEW_AS||!isDirector())return;const c=tfCfg(),todo=tfPool().filter(n=>tfFace(n)==null).slice(0,80);if(!todo.length)return;
+const tfTodo=()=>{const to=iso(new Date()),seen=new Set();return [...foodPhotos(addDays(to,-120),to,40),...tfPool()].filter(n=>{if(!n||seen.has(n.id))return false;seen.add(n.id);return tfFace(n)==null})};
+async function tfCheck(){if(tfBusy.on||VIEW_AS||!isDirector())return;const c=tfCfg(),todo=tfTodo().slice(0,80);if(!todo.length)return;
   tfBusy={on:true,left:todo.length,fail:false};if(view==="tourflyer")renderTourflyer();
   try{await shFaceModel()}catch(e){tfBusy={on:false,left:0,fail:true};if(view==="tourflyer")renderTourflyer();return}
   for(const n of todo){try{const im=await decodeImage(await (await fetchPhoto(photoSrc(n))).blob());c.faces[n.id]=(await shFindFaces(im)).length}catch(e){c.faces[n.id]=-1}
@@ -4084,11 +4087,60 @@ async function tfQr(link){if(!has(link))return null;try{const Q=await loadScript
 async function tourSchoolDoc(){const ns=tfPicks().map(id=>notices.get(id)).filter(Boolean),blocks=[];
   {const r=foodPhotoRow(ns,165);if(r){r.items.forEach(x=>x.cap="");blocks.push(r)}}
   if(tfVal("statement"))blocks.push(dLead("",tfVal("statement")));
+  {const F=tfFacts();if(F.length)blocks.push({t:"facts",items:F})}
   const qa=TF_Q.map(([k,q])=>[q,tfVal(k)]).filter(x=>x[1]);if(qa.length){blocks.push({t:"minor",text:"What families often wonder"});for(const [q,a] of qa)blocks.push({t:"qa",q,a})}
   const link=tfVal("link"),qr=await tfQr(link);let close=tfVal("close");if(!qr)close=close.replace(/\s*Scan the code[^.]*\./,"");
   if(close)blocks.push({t:"step",text:close,by:[tfVal("sign"),tfVal("contact")].filter(Boolean),qr,link});
-  return {display:true,type:"report",acc:"classroom",onePage:true,title:tfVal("top")||"Fulton Community School & Farm",meta:[["A Reggio-inspired, nature-based early childhood program","1225 Fulton Road, Santa Rosa  ·  License 493009877"]],blocks}}
-function renderTourflyer(){const m=$("#main");if(!m)return;tfWatch();const c=tfCfg(),dir=isDirector(),pool=tfPool(),clear=tfClear(),unk=pool.filter(n=>tfFace(n)==null).length,picks=tfPicks(),saved=c.picks.length>0;
+  return {display:true,type:"report",acc:"classroom",onePage:true,flyer:true,title:tfVal("top")||"Fulton Community School & Farm",meta:[["A Reggio-inspired, nature-based early childhood program","1225 Fulton Road, Santa Rosa  ·  License 493009877"]],blocks}}
+// the food side in the flyer's own layout, the same words and counts as the Farm to School sheet, with photos that have no face
+function tfFoodPhotos(){const to=iso(new Date());return foodPhotos(addDays(to,-120),to,40).filter(n=>tfFace(n)===0).slice(0,3)}
+function tourFoodDoc(){const d=tourDoc(),r=foodPhotoRow(tfFoodPhotos(),165);if(r)r.items.forEach(x=>x.cap="");
+  const lead=d.blocks.find(b=>b.t==="lead")||d.blocks[0],blocks=d.blocks.filter(b=>b.t!=="photos"&&b!==lead);
+  const F=[...(d.farms?[[String(d.farms),"local farms and producers"]]:[]),...(d.near?[[String(d.near),"of them in Sonoma County"]]:[]),["Every week","a fresh produce bin for each class"],["Every day","scraps go to our animals"]];
+  return Object.assign(d,{acc:"classroom",onePage:true,flyer:true,blocks:[...(r?[r]:[]),...(lead?[lead]:[]),{t:"facts",items:F},...blocks]})}
+/* One flyer page. The name, a row of photos cut to one height, the opening words on green, the short facts, the answers in
+   two columns and the closing box. The words are set as large as the page allows and the room left over is shared between the
+   parts, so the page is full (December 22, 2026). */
+function drawFlyer(doc,p,pageAcc){const A=accOf(p.acc)||ACC.classroom,G=deep(A.c),T=[236,243,238],m=36,W=PW-2*m,top=34,bot=PH-34;
+  pageAcc[doc.getNumberOfPages()]=A;pageInfo[doc.getNumberOfPages()]={i:1,n:1,display:true,bare:true};
+  const wr=(k,z,t,w)=>{const L=cwrap(doc,k,z,t,w);const n=L.length;if(n>1&&!/\s/.test(L[n-1].trim())){const a=L[n-2].trim().split(/\s+/);if(a.length>2){const mv=a.pop();if(doc.getTextWidth(mv+" "+L[n-1].trim())<=w){L[n-2]=a.join(" ");L[n-1]=mv+" "+L[n-1].trim()}}}return L};
+  const put=(L,k,z,c,x,y,lh,al)=>{pfont(doc,k,z);doc.setTextColor(...c);L.forEach((l,i)=>doc.text(l,x,y+z*.82+i*lh,al?{align:al}:undefined))};
+  const B=p.blocks||[],ph=((B.find(b=>b.t==="photos")||{}).items||[]).map(x=>photoCache.get(x.key)).filter(Boolean).slice(0,3);
+  const lead=B.find(b=>b.t==="lead"),facts=(B.find(b=>b.t==="facts")||{}).items||[],step=B.find(b=>b.t==="step");
+  const cells=B.filter(b=>(b.t==="qa"||(b.t==="text"&&has(b.label)))).map(b=>b.t==="qa"?[b.q,b.a]:[b.label,b.text]),tail=B.filter(b=>b.t==="text"&&!has(b.label)).map(b=>b.text).join(" ");
+  // the head
+  let ts=36;for(;ts>20;ts-=1){pfont(doc,"bs",ts);if(doc.getTextWidth(ct(doc,p.title))<=W)break}
+  const meta=[].concat(...(p.meta||[])).filter(has).join("  ·  ");let mz=11;for(;mz>8;mz-=.25){pfont(doc,"fr",mz);if(doc.getTextWidth(ct(doc,meta))<=W)break}
+  const headH=ts*1.12+mz*1.5+8,gx=26,cw=(W-gx)/2;
+  const lay=(s,phH)=>{const L={s,phH};const lz=15*s,az=10.6*s,qz=11.6*s;L.lz=lz;L.az=az;L.qz=qz;
+    L.lead=lead?wr("bs",lz,lead.text,W-36):[];L.leadH=L.lead.length?L.lead.length*lz*1.32+24:0;
+    const n=facts.length,fw=n?W/n:0;L.fz=21;for(;L.fz>12;L.fz-=.5){pfont(doc,"bs",L.fz);if(facts.every(f=>doc.getTextWidth(ct(doc,f[0]))<=fw-12))break}
+    L.f=facts.map(f=>wr("fr",10*Math.max(.96,Math.min(s,1.1)),f[1]||"",fw-16));L.factH=n?L.fz*1.25+Math.max(...L.f.map(x=>x.length))*10*Math.max(.96,Math.min(s,1.1))*1.3:0;
+    const C=cells.map(([q,a])=>{const ql=wr("bs",qz,q,cw),al=wr("fr",az,a,cw);return {ql,al,h:ql.length*qz*1.25+3+al.length*az*1.38}});
+    let k=C.length,best=1e9;for(let i=1;i<=C.length;i++){const l=C.slice(0,i).reduce((t,x)=>t+x.h+11,0),r=C.slice(i).reduce((t,x)=>t+x.h+11,0),v=Math.max(l,r);if(v<best){best=v;k=i}}
+    L.cols=[C.slice(0,k),C.slice(k)];L.cellH=C.length?best-11:0;
+    const q=step&&step.qr?82:0;L.q=q;if(step){const tw=W-32-(q?q+18:0);L.st=wr("fr",11*Math.max(.95,Math.min(s,1.15)),step.text,tw);L.by=[].concat(step.by||[]).filter(has).flatMap(x=>{L.bz=L.bz||10.4;for(;L.bz>8.4;L.bz-=.2){pfont(doc,"bs",L.bz);if(doc.getTextWidth(ct(doc,x))<=tw)break}return wr("bs",L.bz,x,tw)});L.stepT=L.st.length*11*Math.max(.95,Math.min(s,1.15))*1.36+6+L.by.length*14.5;L.stepH=Math.max(L.stepT,q)+22}else L.stepH=0;
+    L.tail=has(tail)?wr("fr",9.4,tail,W):[];L.tailH=L.tail.length*12.6;
+    L.parts=[phH,L.leadH,L.factH,L.cellH,L.stepH,L.tailH].filter(Boolean).length;L.used=headH+phH+L.leadH+L.factH+L.cellH+L.stepH+L.tailH;return L};
+  const room=bot-top;let L=null;
+  for(const s of [1.5,1.42,1.35,1.28,1.22,1.16,1.1,1.05,1,.96,.92,.88,.84,.8,.76]){for(const h of ph.length?(s>1.05?[235]:[225,205,190,175,160,145,135]):[0]){const c=lay(s,h);if(c.used+c.parts*13<=room){L=c;break}}if(L)break}
+  if(!L)L=lay(.72,ph.length?130:0);
+  // room left over goes to the photos first, then between the parts and between the answers
+  let left=room-L.used-L.parts*13;if(ph.length&&left>0){const g=Math.min(left,300-L.phH);L.phH+=g;left-=g}
+  const gap=13+Math.max(0,Math.min(12,left/(L.parts||1)));left=Math.max(0,room-L.used-(L.phH?0:0)-L.parts*gap);
+  let y=top;put([ct(doc,p.title)],"bs",ts,G,m,y,ts);y+=ts*1.12;put([ct(doc,meta)],"fr",mz,D_MUTED,m,y,mz);y+=mz*1.5+8;
+  if(ph.length){const g=8,share=ph.length===3?[.42,.29,.29]:ph.length===2?[.5,.5]:[1];let order=ph.slice();if(ph.length===3)order.sort((a,b)=>b.w/b.h-a.w/a.h);let x=m;y+=gap-8;
+    order.forEach((im,i)=>{const w=(W-g*(ph.length-1))*share[i],r=Math.max(w/im.w,L.phH/im.h),iw=im.w*r,ih=im.h*r;
+      doc.saveGraphicsState();doc.rect(x,y,w,L.phH,null);doc.clip();doc.discardPath();doc.addImage(im.url,"JPEG",x-(iw-w)/2,y-(ih-L.phH)*.45,iw,ih,undefined,"FAST");doc.restoreGraphicsState();x+=w+g});y+=L.phH}
+  if(L.leadH){y+=ph.length?0:gap-8;doc.setFillColor(...G);doc.rect(m,y,W,L.leadH,"F");put(L.lead,"bs",L.lz,[255,255,255],m+18,y+12+L.lz*.14,L.lz*1.32);y+=L.leadH+gap}else y+=gap;
+  if(facts.length){const fw=W/facts.length,z=10*Math.max(.96,Math.min(L.s,1.1));facts.forEach((f,i)=>{const cx=m+fw*i+fw/2;put([ct(doc,f[0])],"bs",L.fz,G,cx,y,L.fz,"center");put(L.f[i],"fr",z,D_INK,cx,y+L.fz*1.25,z*1.3,"center");
+      if(i){doc.setDrawColor(...D_HAIR);doc.setLineWidth(.8);doc.line(m+fw*i,y,m+fw*i,y+L.factH-2)}});y+=L.factH+gap}
+  if(cells.length){const H=L.cellH;const avail=(bot-(L.tailH?L.tailH+gap:0)-(L.stepH?L.stepH+gap:0))-y;L.cols.forEach((C,j)=>{const x=m+j*(cw+gx),sum=C.reduce((t,x)=>t+x.h,0),sp=C.length>1?Math.min(26,(Math.max(H,Math.min(avail,H*1.25))-sum)/(C.length-1)):0;let yy=y;
+      for(const c of C){put(c.ql,"bs",L.qz,G,x,yy,L.qz*1.25);yy+=c.ql.length*L.qz*1.25+3;put(c.al,"fr",L.az,D_INK,x,yy,L.az*1.38);yy+=c.al.length*L.az*1.38+sp}})}
+  if(L.stepH){const by=bot-(L.tailH?L.tailH+gap:0)-L.stepH;doc.setFillColor(...T);doc.rect(m,by,W,L.stepH,"F");const z=11*Math.max(.95,Math.min(L.s,1.15));let ty=by+(L.stepH-L.stepT)/2;put(L.st,"fr",z,D_INK,m+16,ty,z*1.36);ty+=L.st.length*z*1.36+6;put(L.by,"bs",L.bz||10.4,G,m+16,ty,14.5);
+    if(L.q){const N=step.qr.length,qx=m+W-13-L.q,qy=by+(L.stepH-L.q)/2;doc.setFillColor(255,255,255);doc.rect(qx-5,qy-5,L.q+10,L.q+10,"F");doc.setFillColor(0,0,0);const c=L.q/N;for(let r=0;r<N;r++)for(let k=0;k<N;k++)if(step.qr[r][k])doc.rect(qx+k*c,qy+r*c,c+.05,c+.05,"F")}}
+  if(L.tail.length)put(L.tail,"fr",9.4,D_MUTED,m,bot-L.tailH,12.6)}
+function renderTourflyer(){const m=$("#main");if(!m)return;tfWatch();const c=tfCfg(),dir=isDirector(),pool=tfPool(),clear=tfClear(),unk=tfTodo().length,picks=tfPicks(),saved=c.picks.length>0;
   motmYearMonths(mNow()).slice(-5).forEach(motmWatch);if(dir&&unk&&!tfBusy.on&&!tfBusy.fail)setTimeout(tfCheck,0);
   const ta=(k,rows)=>`<label class="fld-label" style="display:grid;gap:4px;min-width:0">${esc(TF_LABEL[k]||(TF_Q.find(x=>x[0]===k)||[])[1]||k)}<textarea data-tf="${k}" rows="${rows}" ${dir?"":"disabled"} style="width:100%">${esc(tfVal(k))}</textarea></label>`;
   const big=picks.map(id=>notices.get(id)).filter(Boolean).map(n=>`<img src="${esc(photoThumb(n))}" alt="" style="width:100%;aspect-ratio:4/5;object-fit:cover;display:block">`).join("");
@@ -4098,12 +4150,13 @@ function renderTourflyer(){const m=$("#main");if(!m)return;tfWatch();const c=tfC
     <div style="margin-top:12px"><b>The three photos</b>
       <div class="cnt">${tfBusy.on?`Looking through the photos for ones with no face, ${tfBusy.left} to go.`:tfBusy.fail?"The photo check could not start on this device. Reload and open this page again.":"TREE offers only photos where it found no face. Look at each one yourself before you print."}</div>
       ${big?`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:560px;margin-top:8px">${big}</div>`:`<div class="cnt" style="margin-top:8px">No photo with no face has been found yet.</div>`}
+      ${(F=>F.length?`<div class="cnt" style="margin-top:10px">On the food side</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:360px;margin-top:6px">${F.map(n=>`<img src="${esc(photoThumb(n))}" alt="" style="width:100%;aspect-ratio:4/5;object-fit:cover;display:block">`).join("")}</div>`:"")(tfFoodPhotos())}
       ${dir&&picks.length?`<div class="actions" style="margin-top:8px">${saved?printBtns("ftour","","Print the tour flyer, two sides",true):`<button class="btn small" data-tfuse="1">Use these three photos</button>`}</div>`:""}</div>
     ${dir&&clear.length?`<details style="margin-top:12px"><summary><b>Change a photo</b></summary><div class="cnt">Choose a photo to put it on the flyer. It takes the place of the first of the three.</div>
       <div class="kmgrid" style="margin-top:8px">${clear.slice(0,60).map(n=>`<button type="button" class="kmph" data-tfpick="${esc(n.id)}" ${picks.includes(n.id)?'style="outline:3px solid var(--moss)"':""}><img src="${esc(photoThumb(n))}" alt="" loading="lazy"><span>${esc(shortDate(n.at).replace(/, \d{4}$/,""))}</span></button>`).join("")}</div></details>`:""}
     ${dir&&(empty.length||noLink||noContact)?`<div class="cnt" style="margin-top:12px"><b>Still to fill in.</b> ${esc([...empty.map(q=>"“"+q+"”"),noContact?"the telephone and email":"",noLink?"the link for the code to scan":""].filter(Boolean).join(", "))}. A question with no answer stays off the flyer.</div>`:""}
     <details style="margin-top:12px" ${dir&&(empty.length||noLink||noContact)?"open":""}><summary><b>The words</b></summary>
-      <div style="display:grid;gap:10px;margin-top:8px">${ta("top",1)}${ta("statement",2)}${TF_Q.map(([k])=>ta(k,2)).join("")}${ta("close",3)}${ta("sign",1)}${ta("contact",1)}${ta("link",1)}</div></details></section>`}
+      <div style="display:grid;gap:10px;margin-top:8px">${ta("top",1)}${ta("statement",2)}${["f1","f2","f3","f4"].map(k=>ta(k,1)).join("")}${TF_Q.map(([k])=>ta(k,2)).join("")}${ta("close",3)}${ta("sign",1)}${ta("contact",1)}${ta("link",1)}</div></details></section>`}
 document.addEventListener("click",e=>{if(view!=="tourflyer"||!isDirector())return;const t=e.target.closest("[data-tfuse],[data-tfpick]");if(!t)return;const c=tfCfg();
   if(t.dataset.tfuse){c.picks=tfPicks();tfSave();renderTourflyer();return}
   const id=t.dataset.tfpick,cur=tfPicks();if(cur.includes(id))return;c.picks=[...cur.slice(1),id].slice(-3);tfSave();renderTourflyer()});
@@ -5977,7 +6030,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="be86219f6d7f";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="bd3e9b0ff9d7";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -11183,7 +11236,7 @@ async function makePdf(list,filename,ret){
   list.forEach((p,i)=>{if(i>0)doc.addPage(fmt(p),ori(p));drawAny(doc,p,pageAcc);const k=TREE_KIT.pageKind(p);while(kinds.length<doc.getNumberOfPages())kinds.push(k)});
   const n=doc.getNumberOfPages();
   for(let i=1;i<=n;i++){doc.setPage(i);const A=pageAcc[i]||ACC.classroom;const pi=pageInfo[i];
-    if(pi&&pi.display){displayFoot(doc,A,pi);continue}
+    if(pi&&pi.bare)continue;if(pi&&pi.display){displayFoot(doc,A,pi);continue}
     doc.setDrawColor(214,222,216);doc.setLineWidth(.6);doc.line(M,PH-38,PW-M,PH-38);
     doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(...deep(A.c));doc.setCharSpace(.6);
     doc.text(CYCLE_TEXT,PW/2,PH-26,{align:"center"});doc.setCharSpace(0);
@@ -13308,7 +13361,7 @@ function tourDoc(){const ys=ptYearStart(),to=iso(new Date());const lines=gLines(
   blocks.push(dText("Scraps","What is left goes to our chickens and goats at the end of each day."));
   {const r=foodPhotoRow(foodPhotos(addDays(to,-120),to,2),170);if(r)blocks.push(r)}
   blocks.push(dText("",F2S_FUND));
-  return {display:true,type:"report",acc:"smallgroup",title:"Food at Fulton Community School",meta:[["Fulton Community School","1225 Fulton Road, Santa Rosa"]],blocks}}
+  return {display:true,type:"report",acc:"smallgroup",farms:farms.size,near:son,title:"Food at Fulton Community School",meta:[["Fulton Community School","1225 Fulton Road, Santa Rosa"]],blocks}}
 // a thank-you card for each farm the school ate from in the quarter, with space for the children's drawings
 // what a farm's card thanks it for. An order line for a whole bin, such as FEED Bin - 'Ohana / Large, is the weekly
 // produce bins, and a name with a second name after a star, such as maitake frondosa * hen of the woods, keeps the first
@@ -17081,7 +17134,7 @@ function displayFitAt(doc,p,A){
   return {s,F};
 }
 // a page marked narrow is set with narrower side margins, so a long record takes fewer sheets (November 18, 2026)
-function drawDisplay(doc,p,pageAcc){if(!p.narrow)return drawDisplay0(doc,p,pageAcc);const k={m:DG.m,w:DG.w,cx:DG.cx,cw:DG.cw};DG.m=32;DG.w=PW-64;DG.cx=DG.m;DG.cw=DG.w;try{return drawDisplay0(doc,p,pageAcc)}finally{Object.assign(DG,k)}}
+function drawDisplay(doc,p,pageAcc){if(p.flyer)return drawFlyer(doc,p,pageAcc);if(!p.narrow)return drawDisplay0(doc,p,pageAcc);const k={m:DG.m,w:DG.w,cx:DG.cx,cw:DG.cw};DG.m=32;DG.w=PW-64;DG.cx=DG.m;DG.cw=DG.w;try{return drawDisplay0(doc,p,pageAcc)}finally{Object.assign(DG,k)}}
 function drawDisplay0(doc,p,pageAcc){
   const A=accOf(p.acc||p.type)||ACC.classroom;const {F}=displayFit(doc,p,A);
   F.pages.forEach((pg,pi)=>{
@@ -17589,6 +17642,7 @@ async function displayDocx(ch,p,D,A){
       const nx=B[bi+1],nx2=B[bi+2];if(nx&&nx.t==="quote"&&!(nx2&&nx2.t==="quote")){ch.push(spacer(100),...quoteP(nx));bi++}}
     else if(b.t==="qa"){ch.push(para(run(b.q,"fs",9.8*s,MUT),{keepNext:true,spacing:{before:120,after:20}}),...body(b.a))}
     else if(b.t==="sub"){ch.push(para(run(b.text,"bs",16.5*s),{keepNext:true,spacing:{before:280,after:120}}))}
+    else if(b.t==="facts")for(const f of b.items||[])ch.push(para(run(f.filter(has).join(", "),"bs",12*s)));
     else if(b.t==="step"){ch.push(para(run(b.text,"fr",11*s)));for(const x of [].concat(b.by||[]).filter(has))ch.push(para(run(x,"bs",10*s)));if(has(b.link))ch.push(para(run(b.link,"fr",10*s)))}
     else if(b.t==="writein"){if(has(b.label))ch.push(para(run(b.label,"bs",12*s),{keepNext:true}));for(let i=0;i<(b.n||3);i++)ch.push(para(run("______________________________________________________________","fr",11*s)))}
     else if(b.t==="photos"){for(const x of b.items||[]){const im=photoCache.get(x.key);if(!im)continue;const mw=300,mh=(b.maxH||170)*96/72;let pw=mw,ph=pw*im.h/im.w;if(ph>mh){ph=mh;pw=ph*im.w/im.h}
@@ -17698,7 +17752,7 @@ async function printsClick(t){
   if(kind==="farmweek"){const d=farmWallWeek(t.dataset.id);if(!d){toast("The kitchen's order for this week has not arrived yet.");return true}await out([d],`Our food this week ${t.dataset.id}`);return true}
   if(kind==="drdprep"){const ds=drdpReportDocs(t.dataset.id);if(!ds.length){toast("No class has children on the roster.");return true}await out(ds,`DRDP evidence ${t.dataset.id==="All"?"all classes":t.dataset.id}`);return true}
   if(kind==="fimpact"){await out([impactDoc(t.dataset.id)],`Farm to School impact ${periodName(t.dataset.id)}`);return true}
-  if(kind==="ftour"){if(!tfCfg().picks.length){toast("Choose the photos on the Tour flyer page first.");goView("tourflyer");return true}await out([Object.assign(tourDoc(),{acc:"classroom"}),await tourSchoolDoc()],"Tour flyer, Fulton Community School");return true}
+  if(kind==="ftour"){if(!tfCfg().picks.length){toast("Choose the photos on the Tour flyer page first.");goView("tourflyer");return true}await out([tourFoodDoc(),await tourSchoolDoc()],"Tour flyer, Fulton Community School");return true}
   if(kind==="fthanks"){const keys=t.dataset.pick?[...thanksPick]:null;if(keys&&!keys.length){toast("Tick one or more first.");return true}const ds=thanksDocs(t.dataset.id,keys);if(!ds.length){toast("No farm is in the orders or bins for that quarter yet.");return true}if(!word){await thanksPdf(t.dataset.id,keys);return true}await out(ds,`Farm thank-you cards ${periodName(t.dataset.id)}`);return true}
   if(kind==="frecipe"){if(!libData)await loadLibrary();const d=recipeDoc(t.dataset.id);if(!d){toast("Write the recipe on the Kitchen page first.");return true}await out([d],`Recipe ${MENU_MONTH(t.dataset.id)}`);return true}
   if(kind==="aboutme"){const c=children.get(t.dataset.id);if(!c||!c.aboutMe){toast("The family has not made the book yet.");return true}

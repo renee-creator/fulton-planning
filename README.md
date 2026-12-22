@@ -1368,5 +1368,7 @@ Documentation has a Tour flyer page. It makes one sheet a family takes home from
 - **No faces.** The page offers a photo only when the check on this device found no face in it, from the last 120 days. The check is the same one Moments of the month uses and costs nothing. Nothing prints before the director has chosen the three photos, so she looks at each one first.
 - **Her words.** Every line is a box under The words. A question with no answer stays off the flyer. With no link, the code and the line about scanning stay off.
 - **Where the facts came from.** The first words were checked against the school website and the 2026 Family Handbook on December 21, 2026.
+- **The layout.** Both sides are drawn by drawFlyer. A row of photos cut to one height, the opening words on green, four short facts, the answers in two columns, and the closing box. The words are set as large as the page allows. Each short fact is one box, the large words, a bar, then the small words (December 22, 2026).
+- **The food side** in the flyer uses the Farm to School words and counts with photos that have no face, and the page shows those photos before printing.
 - **Printing.** Print the tour flyer, two sides, on the page. The Farm to School button prints the same two sides and sends the director to the page first when no photos are chosen.
 - Kept in settings/tourflyer, which only the director changes. The code is drawn by vendor/qrcode.js.
