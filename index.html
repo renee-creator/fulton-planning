@@ -4064,7 +4064,7 @@ const TF_LABEL={f1:"First short fact, the large words, a bar, then the small wor
 for(const [k,,a] of TF_Q)TF_TEXT[k]=a;
 let tfData=null,tfSub=null,tfTimer=0,tfBusy={on:false,left:0,fail:false};
 function tfWatch(){if(!db||tfSub)return;tfSub=db.doc("settings/tourflyer").onSnapshot(snap=>{if(tfTimer)return;tfData=snap.exists?(snap.data()||{}):{};if(view==="tourflyer"&&!tfBusy.on&&!(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.tf))renderTourflyer()},()=>{})}
-function tfCfg(){if(!tfData)tfData={};const c=tfData;if(!c.text)c.text={};if(!Array.isArray(c.picks))c.picks=[];if(!c.faces)c.faces={};return c}
+function tfCfg(){if(!tfData)tfData={};const c=tfData;if(!c.text)c.text={};if(!Array.isArray(c.picks))c.picks=[];if(!c.faces)c.faces={};if(!c.cuts)c.cuts={};if(!Array.isArray(c.food))c.food=[];return c}
 function tfSave(){if(!db||VIEW_AS||!isDirector())return;clearTimeout(tfTimer);tfTimer=setTimeout(()=>{tfTimer=0;db.doc("settings/tourflyer").set(JSON.parse(JSON.stringify(Object.assign({},tfCfg(),{id:"tourflyer",updatedAt:Date.now()})))).catch(()=>toast("Could not save the tour flyer. Check your connection."))},700)}
 const tfVal=k=>{const v=tfCfg().text[k];return String(v!=null?v:TF_TEXT[k]||"").trim()};
 // photos from the last 120 days, newest first
@@ -4075,12 +4075,12 @@ const tfClear=()=>tfPool().filter(n=>tfFace(n)===0);
 // the three photos, the director's own choice once made, otherwise the newest three with no face, one from each observation
 function tfPicks(){const c=tfCfg();const have=c.picks.filter(id=>notices.get(id)&&!notices.get(id).deleted);if(have.length)return have.slice(0,3);
   const seen=new Set(),out=[];for(const n of tfClear()){const g=n.group||n.id;if(seen.has(g))continue;seen.add(g);out.push(n.id);if(out.length>=3)break}return out}
-const tfTodo=()=>{const to=iso(new Date()),seen=new Set();return [...foodPhotos(addDays(to,-120),to,40),...tfPool()].filter(n=>{if(!n||seen.has(n.id))return false;seen.add(n.id);return tfFace(n)==null})};
+const tfTodo=()=>[...tfPool().filter(n=>tfFace(n)==null),...tfFoodPool().filter(n=>tfCut(n)==null)].filter((n,i,a)=>a.findIndex(x=>x.id===n.id)===i);
 async function tfCheck(){if(tfBusy.on||VIEW_AS||!isDirector())return;const c=tfCfg(),todo=tfTodo().slice(0,80);if(!todo.length)return;
   tfBusy={on:true,left:todo.length,fail:false};if(view==="tourflyer")renderTourflyer();
   try{await shFaceModel()}catch(e){tfBusy={on:false,left:0,fail:true};if(view==="tourflyer")renderTourflyer();return}
-  for(const n of todo){try{const im=await decodeImage(await (await fetchPhoto(photoSrc(n))).blob());c.faces[n.id]=(await shFindFaces(im)).length}catch(e){c.faces[n.id]=-1}
-    tfBusy.left--;if(view==="tourflyer"&&tfBusy.left%6===0)renderTourflyer()}
+  for(const n of todo){try{const im=await decodeImage(await (await fetchPhoto(photoSrc(n))).blob());const f=await shFindFaces(im);c.faces[n.id]=f.length;c.cuts[n.id]=tfCutFrom(f,im)}catch(e){c.faces[n.id]=-1;c.cuts[n.id]=-1}
+    tfBusy.left--;if(tfBusy.left%12===0)tfSave();if(view==="tourflyer"&&tfBusy.left%6===0&&!document.querySelector("#main details[open]"))renderTourflyer()}
   tfBusy={on:false,left:0,fail:false};tfSave();if(view==="tourflyer")renderTourflyer()}
 // the squares of the code to scan, drawn by the print itself
 async function tfQr(link){if(!has(link))return null;try{const Q=await loadScript("vendor/qrcode.js","qrcode");const q=Q(0,"M");q.addData(String(link).trim());q.make();const N=q.getModuleCount();return Array.from({length:N},(_,r)=>Array.from({length:N},(_,k)=>q.isDark(r,k)?1:0))}catch(e){return null}}
@@ -4093,11 +4093,29 @@ async function tourSchoolDoc(){const ns=tfPicks().map(id=>notices.get(id)).filte
   if(close)blocks.push({t:"step",text:close,by:[tfVal("sign"),tfVal("contact")].filter(Boolean),qr,link});
   return {display:true,type:"report",acc:"classroom",onePage:true,flyer:true,title:tfVal("top")||"Fulton Community School & Farm",meta:[["A Reggio-inspired, nature-based early childhood program","1225 Fulton Road, Santa Rosa  ·  License 493009877"]],blocks}}
 // the food side in the flyer's own layout, the same words and counts as the Farm to School sheet, with photos that have no face
-function tfFoodPhotos(){const to=iso(new Date());return foodPhotos(addDays(to,-120),to,40).filter(n=>tfFace(n)===0).slice(0,3)}
-function tourFoodDoc(){const d=tourDoc(),r=foodPhotoRow(tfFoodPhotos(),165);if(r)r.items.forEach(x=>x.cap="");
+const TF_FOOD=/pumpkin|squash|pomegranat|persimmon|carrot|beet|tomato|apples?\b|pears?\b|harvest|bread|dough|cabbage|citrus|lemon|kale|radish|pepper|cucumber|grapes?\b|figs?\b|cooking|cooked|recipe|FEED\b|\bbin\b|chopp|slic(?:e|ing)|taste/i;
+// the photos of food and cooking from the last 120 days, the confirmed food moments and any other that names a food
+function tfFoodPool(){const to=iso(new Date()),from=Date.now()-120*864e5,seen=new Set();
+  return [...foodPhotos(addDays(to,-120),to,40),...[...notices.values()].filter(n=>n&&!n.deleted&&(n.at||0)>=from&&TF_FOOD.test((n.title||"")+" "+(n.noticed||"")))].filter(n=>n&&n.photo&&(n.photo.id||n.photo.data)&&!seen.has(n.id)&&seen.add(n.id)).sort((a,b)=>(b.at||0)-(a.at||0)).filter((g=>n=>{const k=n.group||n.id,c=(g.get(k)||0)+1;g.set(k,c);return c<=3})(new Map())).slice(0,240)}
+/* How much is taken off the top of a food photo so no face is in it, as a share of its height. 0 is the whole photo, -1 is a
+   photo that cannot be used, and null is one not checked yet. The part taken off is never in the printed file. */
+function tfCut(n){const v=(tfCfg().cuts||{})[n.id];if(v!=null)return v;return tfFace(n)===0?0:null}
+function tfCutFrom(faces,im){if(!faces.length)return 0;const M=Math.max(im.width,im.height);const c=Math.max(...faces.map(f=>(f.y*im.height+f.r*M*.9)/im.height));return c<=.6?Math.round(c*100)/100:-1}
+function tfFoodPicks(){const c=tfCfg(),mine=(c.food||[]).filter(x=>x&&notices.get(x.id)&&!notices.get(x.id).deleted&&tfCut(notices.get(x.id))!==-1).slice(0,3);
+  if(mine.length)return mine.map(x=>({id:x.id,cut:Math.max(x.cut||0,tfCut(notices.get(x.id))||0)}));
+  const seen=new Set(),out=[];for(const n of tfFoodPool()){if(tfCut(n)!==0)continue;const g=n.group||n.id;if(seen.has(g))continue;seen.add(g);out.push({id:n.id,cut:0});if(out.length>=3)break}return out}
+// a food photo with its top taken off, kept for the print under its own name
+async function tfFoodRow(){const items=[];for(const x of tfFoodPicks()){const n=notices.get(x.id);if(!x.cut){items.push({key:n.id,src:photoSrc(n),cap:""});continue}
+    const key="tff:"+x.id+":"+x.cut;if(!photoCache.has(key))try{const im=await decodeImage(await (await fetchPhoto(photoSrc(n))).blob());const y=Math.round(im.height*x.cut),h=im.height-y,k=Math.min(1,1600/Math.max(im.width,h));const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(h*k);c.getContext("2d").drawImage(im,0,y,im.width,h,0,0,c.width,c.height);
+      const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));photoCache.set(key,{url:c.toDataURL("image/jpeg",.88),bytes:await b.arrayBuffer(),w:c.width,h:c.height})}catch(e){continue}
+    items.push({key,cap:""})}
+  return items.length?{t:"photos",maxH:165,items}:null}
+async function tourFoodDoc(){const d=tourDoc(),r=await tfFoodRow();
   const lead=d.blocks.find(b=>b.t==="lead")||d.blocks[0],blocks=d.blocks.filter(b=>b.t!=="photos"&&b!==lead);
   const F=[...(d.farms?[[String(d.farms),"local farms and producers"]]:[]),...(d.near?[[String(d.near),"of them in Sonoma County"]]:[]),["Every week","a fresh produce bin for each class"],["Every day","scraps go to our animals"]];
   return Object.assign(d,{acc:"classroom",onePage:true,flyer:true,blocks:[...(r?[r]:[]),...(lead?[lead]:[]),{t:"facts",items:F},...blocks]})}
+// a photo on the page as it will print, with the part taken off its top left out
+const tfImg=(n,cut)=>{const c=cut||0;return `<span style="display:block;position:relative;overflow:hidden;aspect-ratio:4/5;background:var(--line)"><img src="${esc(photoThumb(n))}" alt="" loading="lazy" ${c?`onload="const b=this.parentNode,W=b.clientWidth,H=b.clientHeight,w=this.naturalWidth,h=this.naturalHeight,v=h*(1-${c}),r=Math.max(W/w,H/v);this.style.cssText='position:absolute;max-width:none;width:'+w*r+'px;height:'+h*r+'px;left:'+(W-w*r)/2+'px;top:'+(-h*r*${c}-(v*r-H)*.45)+'px'" style="position:absolute;opacity:0"`:`style="width:100%;height:100%;object-fit:cover;display:block"`}></span>`};
 /* One flyer page. The name, a row of photos cut to one height, the opening words on green, the short facts, the answers in
    two columns and the closing box. The words are set as large as the page allows and the room left over is shared between the
    parts, so the page is full (December 22, 2026). */
@@ -4140,7 +4158,7 @@ function drawFlyer(doc,p,pageAcc){const A=accOf(p.acc)||ACC.classroom,G=deep(A.c
   if(L.stepH){const by=bot-(L.tailH?L.tailH+gap:0)-L.stepH;doc.setFillColor(...T);doc.rect(m,by,W,L.stepH,"F");const z=11*Math.max(.95,Math.min(L.s,1.15));let ty=by+(L.stepH-L.stepT)/2;put(L.st,"fr",z,D_INK,m+16,ty,z*1.36);ty+=L.st.length*z*1.36+6;put(L.by,"bs",L.bz||10.4,G,m+16,ty,14.5);
     if(L.q){const N=step.qr.length,qx=m+W-13-L.q,qy=by+(L.stepH-L.q)/2;doc.setFillColor(255,255,255);doc.rect(qx-5,qy-5,L.q+10,L.q+10,"F");doc.setFillColor(0,0,0);const c=L.q/N;for(let r=0;r<N;r++)for(let k=0;k<N;k++)if(step.qr[r][k])doc.rect(qx+k*c,qy+r*c,c+.05,c+.05,"F")}}
   if(L.tail.length)put(L.tail,"fr",9.4,D_MUTED,m,bot-L.tailH,12.6)}
-function renderTourflyer(){const m=$("#main");if(!m)return;tfWatch();const c=tfCfg(),dir=isDirector(),pool=tfPool(),clear=tfClear(),unk=tfTodo().length,picks=tfPicks(),saved=c.picks.length>0;
+function renderTourflyer(){const m=$("#main");if(!m)return;tfWatch();const open=[...m.querySelectorAll("details[open]>summary")].map(x=>x.textContent);const c=tfCfg(),dir=isDirector(),pool=tfPool(),clear=tfClear(),unk=tfTodo().length,picks=tfPicks(),saved=c.picks.length>0;
   motmYearMonths(mNow()).slice(-5).forEach(motmWatch);if(dir&&unk&&!tfBusy.on&&!tfBusy.fail)setTimeout(tfCheck,0);
   const ta=(k,rows)=>`<label class="fld-label" style="display:grid;gap:4px;min-width:0">${esc(TF_LABEL[k]||(TF_Q.find(x=>x[0]===k)||[])[1]||k)}<textarea data-tf="${k}" rows="${rows}" ${dir?"":"disabled"} style="width:100%">${esc(tfVal(k))}</textarea></label>`;
   const big=picks.map(id=>notices.get(id)).filter(Boolean).map(n=>`<img src="${esc(photoThumb(n))}" alt="" style="width:100%;aspect-ratio:4/5;object-fit:cover;display:block">`).join("");
@@ -4150,14 +4168,20 @@ function renderTourflyer(){const m=$("#main");if(!m)return;tfWatch();const c=tfC
     <div style="margin-top:12px"><b>The three photos</b>
       <div class="cnt">${tfBusy.on?`Looking through the photos for ones with no face, ${tfBusy.left} to go.`:tfBusy.fail?"The photo check could not start on this device. Reload and open this page again.":"TREE offers only photos where it found no face. Look at each one yourself before you print."}</div>
       ${big?`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:560px;margin-top:8px">${big}</div>`:`<div class="cnt" style="margin-top:8px">No photo with no face has been found yet.</div>`}
-      ${(F=>F.length?`<div class="cnt" style="margin-top:10px">On the food side</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:360px;margin-top:6px">${F.map(n=>`<img src="${esc(photoThumb(n))}" alt="" style="width:100%;aspect-ratio:4/5;object-fit:cover;display:block">`).join("")}</div>`:"")(tfFoodPhotos())}
       ${dir&&picks.length?`<div class="actions" style="margin-top:8px">${saved?printBtns("ftour","","Print the tour flyer, two sides",true):`<button class="btn small" data-tfuse="1">Use these three photos</button>`}</div>`:""}</div>
+    ${(F=>`<div style="margin-top:16px"><b>The food side's photos</b><div class="cnt">A photo with children in it is trimmed below their faces, so only the food and hands show.</div>${F.length?`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:560px;margin-top:8px">${F.map(x=>`<div>${tfImg(notices.get(x.id),x.cut)}${dir?`<div class="actions" style="margin-top:6px"><button class="btn small ghost" data-tfcut="${esc(x.id)}" data-by="0.1">Trim the top</button><button class="btn small ghost" data-tfcut="${esc(x.id)}" data-by="-0.1">Show more</button></div>`:""}</div>`).join("")}</div>`:`<div class="cnt">No food photo is ready yet.</div>`}</div>`)(tfFoodPicks())}
+    ${dir?(P=>P.length?`<details style="margin-top:12px"><summary><b>Change a food photo</b></summary><div class="cnt">Choose a photo to put it on the food side. It takes the place of the first of the three.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px">${P.map(n=>`<button type="button" data-tffood="${esc(n.id)}" style="padding:0;border:0;background:none;cursor:pointer;${tfFoodPicks().some(x=>x.id===n.id)?"outline:3px solid var(--moss)":""}" aria-label="Use this food photo from ${esc(shortDate(n.at))}">${tfImg(n,tfCut(n))}</button>`).join("")}</div></details>`:"")(tfFoodPool().filter(n=>tfCut(n)!=null&&tfCut(n)>=0).slice(0,120)):""}
     ${dir&&clear.length?`<details style="margin-top:12px"><summary><b>Change a photo</b></summary><div class="cnt">Choose a photo to put it on the flyer. It takes the place of the first of the three.</div>
       <div class="kmgrid" style="margin-top:8px">${clear.slice(0,60).map(n=>`<button type="button" class="kmph" data-tfpick="${esc(n.id)}" ${picks.includes(n.id)?'style="outline:3px solid var(--moss)"':""}><img src="${esc(photoThumb(n))}" alt="" loading="lazy"><span>${esc(shortDate(n.at).replace(/, \d{4}$/,""))}</span></button>`).join("")}</div></details>`:""}
     ${dir&&(empty.length||noLink||noContact)?`<div class="cnt" style="margin-top:12px"><b>Still to fill in.</b> ${esc([...empty.map(q=>"“"+q+"”"),noContact?"the telephone and email":"",noLink?"the link for the code to scan":""].filter(Boolean).join(", "))}. A question with no answer stays off the flyer.</div>`:""}
     <details style="margin-top:12px" ${dir&&(empty.length||noLink||noContact)?"open":""}><summary><b>The words</b></summary>
-      <div style="display:grid;gap:10px;margin-top:8px">${ta("top",1)}${ta("statement",2)}${["f1","f2","f3","f4"].map(k=>ta(k,1)).join("")}${TF_Q.map(([k])=>ta(k,2)).join("")}${ta("close",3)}${ta("sign",1)}${ta("contact",1)}${ta("link",1)}</div></details></section>`}
-document.addEventListener("click",e=>{if(view!=="tourflyer"||!isDirector())return;const t=e.target.closest("[data-tfuse],[data-tfpick]");if(!t)return;const c=tfCfg();
+      <div style="display:grid;gap:10px;margin-top:8px">${ta("top",1)}${ta("statement",2)}${["f1","f2","f3","f4"].map(k=>ta(k,1)).join("")}${TF_Q.map(([k])=>ta(k,2)).join("")}${ta("close",3)}${ta("sign",1)}${ta("contact",1)}${ta("link",1)}</div></details></section>`;
+  m.querySelectorAll("details>summary").forEach(x=>{if(open.includes(x.textContent))x.parentNode.open=true})}
+document.addEventListener("click",e=>{if(view!=="tourflyer"||!isDirector())return;const t=e.target.closest("[data-tfuse],[data-tfpick],[data-tffood],[data-tfcut]");if(!t)return;const c=tfCfg();
+  if(t.dataset.tffood){const id=t.dataset.tffood,cur=tfFoodPicks();if(cur.some(x=>x.id===id))return;c.food=[...cur.slice(cur.length>2?1:0),{id,cut:tfCut(notices.get(id))||0}];tfSave();renderTourflyer();return}
+  // the top can be trimmed further, and never shown again past the line that keeps the faces out
+  if(t.dataset.tfcut){const id=t.dataset.tfcut;c.food=tfFoodPicks().map(x=>x.id===id?{id,cut:Math.round(Math.min(.65,Math.max(tfCut(notices.get(id))||0,x.cut+ +t.dataset.by))*100)/100}:x);tfSave();renderTourflyer();return}
   if(t.dataset.tfuse){c.picks=tfPicks();tfSave();renderTourflyer();return}
   const id=t.dataset.tfpick,cur=tfPicks();if(cur.includes(id))return;c.picks=[...cur.slice(1),id].slice(-3);tfSave();renderTourflyer()});
 document.addEventListener("change",e=>{if(view!=="tourflyer"||!isDirector())return;const t=e.target,k=t.dataset&&t.dataset.tf;if(!k)return;tfCfg().text[k]=t.value.replace(/\s+/g," ").trim();tfSave();renderTourflyer()});
@@ -6030,7 +6054,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="bd3e9b0ff9d7";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="407e42ea4466";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -17752,7 +17776,7 @@ async function printsClick(t){
   if(kind==="farmweek"){const d=farmWallWeek(t.dataset.id);if(!d){toast("The kitchen's order for this week has not arrived yet.");return true}await out([d],`Our food this week ${t.dataset.id}`);return true}
   if(kind==="drdprep"){const ds=drdpReportDocs(t.dataset.id);if(!ds.length){toast("No class has children on the roster.");return true}await out(ds,`DRDP evidence ${t.dataset.id==="All"?"all classes":t.dataset.id}`);return true}
   if(kind==="fimpact"){await out([impactDoc(t.dataset.id)],`Farm to School impact ${periodName(t.dataset.id)}`);return true}
-  if(kind==="ftour"){if(!tfCfg().picks.length){toast("Choose the photos on the Tour flyer page first.");goView("tourflyer");return true}await out([tourFoodDoc(),await tourSchoolDoc()],"Tour flyer, Fulton Community School");return true}
+  if(kind==="ftour"){if(!tfCfg().picks.length){toast("Choose the photos on the Tour flyer page first.");goView("tourflyer");return true}await out([await tourFoodDoc(),await tourSchoolDoc()],"Tour flyer, Fulton Community School");return true}
   if(kind==="fthanks"){const keys=t.dataset.pick?[...thanksPick]:null;if(keys&&!keys.length){toast("Tick one or more first.");return true}const ds=thanksDocs(t.dataset.id,keys);if(!ds.length){toast("No farm is in the orders or bins for that quarter yet.");return true}if(!word){await thanksPdf(t.dataset.id,keys);return true}await out(ds,`Farm thank-you cards ${periodName(t.dataset.id)}`);return true}
   if(kind==="frecipe"){if(!libData)await loadLibrary();const d=recipeDoc(t.dataset.id);if(!d){toast("Write the recipe on the Kitchen page first.");return true}await out([d],`Recipe ${MENU_MONTH(t.dataset.id)}`);return true}
   if(kind==="aboutme"){const c=children.get(t.dataset.id);if(!c||!c.aboutMe){toast("The family has not made the book yet.");return true}

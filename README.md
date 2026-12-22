@@ -1369,6 +1369,6 @@ Documentation has a Tour flyer page. It makes one sheet a family takes home from
 - **Her words.** Every line is a box under The words. A question with no answer stays off the flyer. With no link, the code and the line about scanning stay off.
 - **Where the facts came from.** The first words were checked against the school website and the 2026 Family Handbook on December 21, 2026.
 - **The layout.** Both sides are drawn by drawFlyer. A row of photos cut to one height, the opening words on green, four short facts, the answers in two columns, and the closing box. The words are set as large as the page allows. Each short fact is one box, the large words, a bar, then the small words (December 22, 2026).
-- **The food side** in the flyer uses the Farm to School words and counts with photos that have no face, and the page shows those photos before printing.
+- **The food side** in the flyer uses the Farm to School words and counts, with up to three photos the director chooses under Change a food photo. A photo with children in it is trimmed below their faces, and the part taken off is never in the printed file. Trim the top and Show more move the line, and it can never go back past the faces. A photo whose faces sit too low is not offered.
 - **Printing.** Print the tour flyer, two sides, on the page. The Farm to School button prints the same two sides and sends the director to the page first when no photos are chosen.
 - Kept in settings/tourflyer, which only the director changes. The code is drawn by vendor/qrcode.js.
