@@ -3992,6 +3992,8 @@ function renderWallsec(){const m=$("#main");if(!m)return;const places=wsPlaces()
       else if(s.role==="class"){const room=CLASSROOMS[s.i],n=room?F.kids.filter(r=>r.c.classroom===room).length:0;tiles[s.id]=n?{label:`${room} class sheet, ${n} children`,fixed:true}:null}
       else{const r=F.out[s.id];tiles[s.id]=r?{thumb:photoThumb(r.p.n),label:r.c.first}:null}}
     ctl=fld("Month",`<select data-ws="month">${opt(months.map(x=>[x,motmName(x)]),c.month)}</select>`)+fld("Lens",`<select data-ws="lens">${opt(LENSES.filter(l=>l&&has(l.name)).map(l=>[l.id,l.name]),c.lens)}</select>`)+fld("Heading",`<input data-ws="heading" value="${esc(wsHeading(c))}">`);
+    {const one=place.slots.filter(s=>s.role==="kid"&&s.k==="L").length,two=new Set(place.slots.filter(s=>s.pair!=null).map(s=>s.pair)).size;
+      notes.push(`The landscape letter sheets are the heading${one?`, ${one} single moments`:""} and ${two} Two per page sheets with two children each, at child height.`)}
     notes.push("The class sheets and the Lens come as they are. Change a child's moment on Moments of the month.");
     if(open){if(open.role==="kid"){const list=F.kids.filter(r=>!F.used.has(r.c.id)).sort((a,b)=>String(a.c.classroom||"").localeCompare(String(b.c.classroom||""))||a.c.first.localeCompare(b.c.first)).slice(0,80);
         tray=grid(list.map(r=>pickBtn(r.c.id,photoThumb(r.p.n),r.c.first,r.c.classroom||"")).join(""))+acts}
@@ -4007,6 +4009,9 @@ function renderWallsec(){const m=$("#main");if(!m)return;const places=wsPlaces()
   const filled=place.slots.filter(s=>tiles[s.id]).length,empty=place.slots.length-filled;
   const count=k=>place.slots.filter(s=>k.includes(s.k)).length,shape=[[count("P"),"upright 11 by 17"],[count("Q"),"landscape 11 by 17"],[count("L")+count("H")/2,"landscape letter"],[count("U"),"upright letter"],[count("C"),"clipboards"]].filter(x=>x[0]).map(x=>x[0]+" "+x[1]).join(", ");
   const bx=place.slots.map(s=>{const [w,h]=WS_SZ[s.k];return [s.x-w/2,s.x+w/2,s.top,s.top-h]}),x0=Math.min(...bx.map(a=>a[0]))-2,x1=Math.max(...bx.map(a=>a[1]))+2,y1=Math.max(...bx.map(a=>a[2]))+2,y0=Math.min(...bx.map(a=>a[3]))-2,W=x1-x0,H=y1-y0;
+  // a Two per page sheet is one landscape letter sheet with two children, so its two halves sit inside one sheet outline
+  const frames=[...new Set(place.slots.filter(s=>s.pair!=null).map(s=>s.pair))].map(i=>{const ps=place.slots.filter(s=>s.pair===i),cx=ps.reduce((n,s)=>n+s.x,0)/ps.length,top=ps[0].top;
+    return `<div aria-hidden="true" style="position:absolute;left:${((cx-5.75-x0)/W*100).toFixed(2)}%;top:${((y1-top-.25)/H*100).toFixed(2)}%;width:${(11.5/W*100).toFixed(2)}%;height:${(9/H*100).toFixed(2)}%;border:2px solid #6f7673;border-radius:5px;background:#f4f5f4"></div>`}).join("");
   const tile=s=>{const [w,h]=WS_SZ[s.k],t=tiles[s.id],on=wsOpen===s.id;
     return `<button data-wsslot="${esc(s.id)}" aria-pressed="${on}" aria-label="${esc(s.row+", "+WS_KIND[s.k]+(t?", "+t.label:", empty"))}" title="${esc(s.row+(t?", "+t.label:", empty"))}" style="position:absolute;left:${((s.x-w/2-x0)/W*100).toFixed(2)}%;top:${((y1-s.top)/H*100).toFixed(2)}%;width:${(w/W*100).toFixed(2)}%;height:${(h/H*100).toFixed(2)}%;padding:0;overflow:hidden;background:#fff;border-radius:4px;cursor:pointer;border:${on?"3px solid var(--accent,#8c4632)":t?"1px solid #9aa09d":"1px dashed #b9bfbc"};${s.k==="C"?"border-top:6px solid #a9805c;":""}">
       ${t&&t.thumb?`<img src="${esc(t.thumb)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`:`<span style="display:block;padding:4px;font-size:11px;line-height:1.25;color:${t?"var(--ink)":"#8a908d"};overflow:hidden">${esc(t?t.label:"Empty")}</span>`}</button>`};
@@ -4016,7 +4021,7 @@ function renderWallsec(){const m=$("#main");if(!m)return;const places=wsPlaces()
       <div class="cnt">${place.job?`<b style="color:var(--ink)">What this spot is for.</b> ${esc(place.job)} `:""}${esc(shape)}.</div></section>
     <div class="hint" style="margin:10px 0">${filled} of ${place.slots.length} holders filled${empty?`, ${empty} empty`:""}. ${esc(notes.join(" "))}</div>
     <section class="card"><div class="secthead"><h3 style="font-size:17px">The section as it hangs</h3><span class="cnt">Tap a holder to exchange it</span></div>
-      <div style="position:relative;width:100%;max-width:${Math.round(Math.min(1100,W*15))}px;margin:8px auto 0;aspect-ratio:${W.toFixed(1)}/${H.toFixed(1)};background:#fff">${place.slots.map(tile).join("")}</div></section>
+      <div style="position:relative;width:100%;max-width:${Math.round(Math.min(1100,W*15))}px;margin:8px auto 0;aspect-ratio:${W.toFixed(1)}/${H.toFixed(1)};background:#fff">${frames}${place.slots.map(tile).join("")}</div></section>
     ${open?`<section class="card" style="border-color:var(--accent,#8c4632)"><div class="secthead"><h3 style="font-size:17px">${esc(open.row)}</h3><span class="cnt">${esc(WS_KIND[open.k])}${tiles[open.id]?" · "+esc(tiles[open.id].label):" · Empty"}</span></div>${tray}</section>`:""}
     <section class="card"><div class="actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
       <button class="btn small" data-wsprint="letter" ${wsBusy?"disabled":""}>${wsBusy==="letter"?"Making the set":"Print the set on letter paper"}</button>
@@ -5900,7 +5905,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="5ea145720e04";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="39a207fa3c77";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
