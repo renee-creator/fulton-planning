@@ -15982,7 +15982,7 @@ async function printsClick(t){
       quote={t:"quote",words:displayText(m.quote,mode),by:""};
       qs.forEach((q,k)=>{const a=lensWallSeen((m.answers||[])[k]);if(has(a))sects.push({t:"sect",label:q,text:displayText(a,mode)})})}
     const lq=lensQuote(LENS),tail=lq?[{t:"box",text:"\u201c"+wallWords(lq.text)+"\u201d",by:lq.by}]:[];
-    const make=(S,q)=>({centered:true,display:true,onePage:true,type:"report",acc:"individual",title:LENS.name||"Our lens",intro:LENS.description||"",details,photos,blocks:[...(quote?[quote]:[]),...S,...(q?tail:[])]});
+    const make=(S,q)=>({centered:true,display:true,onePage:true,capS:1.15,type:"report",acc:"individual",title:LENS.name||"Our lens",intro:LENS.description||"",details,photos,blocks:[...(quote?[quote]:[]),...S,...(q?tail:[])]});
     // the sheet is always one page. When the reading runs long, each answer keeps its first sentence, then the last
     // questions give way, so the photo and the child's words stay (December 21, 2026)
     const first=t=>(String(t).match(/^[^.!?]+[.!?]+["\u201d')]*/)||[t])[0].trim();

@@ -5662,7 +5662,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="394ba9f18be2";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="7fd8f32200d8";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -17329,7 +17329,7 @@ async function printsClick(t){
       quote={t:"quote",words:displayText(m.quote,mode),by:""};
       qs.forEach((q,k)=>{const a=lensWallSeen((m.answers||[])[k]);if(has(a))sects.push({t:"sect",label:q,text:displayText(a,mode)})})}
     const lq=lensQuote(LENS),tail=lq?[{t:"box",text:"\u201c"+wallWords(lq.text)+"\u201d",by:lq.by}]:[];
-    const make=(S,q)=>({centered:true,display:true,onePage:true,type:"report",acc:"individual",title:LENS.name||"Our lens",intro:LENS.description||"",details,photos,blocks:[...(quote?[quote]:[]),...S,...(q?tail:[])]});
+    const make=(S,q)=>({centered:true,display:true,onePage:true,capS:1.15,type:"report",acc:"individual",title:LENS.name||"Our lens",intro:LENS.description||"",details,photos,blocks:[...(quote?[quote]:[]),...S,...(q?tail:[])]});
     // the sheet is always one page. When the reading runs long, each answer keeps its first sentence, then the last
     // questions give way, so the photo and the child's words stay (December 21, 2026)
     const first=t=>(String(t).match(/^[^.!?]+[.!?]+["\u201d')]*/)||[t])[0].trim();
