@@ -31,8 +31,8 @@ test('a hallway section fills from a thread, keeps child height to photos, excha
   assert.strictEqual(r.title, 'Wall sections'); assert.strictEqual(r.n, 14); assert.strictEqual(r.src, 'thread:t1');
   assert.strictEqual(r.filled, 14); assert.ok(r.kidsOk, 'child height holders carry photos of children'); assert.ok(!r.dup, 'no moment twice');
   assert.notStrictEqual(r.before, r.want); assert.strictEqual(r.after, r.want, 'the exchange holds');
-  const [letter, big] = r.got; assert.match(letter.name, /Wall section Hallway, office door to adult bathroom letter sheets\.pdf/); assert.match(big.name, /11 by 17 sheets\.pdf/);
-  const ls = sizes(letter.b64); assert.strictEqual(ls.filter(x => x === '792x612').length, 8, 'eight landscape letter'); assert.strictEqual(ls.filter(x => x === '612x792').length, 5, 'five upright letter');
+  const [letter, big] = r.got; assert.match(letter.name, /Wall section Hallway, office door to adult bathroom on letter paper\.pdf/); assert.match(big.name, /11 by 17 sheets\.pdf/);
+  const ls = sizes(letter.b64); assert.strictEqual(ls.filter(x => x === '792x612').length, 10, 'eight landscape letter and the two halves of the 11 by 17'); assert.strictEqual(ls.filter(x => x === '612x792').length, 5, 'five upright letter');
   assert.deepStrictEqual(sizes(big.b64), ['792x1224']);
   assert.doesNotMatch(Buffer.from(letter.b64, 'base64').toString('latin1'), /\(Ann\)/);
   assert.deepStrictEqual(s.errors, []);
@@ -64,12 +64,12 @@ test('the entry wall set and a classroom display print at their sizes', async t 
     return { kids, uniq: new Set(kids).size, plans: ['b1', 'b2', 'b3'].map(k => R.out[k] && R.out[k].id), cp: R.out.cp && R.out.cp.id, ev: rp.slots.filter(x => x.role === 'ev' && R.out[x.id]).map(x => x.g + ':' + R.out[x.id].key), got: window.__got.map(g => ({ name: g.name, b64: g.b64 })) }; });
   assert.strictEqual(r.kids.length, 10, 'four single moments and six at child height'); assert.strictEqual(r.uniq, 10);
   const [el, eb, rl, rb] = r.got;
-  const els = sizes(el.b64); assert.strictEqual(els.length, 8, 'heading, four singles and three Two per page'); assert.ok(els.every(x => x === '792x612'));
+  const els = sizes(el.b64); assert.ok(els.length >= 14, 'heading, four singles, three Two per page, and the class sheets in halves'); assert.ok(els.every(x => x === '792x612'));
   assert.deepStrictEqual(sizes(eb.b64).filter(x => x === '792x1224').length, sizes(eb.b64).length); assert.ok(sizes(eb.b64).length >= 3, 'the class sheets, and the lens when it has a meaning');
   assert.strictEqual(r.cp, 'cp'); assert.deepStrictEqual(r.plans.slice().sort(), ['g1', 'g2', 'i1']);
   const g = rpIndex => r.ev.filter(x => x.startsWith(rpIndex + ':')).length; assert.ok(r.ev.some(x => /n:e0/.test(x)), 'a words only observation is evidence here');
   assert.strictEqual(r.ev.filter(x => /n:e\d/.test(x)).length, 3, 'the plan\'s own observations fill its holders');
-  assert.ok(sizes(rl.b64).length >= 6 && sizes(rl.b64).every(x => x === '612x792')); assert.deepStrictEqual(sizes(rb.b64), ['1224x792']);
+  assert.ok(sizes(rl.b64).length >= 8 && sizes(rl.b64).every(x => x === '612x792'), 'plans, evidence and the Classroom plan in two upright halves'); assert.deepStrictEqual(sizes(rb.b64), ['1224x792']);
   assert.deepStrictEqual(s.errors, []);
   await s.close();
 });

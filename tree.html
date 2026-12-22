@@ -3908,16 +3908,23 @@ async function wsJobs(place,c){const jobs=[],add=(s,blob,x)=>{if(blob)jobs.push(
       else if(s.role==="plan")add(s,await makePdf([v],"",'quiet'),{all:true,row:s.row+", "+planTitle(v)});
       else add(s,await wsDocBlob(await wsItemDoc(v,s),s.k))}}
   return jobs}
-// the set, each sheet at its holder's size with a small mark for where it hangs. The 11 by 17 sheets print apart from the
-// letter sheets, and a plan on a clipboard keeps every page.
+// the set on letter paper, each sheet with a small mark for where it hangs. An 11 by 17 sheet prints as its two halves to
+// tape together, since the school's printer takes letter paper. The whole 11 by 17 sheets can also print for a print shop.
+// A plan on a clipboard keeps every page.
 async function wsPrint(big){const place=wsPlaces().find(p=>p.id===wsPlaceId);if(!place||wsBusy)return;const c=wsCfg(place.id);wsBusy=big?"big":"letter";renderWallsec();
-  try{progress("Making the sheets");const jobs=(await wsJobs(place,c)).filter(j=>(j.k==="P"||j.k==="Q")===!!big);
-    if(!jobs.length){toast(big?"This spot has no 11 by 17 sheets to print yet.":"This spot has no letter sheets to print yet.");return}
+  try{progress("Making the sheets");const jobs=(await wsJobs(place,c)).filter(j=>!big||j.k==="P"||j.k==="Q");
+    if(!jobs.length){toast(big?"This spot has no 11 by 17 sheets to print yet.":"This spot has nothing to print yet.");return}
     const L=await TREE_KIT.pdfLib(),out=await L.PDFDocument.create(),font=await out.embedFont(L.StandardFonts.Helvetica),code=/^[OKZ]\d/.test(place.id)?place.id+", ":"";
     for(const j of jobs){const src=await L.PDFDocument.load(await j.blob.arrayBuffer()),all=src.getPages(),pages=await out.embedPages(j.all?all:all.slice(0,1));const W=WS_SZ[j.k][0]*72,H=WS_SZ[j.k][1]*72;
-      for(const pg of pages){const sh=out.addPage([W,H]),s=Math.min(W/pg.width,H/pg.height);sh.drawPage(pg,{x:(W-pg.width*s)/2,y:(H-pg.height*s)/2,xScale:s,yScale:s});
-        sh.drawText((code+j.row).replace(/[^\x20-\x7E]/g," ").slice(0,90),{x:14,y:9,size:7,font,color:L.rgb(.55,.57,.56)})}}
-    const name=`Wall section ${place.name} ${big?"11 by 17 sheets":"letter sheets"}`;out.setTitle(name);out.setCreator("Fulton Community School");out.setProducer("TREE");
+      const mark=(sh,t)=>sh.drawText(t.replace(/[^\x20-\x7E]/g," ").slice(0,110),{x:14,y:9,size:7,font,color:L.rgb(.55,.57,.56)});
+      for(const pg of pages){const s=Math.min(W/pg.width,H/pg.height),ox=(W-pg.width*s)/2,oy=(H-pg.height*s)/2;
+        // on letter paper an 11 by 17 sheet prints as its two halves at full size, to tape together along the dashed line
+        if(!big&&(j.k==="P"||j.k==="Q")){const up=j.k==="P",hw=up?W:W/2,hh=up?H/2:H;
+          [[up?"top":"left",0,up?-hh:0],[up?"bottom":"right",up?0:-hw,0]].forEach(([nm,dx,dy],i)=>{const sh=out.addPage([hw,hh]);sh.drawPage(pg,{x:ox+dx,y:oy+dy,xScale:s,yScale:s});
+            const a=up?(i?{x:0,y:hh-.5}:{x:0,y:.5}):(i?{x:.5,y:0}:{x:hw-.5,y:0}),b=up?{x:hw,y:a.y}:{x:a.x,y:hh};sh.drawLine({start:a,end:b,thickness:.6,color:L.rgb(.6,.62,.61),dashArray:[4,4]});
+            mark(sh,`${code}${j.row}, ${nm} half of the 11 by 17. Tape to the ${up?(i?"top":"bottom"):(i?"left":"right")} half.`)})}
+        else{const sh=out.addPage([W,H]);sh.drawPage(pg,{x:ox,y:oy,xScale:s,yScale:s});mark(sh,code+j.row)}}}
+    const name=`Wall section ${place.name} ${big?"11 by 17 sheets":"on letter paper"}`;out.setTitle(name);out.setCreator("Fulton Community School");out.setProducer("TREE");
     await saveFile(new Blob([await out.save({useObjectStreams:false})],{type:"application/pdf"}),safeFile(name)+".pdf")}
   finally{wsBusy="";if(view==="wallsec")renderWallsec()}}
 function renderWallsec(){const m=$("#main");if(!m)return;const places=wsPlaces(),place=places.find(p=>p.id===wsPlaceId)||places[0];wsPlaceId=place.id;wsWatch(place.id);const c=wsCfg(place.id);
@@ -3969,10 +3976,10 @@ function renderWallsec(){const m=$("#main");if(!m)return;const places=wsPlaces()
       <div style="position:relative;width:100%;max-width:${Math.round(Math.min(1100,W*15))}px;margin:8px auto 0;aspect-ratio:${W.toFixed(1)}/${H.toFixed(1)};background:#fff">${place.slots.map(tile).join("")}</div></section>
     ${open?`<section class="card" style="border-color:var(--accent,#8c4632)"><div class="secthead"><h3 style="font-size:17px">${esc(open.row)}</h3><span class="cnt">${esc(WS_KIND[open.k])}${tiles[open.id]?" · "+esc(tiles[open.id].label):" · Empty"}</span></div>${tray}</section>`:""}
     <section class="card"><div class="actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-      <button class="btn small" data-wsprint="letter" ${wsBusy?"disabled":""}>${wsBusy==="letter"?"Making the letter sheets":"Print the letter sheets"}</button>
-      ${count("PQ")?`<button class="btn small" data-wsprint="big" ${wsBusy?"disabled":""}>${wsBusy==="big"?"Making the 11 by 17 sheets":"Print the 11 by 17 sheets"}</button>`:""}
+      <button class="btn small" data-wsprint="letter" ${wsBusy?"disabled":""}>${wsBusy==="letter"?"Making the set":"Print the set on letter paper"}</button>
+      ${count("PQ")?`<button class="btn small ghost" data-wsprint="big" ${wsBusy?"disabled":""}>${wsBusy==="big"?"Making the 11 by 17 sheets":"11 by 17 sheets for a print shop"}</button>`:""}
       ${Object.keys(c.picks).length?`<button class="btn small ghost" data-wsreset="1">Start over from TREE's picks</button>`:""}</div>
-      <div class="cnt" style="margin-top:6px">Each sheet prints at its holder's size with a small mark for where it hangs. Choices are kept for the team.</div></section>`}
+      <div class="cnt" style="margin-top:6px">Everything prints on letter paper. Each 11 by 17 sheet prints as two halves to tape together along the dashed line. Each sheet carries a small mark for where it hangs. Choices are kept for the team.</div></section>`}
 document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset]");if(!t)return;
   if(t.dataset.wsslot!=null){wsOpen=wsOpen===t.dataset.wsslot?"":t.dataset.wsslot;renderWallsec();return}
   const c=wsCfg(wsPlaceId);
@@ -5850,7 +5857,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="17aab8ec6de7";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="6d2d64d2c4c6";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
