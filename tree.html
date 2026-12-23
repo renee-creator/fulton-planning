@@ -2698,9 +2698,14 @@ async function fetchPhoto(u){
   if(isPic){const blob=await r.blob();photoKeep(id,blob);return new Response(blob,{headers:{"Content-Type":blob.type||"image/jpeg"}})}
   return r;
 }
-// a picture on a card that does not load is asked for again once, with a fresh key
-document.addEventListener("error",e=>{const im=e.target;if(!(im instanceof HTMLImageElement)||!/\/original\//.test(im.src)||im.dataset.retried)return;im.dataset.retried="1";
-  const m=im.src.match(/\/original\/([^?]+)/);Promise.resolve(window.FP_RENEW_KEY&&window.FP_RENEW_KEY()).then(()=>{if(m&&window.FP_ORIGINAL_URL)im.src=window.FP_ORIGINAL_URL(decodeURIComponent(m[1]))+"&r="+Date.now()})},true);
+// A picture on a card that does not load is asked for again once, with a fresh key. If it fails again and a next copy
+// is known for it (see photoThumb), that copy takes its place, ending with the original, which is asked again the same way.
+document.addEventListener("error",e=>{const im=e.target;if(!(im instanceof HTMLImageElement))return;
+  const src=im.src,m=src.match(/\/original\/([^?]+)/);
+  if(m&&!/&r=\d+$/.test(src)&&im.dataset.retried!==m[1]){im.dataset.retried=m[1];
+    Promise.resolve(window.FP_RENEW_KEY&&window.FP_RENEW_KEY()).then(()=>{if(im.src!==src||!window.FP_ORIGINAL_URL)return;const nu=window.FP_ORIGINAL_URL(decodeURIComponent(m[1]))+"&r="+Date.now();
+      if(photoFallback.has(src))photoFallback.set(nu,photoFallback.get(src));if(photoLarger.has(src))photoLarger.set(nu,photoLarger.get(src));im.src=nu});return}
+  const fb=photoFallback.get(src);if(!fb||photoBad.has(src))return;photoBad.add(src);im.src=fb},true);
 function drdpPrompt(v,cs,S,ms,nPhotos,full){
   const eld=cs.some(kidEld);
   const well=cs.map(c=>({c,w:(full&&full.get(c.id))||[]})).filter(x=>x.w.length);
@@ -6145,7 +6150,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="25ca8a563939";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="a2e8bc020112";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -11912,13 +11917,28 @@ async function makeThumb(blob){
   cv.getContext("2d").drawImage(bm,0,0,cv.width,cv.height);if(bm.close)bm.close();
   return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error("The small copy could not be made")),"image/jpeg",.82))}
 async function keepThumb(blob,cid){try{if(!window.FP_KEEP_ORIGINAL)return"";return await window.FP_KEEP_ORIGINAL(await makeThumb(blob),"moment-thumb.jpg",cid)}catch(e){console.warn("No small copy",e);return""}}
-// lists, cards and the observation picker take the server's resized copy, /photo/<id>?w=1200, when it offers one, and fall
-// back to the small copy or the original when that copy cannot be loaded. Printing, slides and walls keep the full size.
-const photoFallback=new Map(),photoBad=new Set();
-function photoThumb(n){const ph=n&&n.photo;const small=ph&&ph.thumb&&window.FP_ORIGINAL_URL&&!nPreview.get(n.id)?window.FP_ORIGINAL_URL(ph.thumb):photoSrc(n);
-  if(ph&&ph.id&&window.FP_PHOTO_URL&&!nPreview.get(n.id)){const u=window.FP_PHOTO_URL(ph.id,1200);if(u&&!photoBad.has(u)){photoFallback.set(u,small);return u}}
-  return small}
-document.addEventListener("error",e=>{const im=e.target;if(!im||im.tagName!=="IMG")return;const fb=photoFallback.get(im.src);if(!fb||photoBad.has(im.src))return;photoBad.add(im.src);im.src=fb},true);
+/* Lists, cards and the observation picker show the small copy first, 640 pixels on the long side, which is a file of
+   about a twentieth the size of the original and needs no resizing by the server (December 23, 2026). Where a photo is
+   drawn larger than its small copy can fill, the server's 1200 pixel copy replaces it once that copy has arrived, so a
+   large photo on the screen is as sharp as before. A photo with no small copy takes the 1200 pixel copy as before. A copy
+   that cannot be loaded gives way to the next one, ending with the original. A screen sent to the printer takes the
+   1200 pixel copies first. Printouts, slides, walls and a photo opened by itself use the original, as they always have. */
+const photoFallback=new Map(),photoBad=new Set(),photoLarger=new Map();const PHOTO_STRETCH=1.25;
+function photoThumb(n){const ph=n&&n.photo;if(!ph)return"";const full=photoSrc(n);if(nPreview.get(n.id))return full;
+  const big=ph.id&&window.FP_PHOTO_URL?window.FP_PHOTO_URL(ph.id,1200):"";const bigOk=big&&!photoBad.has(big);
+  if(bigOk)photoFallback.set(big,full);
+  if(ph.thumb&&window.FP_ORIGINAL_URL){const small=window.FP_ORIGINAL_URL(ph.thumb);
+    if(!photoBad.has(small)){photoFallback.set(small,bigOk?big:full);if(bigOk)photoLarger.set(small,big);return small}}
+  return bigOk?big:full}
+// how far a photo is stretched past its own pixels where it is drawn. A phone's finer screen counts up to twice.
+function photoStretch(im){if(!im.naturalWidth||!im.naturalHeight)return 0;const d=Math.min(2,window.devicePixelRatio||1);
+  return Math.max(im.clientWidth/im.naturalWidth,im.clientHeight/im.naturalHeight)*d}
+function photoSharpen(im,always){const big=photoLarger.get(im.src);if(!big||photoBad.has(big))return;
+  if(!always&&photoStretch(im)<=PHOTO_STRETCH)return;
+  const from=im.src,pre=new Image();pre.onload=()=>{if(im.src===from)im.src=big};pre.onerror=()=>photoBad.add(big);pre.src=big}
+document.addEventListener("load",e=>{const im=e.target;if(im&&im.tagName==="IMG")photoSharpen(im,false)},true);
+window.addEventListener("beforeprint",()=>{for(const im of document.images){const big=photoLarger.get(im.src);if(big&&!photoBad.has(big))im.src=big}});
+window.TREE_PHOTO_SIZES_SHOWN=()=>[...document.images].filter(im=>im.complete&&im.naturalWidth).map(im=>({w:im.naturalWidth,h:im.naturalHeight,cw:im.clientWidth,small:photoLarger.has(im.src)}));
 // photos kept before small copies existed get one, a few at a time, from the director's browser while TREE is open
 let thumbRun=false;
 async function fillThumbs(){
