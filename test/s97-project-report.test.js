@@ -18,7 +18,9 @@ test('the project report is the team\'s record, once and in full', async t => {
   const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
   const r = await s.p.evaluate(() => { const x = projects.get('x1'); const full = projectDoc(x, true), sum = projectDoc(x, false);
     const txt = d => JSON.stringify(d.blocks); return { why: /Why TREE offered it/.test(txt(full) + txt(sum)), carol: (txt(full).match(/We saw Carol on the walk/g) || []).length, seen: full.meta.find(m => m[0] === 'Seen')[1], gathered: full.meta.find(m => m[0] === 'Gathered')[1] }; });
-  assert.strictEqual(r.why, false, 'no note on why TREE offered something');
+  // December 23, 2026. The director saw the report with and without the why and chose to have it print again, so the why
+  // stays with what TREE offered on the prints as on the screen. This reverses the December 20 choice.
+  assert.strictEqual(r.why, true, 'the why TREE offered something prints with it');
   assert.strictEqual(r.carol, 1, 'an observation kept twice prints once');
   assert.match(r.seen, /December 1, 2026$/, 'the dates reach the last entry: ' + r.seen);
   assert.match(r.gathered, /^2 observations/);
@@ -49,7 +51,7 @@ test('thread classroom sizes, lens statement and team records without TREE notes
   assert.ok(r.got[0].startsWith('half:'), 'two per page as before');
   assert.ok(r.got[1].startsWith('poster:') && /11 by 17/.test(r.got[1]), 'an 11 by 17 choice');
   assert.ok(r.got[2].startsWith('poster:Lens') && /11 by 17/.test(r.got[2]), 'the lens on 11 by 17');
-  assert.strictEqual(r.why, false, 'no note from TREE on the thread print');
+  assert.strictEqual(r.why, true, 'the why prints on the thread print too (December 23, 2026)');
   assert.deepStrictEqual(s.errors, []);
   await s.close();
 });
