@@ -124,7 +124,8 @@ test('an opening that stopped is told by the next one, a refusal says why, and a
   const fx = await start(); const b = await chromium.launch(); t.after(async () => { await b.close(); await fx.stop(); });
   await fx.ready();
   // the last opening on this device stopped half a minute into loading the records
-  const marker = JSON.stringify({ stage: 'records', at: Date.now() - 90000, last: Date.now() - 60000 });
+  // one reading of the clock, so the half minute is exact whichever millisecond the test runs in
+  const t0 = Date.now(); const marker = JSON.stringify({ stage: 'records', at: t0 - 90000, last: t0 - 60000 });
   const s = await page(fx, b, ['ok'], { 'tree-boot': marker });
   await s.p.goto(fx.page); await opened(s.p); await s.p.waitForTimeout(800);
   const told = s.seen.usage.find(u => u.boot); assert.ok(told); assert.strictEqual(told.boot.stopped, 'records'); assert.strictEqual(told.boot.ms, 30000); assert.strictEqual(told.boot.tries, 0);
