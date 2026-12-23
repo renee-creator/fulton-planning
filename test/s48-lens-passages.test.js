@@ -83,7 +83,7 @@ test('the Lens page shows the kept passage with its why, the other in a fold, an
   assert.match(outside, /\b1\s*moments in educators' words/, 'the tally counts kept passages only');
   // the print lists the kept one with its why
   const print = await s.p.evaluate(() => JSON.stringify(lensDocs(true).flatMap(d => d.blocks).map(b => b.text || '')));
-  assert.match(print, /represent a bridge/); assert.match(print, /Why TREE offered it\. The stool stands for a bridge/); assert.ok(!/wait in line/.test(print));
+  assert.match(print, /represent a bridge/); assert.match(print, /"The stool stands for a bridge/); assert.ok(!/Why TREE offered it/.test(print)); assert.ok(!/wait in line/.test(print));
   // Keep it brings it into the passages, with her name, and the server keeps it by hand
   await s.p.click('[data-lkeep]'); await s.p.waitForTimeout(1200);
   const now = await s.p.evaluate(() => document.querySelector('#main').innerText);

@@ -26,7 +26,7 @@ test('one project and lens moments keep their why', async t => {
   const lt = await s.p.evaluate(() => document.querySelector('#main').innerText);
   assert.match(lt, /Why TREE offered it\. The child drew with the mud as it dried\./);
   const ld = await s.p.evaluate(() => JSON.stringify(lensDocs(true).flatMap(d => d.blocks).filter(b => b.quiet).map(b => b.text)));
-  assert.match(ld, /Why TREE offered it\. The child drew with the mud as it dried\./);
+  assert.match(ld, /"The child drew with the mud as it dried\./); assert.ok(!/Why TREE offered it/.test(ld), 'the statement prints without its label (December 23, 2026)');
   await s.p.evaluate(() => goView('moments')); await s.p.waitForSelector('#nw-w1', { state: 'attached' });
   assert.match(await s.p.$eval('#nw-w1', e => e.innerText), /Why TREE offered it\. The child drew with the mud as it dried\./);
   // the lens why is editable by the director

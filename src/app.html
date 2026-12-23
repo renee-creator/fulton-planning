@@ -15020,9 +15020,10 @@ function threadDoc(t){
   const pr=projectOfThread(t.id);const blocks=[];
   if(has(t.question))blocks.push(dLead("The question we are following",t.question));
   const qs=pickSpread(ev,4);
-  // the why stays with what TREE offered on the prints too, as on the screen (the director's choice again, December 23, 2026)
-  {const w=whyText(t.origin&&t.origin.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})}
-  if(qs.length){blocks.push(dSub("In educators' words"));qs.forEach(e=>{const pl=rec(e.planId);blocks.push(dQuote(e.text,whoLine(pl),shortWeek(e.week||pl.weekOf)));const w=whyText(e.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})})}
+  // the reason TREE gave stays with what it offered on the prints, as its statement alone. The words Why TREE offered it
+  // stay on the screen and are left off the prints (the director's choice, December 23, 2026)
+  {const w=whyText(t.origin&&t.origin.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:w})}
+  if(qs.length){blocks.push(dSub("In educators' words"));qs.forEach(e=>{const pl=rec(e.planId);blocks.push(dQuote(e.text,whoLine(pl),shortWeek(e.week||pl.weekOf)));const w=whyText(e.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:w})})}
   {const lr=threadLastRemarks(t);if(lr){blocks.push(dSub("Where it is now"));blocks.push(dQuote(lr.text,pBy(byLine(lr.p))))}}
   {const ns=threadNotices(t).filter(n=>n.photo).sort((a,b)=>(a.at||0)-(b.at||0)),posts=ns.filter((n,i)=>ns.findIndex(o=>(o.group||o.id)===(n.group||n.id))===i);
     const ph=spread(posts,2);if(ph.length){blocks.push(dSub("Moments along the way"));ph.forEach(n=>{blocks.push(dPhoto(n,150,false));blocks.push(dText([momentHeading(n),shortDate(n.at)].filter(Boolean).join(", "),firstLine(momentBody(n)||n.noticed,220)))})}}
@@ -15361,7 +15362,7 @@ function projectDoc(x,long){
   const after=pls.filter(pl=>planAfter(pl));
   if(has(projUnder(x)))blocks.push(dLead("What may lie underneath",projUnder(x)));
   if(has(x.experience))blocks.push(dText("The experience it grew from",x.experience));
-  {const w=whyText(x.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})}
+  {const w=whyText(x.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:w})}
   if(has(projIntent(x)))blocks.push(dText("Our intent as educators",projIntent(x)));
   const earlier=projEarlier(x,"underneath").slice(0,long?6:2);
   if(earlier.length)blocks.push(dList("How our reading has changed",earlier.map(r=>`${shortDate(r.at)}. ${r.text}`)));
@@ -15371,13 +15372,13 @@ function projectDoc(x,long){
     for(const {t} of ths){const c=(x.classrooms||[]).find(c=>c.room===t.classroom);
       const where=[c&&t.classroom===x.home?"where the project began":"",c&&t.classroom!==x.home&&c.week?"joined "+shortWeek(c.week):"",c&&t.classroom!==x.home&&PJOIN[c.how]?"through "+PJOIN[c.how].toLowerCase():""].filter(Boolean).join(", ");
       blocks.push(dItem(t.name,t.question||"",where?where[0].toUpperCase()+where.slice(1):"",[t.classroom?t.classroom+" class":"All classes"]));
-      {const w=whyText(projThreadWhy(x,t.id));if(w)blocks.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})}
+      {const w=whyText(projThreadWhy(x,t.id));if(w)blocks.push({t:"text",label:"",quiet:true,text:w})}
       if(long){const ev=[...(t.evidence||[])].filter(e=>e&&has(e.text)&&rec(e.planId)).sort((a,b)=>(a.week||"").localeCompare(b.week||""));
         ev.slice(-4).forEach(e=>blocks.push(dQuote(e.text,pBy(byLine(rec(e.planId))))))}}}
   const posts=obs.filter((n,i)=>obs.findIndex(o=>(o.group||o.id)===(n.group||n.id))===i);
   if(!long){const ph=spread(posts.filter(n=>n.photo),2);if(ph.length){blocks.push(dSub("Moments along the way"));
       ph.forEach(n=>{blocks.push(dPhoto(n,140,false));blocks.push(dText([momentHeading(n),shortDate(n.at)].filter(Boolean).join(", "),firstLine(n.photo?momentBody(n):n.noticed,220)))})}}
-  if(projWeb(x).branches.length){blocks.push(dSub("Possible directions"));blocks.push({t:"web",web:projWeb(x)});const w=whyText(x.web&&x.web.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})}
+  if(projWeb(x).branches.length){blocks.push(dSub("Possible directions"));blocks.push({t:"web",web:projWeb(x)});const w=whyText(x.web&&x.web.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:w})}
   const meta=[["Classes",roomsText(x)],["Seen",(()=>{const ds=[...obs.map(n=>iso(new Date(n.at||0))),...pls.map(pl=>pl.weekOf)].filter(Boolean).sort();if(!ds.length)return weeksSpan(ws)||"Started "+shortDate(x.createdAt);const L=d=>longDate(d);return ds[0]===ds[ds.length-1]?L(ds[0]):`${L(ds[0]).replace(/, \d{4}$/,ds[0].slice(0,4)===ds[ds.length-1].slice(0,4)?"":"$&")} to ${L(ds[ds.length-1])}`})()],["Gathered",[obs.length&&`${obs.length} observation${obs.length>1?"s":""}`,pls.length&&`${pls.length} plan${pls.length>1?"s":""}`].filter(Boolean).join(", ")||"Nothing yet"]];
   if(!long)return {display:true,type:"report",acc:"classroom",title:x.name||"Project",meta,blocks};
   // the record, week by week. Observations in the order they were kept, and the week's final remarks after them
@@ -15389,7 +15390,7 @@ function projectDoc(x,long){
         const body=(n.photo?momentBody(n):String(n.noticed||""))+(has(n.wonder)?"\n"+wonderLine(n.wonder):"");
         if(n.photo){os.filter(o=>o.photo&&(o.group||o.id)===(n.group||n.id)).slice(0,3).forEach(o=>blocks.push(dPhoto(o,230,false)));blocks.push(dText([momentHeading(n),shortDate(n.at),credit].filter(Boolean).join(", "),body))}
         else blocks.push(dQuote(body,[credit,shortDate(n.at)].filter(Boolean).join(", ")));
-        {const w=whyText(projObsWhy(x,n));if(w)blocks.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})}}
+        {const w=whyText(projObsWhy(x,n));if(w)blocks.push({t:"text",label:"",quiet:true,text:w})}}
       for(const pl of rs)blocks.push(dText([pl.type==="smallgroup"?"After the week":"Final remarks",pBy(whoLine(pl))].filter(Boolean).join(", "),planAfter(pl)))}}
   if((x.groups||[]).length)blocks.push(dTags("Small groups carrying it",x.groups));
   if(has(x.returns))blocks.push(dText("How the work returns to the whole class",x.returns));
@@ -15431,7 +15432,7 @@ function lensDocs(long,cap){
       {const on=p&&p.notice&&notices.get(m.planId),pk=on&&(on.group||on.id);if(long&&on&&on.photo&&lph<8&&!lensPhSeen.has(pk)){lensPhSeen.add(pk);lph++;blocks.push(dPhoto(on,150,false))}}
       // the part of the plan a moment came from, so a reader can tell an observation from a provocation being planned
       blocks.push(dQuote(m.text,[whoLine(p),sectName(m.section),long&&cs.length?"thread "+cs[0].t.name:""].filter(Boolean).join(", "),shortWeek(m.week||(p&&p.weekOf))));
-      {const w=whyText(m.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})}
+      {const w=whyText(m.why);if(w)blocks.push({t:"text",label:"",quiet:true,text:w})}
 }
     if(moments.length>shown.length)blocks.push({t:"text",label:"",quiet:true,text:`${moments.length-shown.length} more passage${moments.length-shown.length>1?"s are":" is"} on the Lens page.`})}
   else blocks.push(dText("","No passages have been written in these weeks yet."));
@@ -15444,7 +15445,7 @@ function lensDocs(long,cap){
     {const nw=ps.filter(p=>(p.updatedAt||p.at||0)>(scan.createdAt||0)).length;b.push({t:"text",label:"",quiet:true,text:`Read on ${shortDate(scan.createdAt)}.${nw?` ${nw} plan${nw>1?"s and observations have":" or observation has"} changed or been kept since, and ${nw>1?"are":"is"} not in this reading.`:""}`})}
     scan.moments.forEach(m=>{const p=rec(m.planId);
       b.push(dQuote(m.quote,byLine(p),m.language||""));
-      {const w=whyText(m.why);if(w)b.push({t:"text",label:"",quiet:true,text:"Why TREE offered it. "+w})}
+      {const w=whyText(m.why);if(w)b.push({t:"text",label:"",quiet:true,text:w})}
       qs.forEach((q,k)=>{const a=(m.answers||[])[k];if(has(a))b.push({t:"qa",q,a})});
       b.push({t:"rule"})});
     if((scan.gaps||[]).length)b.push(dList("What we could notice next",scan.gaps));

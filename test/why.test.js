@@ -37,7 +37,7 @@ test('the why stays with what TREE offered', async t => {
   assert.strictEqual(await s.p.evaluate(() => projects.get('x1').evidence[0].why), 'The mud came back, and so did the shade');
   // the project print carries both
   const pdoc = await s.p.evaluate(() => JSON.stringify(projectDoc(projects.get('x1'), true).blocks.filter(b => b.quiet).map(b => b.text)));
-  assert.match(pdoc, /Why TREE offered it\. The same children carry shade/); assert.match(pdoc, /Why TREE offered it\. The mud came back, and so did the shade\./);
+  assert.match(pdoc, /"The same children carry shade/); assert.match(pdoc, /"The mud came back, and so did the shade\./); assert.ok(!/Why TREE offered it/.test(pdoc), 'the statement prints, and its label stays on the screen (December 23, 2026)');
   // How it connects reads the same stored why
   const how = await s.p.evaluate(() => howEvents().ev.filter(e => e.why).map(e => e.why));
   assert.ok(how.includes('The same children carry shade into the mud play.') && how.includes('The mud came back, and so did the shade'));
@@ -55,7 +55,7 @@ test('the why stays with what TREE offered', async t => {
   await s.p.evaluate(() => goView('threads')); await s.p.waitForSelector('#th-t2', { state: 'attached' }); await open();
   assert.match(await s.p.$eval('#th-t2', e => e.innerText), /Why TREE offered it\. The puddle caught the shade\./);
   const tdoc = await s.p.evaluate(() => JSON.stringify(threadDoc(threads.get('t2')).blocks.filter(b => b.quiet).map(b => b.text)));
-  assert.match(tdoc, /Why TREE offered it\. The puddle caught the shade\./);
+  assert.match(tdoc, /The puddle caught the shade\./); assert.ok(!/Why TREE offered it/.test(tdoc));
   // reading width. on a wide screen the hint follows the card up to 105ch, on a phone it keeps 72ch
   await s.p.evaluate(() => openProject('x1')); await s.p.waitForSelector('.card .hint');
   const wide = await s.p.$eval('.card .hint', e => getComputedStyle(e).maxWidth);
