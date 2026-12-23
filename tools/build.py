@@ -38,7 +38,9 @@ head = ('<!doctype html>\n' + GEN + '<html lang="en" data-theme="light">\n<head>
         '<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n'
         '<meta name="apple-mobile-web-app-title" content="TREE">\n<meta name="apple-mobile-web-app-status-bar-style" content="default">\n' + headbits +
         '<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}'
-        'body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>\n</head>\n<body>\n')
+        'body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>\n</head>\n<body>\n'
+        # TREE's startup guard is the first script on the page, ahead of the sign-in script and the program
+        + (root / "src/guard.html").read_text())
 out = head + body.replace(marker, shim + "\n" + marker) + "\n</body>\n</html>\n"
 # the Educators pages are their own script, loaded only when opened. Its address carries a short fingerprint of what is
 # in it, so a phone never keeps an old copy after a change.

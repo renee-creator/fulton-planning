@@ -1,0 +1,69 @@
+<script>
+/* TREE's startup guard (December 23, 2026). A few lines that run before anything else on the page, written in the
+   oldest form of the language so that every browser can read them. TREE's own program is two large scripts further down.
+   If a browser cannot read one of them, or one of them stops before it has finished starting, the page used to show its
+   heading and nothing more. Now the guard says so in plain words, offers Reload TREE, keeps everything waiting to be
+   saved on the device exactly where it is, and tells the program watch which browser it happened on. It turns no
+   browser away: a browser that can run TREE never sees it. */
+(function () {
+  var G = window.TREE_GUARD = { parts: {}, shown: false, done: false, errors: [] };
+  var t0 = new Date().getTime();
+  function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  function browser() {
+    var u = String(navigator.userAgent || ''), m;
+    if (/iPhone|iPad|iPod/.test(u) && (m = u.match(/OS (\d+)_/))) return 'iOS ' + m[1];
+    if ((m = u.match(/Edg\/(\d+)/))) return 'Edge ' + m[1];
+    if ((m = u.match(/Firefox\/(\d+)/))) return 'Firefox ' + m[1];
+    if ((m = u.match(/Chrome\/(\d+)/))) return 'Chrome ' + m[1];
+    if (/Safari\//.test(u) && (m = u.match(/Version\/(\d+)/))) return 'Safari ' + m[1];
+    return 'Other';
+  }
+  // the school's own server, or a local test server when the page itself is opened locally, the same rule TREE uses
+  function server() {
+    var m = String(location.search || '').match(/[?&]server=([^&]+)/), want = '';
+    try { want = m ? decodeURIComponent(m[1]).replace(/\/+$/, '') : ''; } catch (e) { want = ''; }
+    var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(want);
+    return local ? want : 'https://fulton-planning.onrender.com';
+  }
+  window.addEventListener('error', function (e) {
+    if (G.done || !e || !e.message) return;
+    if (G.errors.length < 3) G.errors.push(String(e.message).slice(0, 120));
+  }, true);
+  function tell(part) {
+    var token = lsGet('fp-token'); if (!token) return;
+    try {
+      var x = new XMLHttpRequest(); x.open('POST', server() + '/api/watch/usage', true);
+      x.setRequestHeader('Content-Type', 'application/json'); x.setRequestHeader('Authorization', 'Bearer ' + token);
+      x.send(JSON.stringify({ boot: { failed: true, part: part, browser: browser(), what: G.errors[0] || '' } }));
+    } catch (e) {}
+  }
+  function el(tag, css, text) { var n = document.createElement(tag); n.style.cssText = css; if (text) n.appendChild(document.createTextNode(text)); return n; }
+  function show(part) {
+    if (G.shown) return; G.shown = true;
+    // the stage is kept the way TREE keeps it, so the next opening that works also tells the program watch
+    lsSet('tree-boot', JSON.stringify({ stage: 'script', at: t0, last: new Date().getTime() }));
+    var box = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;background:#ffffff;color:#1f2a24;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:auto;padding:28px 18px;text-align:center');
+    box.id = 'tree-guard'; box.setAttribute('role', 'alert');
+    var card = el('div', 'max-width:440px;margin:8vh auto 0;line-height:1.45');
+    card.appendChild(el('h1', 'font-size:22px;margin:0 0 12px;font-weight:700', 'TREE could not start on this device'));
+    card.appendChild(el('p', 'font-size:16px;margin:0 0 10px', 'Part of TREE did not load, or this browser is too old to run it.'));
+    card.appendChild(el('p', 'font-size:16px;margin:0 0 16px', 'Anything waiting to be saved on this device is kept.'));
+    var b = el('button', 'font-size:16px;font-weight:600;padding:12px 22px;border-radius:10px;border:1px solid #2f5a43;background:#2f5a43;color:#ffffff;cursor:pointer', 'Reload TREE');
+    b.type = 'button'; b.id = 'tree-guard-reload'; b.onclick = function () { location.reload(); }; card.appendChild(b);
+    card.appendChild(el('p', 'font-size:15px;margin:18px 0 8px', 'If it happens again, update this device or open TREE on another one, and tell the director.'));
+    var a = el('a', 'font-size:15px;color:#2f5a43;font-weight:600', 'Open Observe TREE to keep an observation');
+    a.href = 'observe.html'; a.id = 'tree-guard-observe'; card.appendChild(a);
+    box.appendChild(card); (document.body || document.documentElement).appendChild(box);
+    tell(part);
+  }
+  function check() {
+    if (G.done || G.shown) return;
+    if (G.parts.shim && G.parts.app) { G.done = true; return; }
+    show(!G.parts.shim ? 'sign-in' : 'program');
+  }
+  G.check = check;
+  if (document.addEventListener) document.addEventListener('DOMContentLoaded', check, false);
+  else window.onload = check;
+})();
+</script>

@@ -30,7 +30,7 @@ const KINDS = {
   unused: 'Improvement', obsopen: 'Usage',
   // an opening that stopped before TREE could be used, told by the next opening on that device, and an opening that
   // needed more than one try for the records (December 18, 2026)
-  bootstop: 'Glitch', bootretry: 'Glitch',
+  bootstop: 'Glitch', bootretry: 'Glitch', bootfail: 'Glitch',
 };
 const BOOT_STAGES = { script: 'the page was starting', health: 'it waited for the server to answer', login: 'the sign-in was being sent', records: 'the school\'s records were loading', draw: 'the page was being drawn' };
 // the middle and the slow end of a set of times, so one very long wait does not stand for a day
@@ -131,6 +131,10 @@ function planFor(f) {
       `${f.count} time${f.count === 1 ? '' : 's'}${f.people > 1 ? `, for ${f.people} people` : ''}, TREE was opened and did not finish opening. ${f.text}${where ? `, on ${where}` : ''}. The longest wait before it was given up was ${secs(f.max)} seconds.`,
       /page was starting|being drawn/.test(f.text) ? 'That stage runs on the device itself. Open TREE on the same kind of device and browser, and check its version is one TREE supports.' : 'That stage waits on the connection or the server. Check the server log on Render around ' + f.lastText + ', and the connection where that device is used.',
       'If it is the same browser each time, test TREE in that browser version before the next update.'];
+    case 'bootfail': return [
+      `${f.count} time${f.count === 1 ? '' : 's'}${f.people > 1 ? `, for ${f.people} people` : ''}, TREE could not start at all${where ? `, on ${where}` : ''}. ${f.text}. The educator saw a page saying so, with Reload TREE and a link to Observe TREE.`,
+      'If it is one browser version each time, that browser cannot read TREE as it is written now. Update that device, or have TREE corrected for it before the next release.',
+      'If it is many browsers at one hour, a file did not load. Check that the page and its scripts are all being served.'];
     case 'bootretry': return [
       `${f.count} times${f.people > 1 ? `, for ${f.people} people` : ''}, TREE had to ask for the school's records more than once before it opened${where ? `, on ${where}` : ''}.`,
       'TREE recovered by itself each time. If it keeps happening on one device, check the connection where it is used.',
@@ -266,6 +270,9 @@ module.exports = function watch(o) {
       // each opening that worked is counted by its browser, so the browsers the school uses are known before any is left behind
       if (br && bt.opened === true) { st.browsers = st.browsers || {}; if (Object.keys(st.browsers).length < 60 || st.browsers[br]) st.browsers[br] = (st.browsers[br] || 0) + 1; dirty = true; }
       if (Object.prototype.hasOwnProperty.call(BOOT_STAGES, String(bt.stopped)) && num(bt.ms, 864e5) >= 8000) note('bootstop', 'It stopped while ' + BOOT_STAGES[bt.stopped], { where: br, ms: num(bt.ms, 600000), who });
+      // a page whose program could not start at all, told by the startup guard at once. What the browser said is kept
+      // to a few plain characters, and names are taken out of it as they are from every other line.
+      if (bt.failed === true) { const what = scrub(String(bt.what || '').replace(/[^\x20-\x7E]/g, ' ').slice(0, 120)).trim(); note('bootfail', 'The ' + (bt.part === 'sign-in' ? 'sign-in script' : 'program') + ' did not start' + (what ? '. The browser said ' + what.replace(/[.\s]+$/, '') : ''), { where: br, who }); }
       if (Math.round(num(bt.tries, 50)) > 0) note('bootretry', 'The records needed more than one try', { where: br, who }); }
     const o = b.obs && typeof b.obs === 'object' ? b.obs : {};
     for (let i = 0; i < Math.round(num(o.opened, 50)); i++) note('obsopen', 'Keep an observation opened', { who });
@@ -314,6 +321,7 @@ module.exports = function watch(o) {
       else if (it.kind === 'render' && n >= 3 && it.ms / n > 2000) push(it, 'low', 'A page is slow to draw');
       else if (it.kind === 'lost' && (n >= 3 || ppl >= 2)) push(it, 'low', 'People hunting for something');
       else if (it.kind === 'abandon') { const op = opens.reduce((m, o) => m + o.count, 0); if (n >= 5 && op && n / op >= 0.4) { it.opened = op; push(it, n / op >= 0.6 ? 'medium' : 'low', 'Observations started and not kept'); } }
+      else if (it.kind === 'bootfail') push(it, n >= 3 || ppl >= 2 ? 'high' : 'medium', 'TREE could not start on a device');
       else if (it.kind === 'bootstop' && (n >= 2 || ppl >= 2)) push(it, n >= 5 || ppl >= 3 ? 'high' : 'medium', 'TREE did not finish opening');
       else if (it.kind === 'bootretry' && n >= 3) push(it, 'low', 'Opening TREE needed more than one try');
       else if (it.kind === 'stuck' && (n >= 2 || it.max >= 2 * HOUR)) push(it, 'high', 'An observation waited on a phone');
