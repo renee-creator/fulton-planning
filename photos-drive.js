@@ -94,10 +94,13 @@ module.exports = function ({ store, log, gh, repo, readPhoto, cacheFile }) {
     if (waitingLow.length && readingLow < LOW_READS) { reading++; readingLow++; waitingLow.shift()(); return true; }
     return false;
   }
-  async function oneRead(body, low) {
+  // times, when given, is told how long the read waited for its turn and how long Drive took, for the program watch
+  async function oneRead(body, low, times) {
+    const t0 = Date.now();
     await new Promise(ok => { (low ? waitingLow : waiting).push(ok); while (nextRead()); });
+    const t1 = Date.now(); if (times) times.wait = (times.wait || 0) + (t1 - t0);
     try { return await call(body); }
-    finally { reading--; if (low) readingLow--; while (nextRead()); }
+    finally { if (times) times.drive = (times.drive || 0) + (Date.now() - t1); reading--; if (low) readingLow--; while (nextRead()); }
   }
 
   // Google now and then answers a photo request as if it had no body, so a read that fails that way is tried twice more
@@ -106,7 +109,7 @@ module.exports = function ({ store, log, gh, repo, readPhoto, cacheFile }) {
     for (let k = 0; k < 3; k++) {
       if (k) await new Promise(ok => setTimeout(ok, 1200 * k));
       try {
-        const j = await oneRead({ op: 'get', id: o.drive }, !!(opts && opts.low));
+        const j = await oneRead({ op: 'get', id: o.drive }, !!(opts && opts.low), opts);
         if (!j.data) throw new Error('Drive sent no photo');
         return Buffer.from(j.data, 'base64');
       } catch (e) { last = e; if (/^Drive said /.test(e.message)) break; }

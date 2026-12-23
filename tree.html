@@ -957,6 +957,24 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
   const Store={data:{plans:{},threads:{},scans:{},settings:{},projects:{},notices:{},children:{},conferences:{},slides:{},stories:{}}, rev:0, bootId:"", listeners:new Set(), ready:null, fileKey:"", fileKeyAt:0, wroteAt:{}, inflight:{}};
   // a photo link carries a key that lasts twelve hours, so it is renewed only after six, and pictures already loaded are not fetched again
   function takeFileKey(k){ if(k && (!Store.fileKey || Date.now()-Store.fileKeyAt>6*36e5)){ Store.fileKey=k; Store.fileKeyAt=Date.now(); } }
+  /* Where an opening of TREE has got to, kept on this device in a few words and never anything anyone wrote. If an opening
+     stops, the next one that works tells the program watch which stage it stopped at, how long it had waited, and the
+     browser's family and main version, such as Safari 16 (December 18, 2026). While an opening is under way its time is
+     freshened every two seconds, so a second tab never mistakes a tab still opening for one that stopped. */
+  const BOOT_KEY="tree-boot", Boot={prev:null,stage:"",at:0,tries:0,beat:null};
+  try{ const p=JSON.parse(LS.get(BOOT_KEY)||"null"); if(p&&typeof p.stage==="string"&&p.stage!=="signin"&&p.at>0&&p.last>=p.at&&Date.now()-p.last>10000&&Date.now()-p.at<7*864e5) Boot.prev={stage:p.stage,ms:p.last-p.at}; }catch(e){}
+  function bootStage(st){ Boot.stage=st; if(!Boot.at) Boot.at=Date.now();
+    if(st==="ready"){ clearInterval(Boot.beat); Boot.beat=null; LS.set(BOOT_KEY,null); return; }
+    const put=()=>LS.set(BOOT_KEY,JSON.stringify({stage:Boot.stage,at:Boot.at,last:Date.now()})); put();
+    if(!Boot.beat) Boot.beat=setInterval(put,2000); }
+  function bootBrowser(){ const u=String(navigator.userAgent||""); let m;
+    if(/iPhone|iPad|iPod/.test(u)&&(m=u.match(/OS (\d+)_/))) return "iOS "+m[1];
+    if((m=u.match(/Edg\/(\d+)/))) return "Edge "+m[1];
+    if((m=u.match(/Firefox\/(\d+)/))) return "Firefox "+m[1];
+    if((m=u.match(/Chrome\/(\d+)/))) return "Chrome "+m[1];
+    if(/Safari\//.test(u)&&(m=u.match(/Version\/(\d+)/))) return "Safari "+m[1];
+    return "Other"; }
+  function bootTell(){ if(window.TREE_VIEW_AS) return; const b={boot:{opened:true,stopped:Boot.prev?Boot.prev.stage:"",ms:Boot.prev?Boot.prev.ms:0,tries:Boot.tries,browser:bootBrowser()}}; Boot.prev=null; api("/api/watch/usage",b).catch(()=>{}); }
   window.FP_HOSTED=true;
   window.FP_NAME=()=>Auth.name||"";
   window.FP_DIRECTOR=()=>!!Auth.director;
@@ -968,20 +986,29 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
   function signOut(){ const was=!!Auth.token||!!LS.get("fp-token"); Auth.token=null; Auth.name=null; LS.set("fp-token",null); LS.set("fp-name",null); LS.set("fp-director",null); LS.set("fp-kitchen",null); LS.set("fp-newhire",null); LS.set("fps.view",null); if(was) location.reload(); }
   window.FP_SIGN_OUT=signOut;
 
+  const API_LIMITS={"/login":[15000,15000],"/api/data":[25000,120000],"/api/changes":[20000,30000]};
   async function api(path, body, signal, retried){
     // signed out, nothing that needs a sign-in is asked for, so the sign-in screen never asks the server in a loop
     if(!Auth.token && path!=="/login" && path.startsWith("/api/")) throw {code:"session_expired", message:"Sign in to keep going."};
     let r;
+    /* The requests TREE opens with never wait without end (December 18, 2026). Each has a limit for the server to begin
+       its answer and a longer one for the answer to arrive whole, since the school's records are large on a weak signal.
+       A request past its limit is treated as a dropped connection, so what already retries does. Saves, photos and
+       writing help keep their own ways, which are longer. */
+    const lim=!signal&&typeof AbortController==="function"?API_LIMITS[path]:null; let ac=null, tm=null, late=false;
+    if(lim){ ac=new AbortController(); tm=setTimeout(()=>{ late=true; ac.abort(); },lim[0]); signal=ac.signal; }
+    const SLOW={code:"unavailable", slow:true, message:"TREE took too long to answer. Check your internet connection and try again."};
     const payload=JSON.stringify(body||{});
     // while the page is closing, let the last save finish in the background
     const keepalive=document.visibilityState==="hidden" && payload.length<60000;
     try{ r=await fetch(SERVER+path,{method:"POST",signal,keepalive,headers:{"Content-Type":"application/json",...(Auth.token?{Authorization:"Bearer "+Auth.token}:{})},body:payload}); }
-    catch(e){ if(e&&e.name==="AbortError") throw {code:"cancelled"}; throw {code:"unavailable", message:"The TREE server could not be reached. Check your internet connection and try again."}; }
-    let j={}; try{ j=await r.json(); }catch(e){}
+    catch(e){ clearTimeout(tm); if(late) throw SLOW; if(e&&e.name==="AbortError") throw {code:"cancelled"}; throw {code:"unavailable", message:"The TREE server could not be reached. Check your internet connection and try again."}; }
+    if(lim){ clearTimeout(tm); tm=setTimeout(()=>{ late=true; ac.abort(); },lim[1]); }
+    let j={}; try{ j=await r.json(); }catch(e){ if(late){ clearTimeout(tm); throw SLOW; } } clearTimeout(tm);
     // one refused request never signs anyone out. TREE asks once more with the newest sign-in on this device, and only
     // a second refusal ends the sign-in, with a note on the sign-in screen saying why
     if(r.status===401 && path!=="/login"){
-      if(!retried){ await new Promise(ok=>setTimeout(ok,1200)); const t=LS.get("fp-token"); if(t) Auth.token=t; return api(path, body, signal, true); }
+      if(!retried){ await new Promise(ok=>setTimeout(ok,1200)); const t=LS.get("fp-token"); if(t) Auth.token=t; return api(path, body, lim?undefined:signal, true); }
       LS.set("fp-signout-why", j.error||"Your sign-in ended. Sign in again to keep going."); signOut(); throw {code:"session_expired", message:j.error}; }
     if(r.status===429) throw {code:"rate_limited", message:j.error};
     if(r.status===403) throw {code:"not_allowed", status:403, message:j.error};
@@ -1002,7 +1029,12 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
   window.TREE_SHARED={ get:()=>({ data:{ children:JSON.parse(JSON.stringify(Store.data.children||{})), conferences:JSON.parse(JSON.stringify(Store.data.conferences||{})), settings:JSON.parse(JSON.stringify(Store.data.settings||{})) }, rev:Store.rev, bootId:Store.bootId, fileKey:Store.fileKey, director:!!Auth.director, wording:window.FP_WORDS||{} }),
     on:fn=>{ Store.listeners.add(fn); return ()=>Store.listeners.delete(fn); }, ready:()=>Store.ready };
   function saveBanner(msg, warn){ let b=document.getElementById("save-banner"); if(!msg){ if(b) b.remove(); return; } if(!b){ b=document.createElement("div"); b.id="save-banner"; b.setAttribute("role","alert"); b.style.cssText=(warn?"background:#8a5a00;":"background:var(--danger);")+"color:#fff;padding:10px 16px;font-weight:600;text-align:center"; document.body.prepend(b); } b.textContent=warn? msg : msg+" Plans can still be read, but nothing new is saved until this is fixed."; b.style.background=warn?"#8a5a00":"var(--danger)"; }
-  async function loadAll(){ const j=await api("/api/data"); saveBanner(j.saveError||j.saveWarn, !j.saveError); takeFileKey(j.fileKey); if(j.storage)window.FP_STORAGE=j.storage; window.FP_WORDS=j.wording||{};window.FP_MYPLANS=j.myPlans||"";window.FP_GARDENERS=Array.isArray(j.gardenEducators)?j.gardenEducators:[];window.FP_GATHERINGS=j.gatherings||null;
+  async function loadAll(){ const j=await api("/api/data");
+    // an answer cut short on the way arrives with nothing in it. It is a failed load, never an empty school (December 18, 2026)
+    if(!j||!j.bootId||!j.data||typeof j.data!=="object") throw {code:"unavailable", message:"The school's records did not arrive whole."};
+    // a sign-in in use is renewed quietly by the server before its sixty days end
+    if(typeof j.token==="string"&&j.token&&!window.TREE_VIEW_AS){ Auth.token=j.token; LS.set("fp-token",j.token); }
+    saveBanner(j.saveError||j.saveWarn, !j.saveError); takeFileKey(j.fileKey); if(j.storage)window.FP_STORAGE=j.storage; window.FP_WORDS=j.wording||{};window.FP_MYPLANS=j.myPlans||"";window.FP_GARDENERS=Array.isArray(j.gardenEducators)?j.gardenEducators:[];window.FP_GATHERINGS=j.gatherings||null;
     /* the director's cycle health and the resized photo widths the server offers, read defensively. A missing field hides the piece */
     window.FP_CYCLE=j.cycleHealth&&typeof j.cycleHealth==="object"?j.cycleHealth:null; window.FP_CLIPS_STATUS=j.clips&&typeof j.clips==="object"?j.clips:null; window.FP_CLIPS=()=>window.FP_CLIPS_STATUS; window.FP_PHOTO_SIZES=Array.isArray(j.photoSizes)?j.photoSizes.map(Number).filter(Boolean):(j.photoResize||j.photoSized?[1200,1920]:[]); Store.data={plans:{},threads:{},scans:{},settings:{},projects:{},notices:{},children:{},conferences:{},slides:{},stories:{},...j.data}; Store.rev=j.rev; Store.bootId=j.bootId; if(typeof j.director==="boolean"){ Auth.director=j.director; LS.set("fp-director",j.director?"1":null); } Auth.office=!!j.office;const wasK=!!Auth.kitchen; Auth.kitchen=!!j.kitchen; LS.set("fp-kitchen",j.kitchen?"1":null); if(wasK!==Auth.kitchen){ location.reload(); return; }
     /* a new educator reaches only the New Educator section until the director turns on full access */
@@ -1054,28 +1086,73 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
       const done=j=>{ Auth.token=j.token; Auth.name=j.name; Auth.director=!!j.director; LS.set("fp-token",j.token); LS.set("fp-name",j.name); LS.set("fp-director",j.director?"1":null); LS.set("fp-last-name",j.name); g.hidden=true; resolve(); };
       f.onsubmit=async e=>{ e.preventDefault(); b.disabled=true; b.textContent=setting?"Saving…":"Signing in…"; gateMsg("");
         try{ if(!(await wake())) throw {message:""};
+          bootStage("login");
           if(setting){ const j=await api("/login",{name:setting,start:startCode,newCode:nv.value.trim(),again:ag.value.trim()}); done(j); return; }
           if(!n.value.trim()&&!c.value){ throw {message:"Type your first name."}; }
           // a sign-in the server did not answer is tried again quietly for about twenty seconds before anything is said
           let j=null; for(let t=0;;t++){ try{ j=await api("/login",{name:n.value.trim(),passcode:c.value}); break; }catch(err){ if(!err||err.code!=="unavailable"||t>=3) throw (err&&err.code==="unavailable"?{message:navigator.onLine===false?"This device is offline. Check its internet connection.":"TREE is busy. Try again in a minute."}:err); await new Promise(r=>setTimeout(r,[3000,6000,9000][t])); } }
                     if(j.setup){ setting=j.name; startCode=c.value; n.value=j.name; s1.hidden=true; s2.hidden=false; document.getElementById("gate-hello").textContent="Welcome, "+j.name+"."; b.disabled=false; b.textContent="Save my passcode"; setTimeout(()=>nv.focus(),50); return; }
           done(j); }
-        catch(err){ if(err.message) gateMsg(err.message,true); b.disabled=false; b.textContent=setting?"Save my passcode":"Sign in"; (setting?nv:c).select(); } };
+        catch(err){ bootStage("signin"); if(err.message) gateMsg(err.message,true); b.disabled=false; b.textContent=setting?"Save my passcode":"Sign in"; (setting?nv:c).select(); } };
     });
   }
+  /* TREE opens behind its connecting screen, and the screen stays until the school's records are here (December 18, 2026).
+     Before, the screen closed first, and a records request that failed or never answered left an empty TREE that said
+     Saving on this device. Now each wait says what it is waiting for, tries again by itself for as long as it takes, and
+     after a few tries offers Reload. Reloading keeps everything waiting on this device, since saves and drafts are in the
+     device's own store. A sign-in that has ended goes to the sign-in screen as before. */
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  function waitShow(){ const g=document.getElementById("gate"); g.hidden=false; document.getElementById("gate-form").style.display="none";
+    let box=document.getElementById("gate-waitbox"); if(!box){ box=document.createElement("div"); box.id="gate-waitbox"; box.style.cssText="display:grid;gap:12px;justify-items:center;text-align:center;max-width:420px";
+      const note=document.createElement("p"); note.className="muted"; note.id="gate-wait"; note.setAttribute("role","status"); note.setAttribute("aria-live","polite"); box.append(note); g.append(box); }
+    return document.getElementById("gate-wait"); }
+  function waitOffer(signOutToo){ const box=document.getElementById("gate-waitbox"); if(!box) return;
+    if(!document.getElementById("gate-reload")){ const b=document.createElement("button"); b.type="button"; b.className="btn"; b.id="gate-reload"; b.textContent="Reload TREE"; b.onclick=()=>location.reload(); box.append(b);
+      const k=document.createElement("p"); k.className="small muted"; k.textContent="Anything waiting to be saved on this device is kept."; box.append(k); }
+    if(signOutToo&&!document.getElementById("gate-out")){ const o=document.createElement("button"); o.type="button"; o.className="btn small ghost"; o.id="gate-out"; o.textContent="Sign in as someone else"; o.onclick=()=>signOut(); box.append(o); } }
+  function waitDone(){ const g=document.getElementById("gate"); g.hidden=true; document.getElementById("gate-form").style.display=""; const box=document.getElementById("gate-waitbox"); if(box) box.remove(); }
+  const waitSay=(note,t,bad)=>{ note.textContent=t; note.style.color=bad?"var(--danger)":""; };
   async function start(){
-    if(!Auth.token) await showGate();
-    else { const g=document.getElementById("gate"); g.hidden=false; document.getElementById("gate-form").style.display="none"; const note=document.createElement("p"); note.className="muted"; note.id="gate-wait"; g.append(note);
-      const t=setTimeout(()=>{ note.textContent="Connecting to TREE…"; },2500);
-      const ok=await wake(); clearTimeout(t); if(!ok){ note.textContent="The TREE server could not be reached. Reload the page to try again."; note.style.color="var(--danger)"; throw new Error("down"); }
-      g.hidden=true; document.getElementById("gate-form").style.display=""; note.remove(); }
-    await loadAll();
+    bootStage("script");
+    const had=!!Auth.token;
+    if(!had){ bootStage("signin"); await showGate(); }
+    const note=waitShow();
+    if(had){
+      bootStage("health");
+      const t=setTimeout(()=>{ if(!note.textContent) note.textContent="Connecting to TREE…"; },2500);
+      // the server is asked until it answers. Each round lasts up to two and a half minutes and says what it is waiting on
+      for(;;){ if(await wake()) break; clearTimeout(t);
+        waitSay(note,(note.textContent||"The TREE server could not be reached.").replace(/\s*(Try again in a minute\.|Reload the page to try again\.)$/,"")+" TREE keeps trying.",true); waitOffer(false); await sleep(15000); }
+      clearTimeout(t); waitSay(note,note.textContent==="Connecting to TREE…"?note.textContent:"",false);
+    }
+    bootStage("records");
+    const t2=setTimeout(()=>{ if(!note.textContent||had&&Boot.tries===0) note.textContent="Opening the school's records…"; },had?1500:0);
+    for(;;){
+      try{ await loadAll(); break; }
+      catch(e){
+        // a sign-in that ended is already on its way to the sign-in screen
+        if(e&&e.code==="session_expired") throw e;
+        clearTimeout(t2);
+        // a refusal with a reason, such as a sign-in that opens another part of TREE only, is said and not asked again
+        if(e&&(e.code==="not_allowed"||e.code==="bad_request")){ waitSay(note,e.message||"TREE could not open for this sign-in.",true); waitOffer(true); throw e; }
+        Boot.tries++;
+        waitSay(note,navigator.onLine===false?"This device is offline. TREE opens as soon as the connection is back.":"The school's records are slow to arrive. TREE is trying again, try "+(Boot.tries+1)+".",Boot.tries>=3);
+        if(Boot.tries>=3) waitOffer(false);
+        await sleep(Math.min(15000,2000*Boot.tries));
+      }
+    }
+    clearTimeout(t2);
+    waitDone(); bootStage("draw");
+    // once the page has drawn, the opening is done. A page that froze while drawing never reaches this, and is told next time
+    setTimeout(()=>{ bootStage("ready"); bootTell(); },0);
     setInterval(poll, 15000);
     document.addEventListener("visibilitychange",()=>{ if(!document.hidden) noteActive(); });
     const top=document.querySelector(".who");
     if(top){ const w=document.createElement("div"); w.className="who-chip"; w.innerHTML=`<span></span><button class="btn small ghost" type="button">Sign out</button>`; w.firstChild.textContent=window.TREE_VIEW_AS?"Seeing as "+window.TREE_VIEW_AS.name:(Auth.name||"")+(Auth.director?", director":Auth.kitchen?", kitchen":""); w.lastChild.onclick=async()=>{ if(window.TREE_SIGN_OUT_ASK&&!(await window.TREE_SIGN_OUT_ASK())) return; signOut(); }; top.append(w); }
   }
   Store.ready=start();
+  // a stopped opening is said on the connecting screen, so nothing else needs to hear of it
+  Store.ready.catch(()=>{});
 
   function snap(id,d){ return {id, exists:!!d, data:()=>{ if(!d) return undefined; const o=JSON.parse(JSON.stringify(d)); if(o&&typeof o==="object"&&"id" in o) o.id=id; return o; }, metadata:{fromCache:false,hasPendingWrites:false}}; }
   function query(kind){
@@ -1594,7 +1671,7 @@ async function boot(){
     db.collection("lens").onSnapshot(snap=>{let m={};snap.docs.forEach(d=>{if(d.id==="passages"){const v=d.data();if(v&&typeof v==="object")m=v}});lensPassages=m;if(view==="lens"&&!lensBusy&&!lensReadingNow&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
     db.collection("scans").onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v)m.set(d.id,v)});scans=m;if(((view==="threads"&&!scanBusy)||(view==="lens"&&!lensBusy)||(view==="moments"&&!mBusy))&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
     draftBoot();
-  }else setConn("Saving on this device");
+  }else setConn(window.FP_HOSTED?"Not connected to the school's records. Reload TREE.":"Saving on this device");
   renderAll();
 }
 const pendingSaves=new Set(),deletedIds=new Set();let serverIds=new Set();
@@ -6068,7 +6145,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="bdf1a9fcebb8";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="b40f6b1b190a";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");

@@ -1224,7 +1224,7 @@ async function boot(){
     db.collection("lens").onSnapshot(snap=>{let m={};snap.docs.forEach(d=>{if(d.id==="passages"){const v=d.data();if(v&&typeof v==="object")m=v}});lensPassages=m;if(view==="lens"&&!lensBusy&&!lensReadingNow&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
     db.collection("scans").onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v)m.set(d.id,v)});scans=m;if(((view==="threads"&&!scanBusy)||(view==="lens"&&!lensBusy)||(view==="moments"&&!mBusy))&&!document.activeElement?.closest?.("#main"))renderMain()},()=>{});
     draftBoot();
-  }else setConn("Saving on this device");
+  }else setConn(window.FP_HOSTED?"Not connected to the school's records. Reload TREE.":"Saving on this device");
   renderAll();
 }
 const pendingSaves=new Set(),deletedIds=new Set();let serverIds=new Set();

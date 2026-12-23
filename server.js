@@ -130,6 +130,10 @@ const SESSION_DAYS = 60;
 
 function b64u(buf) { return Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function sign(body) { return b64u(crypto.createHmac('sha256', SECRET).update(body).digest()); }
+/* A sign-in in use is renewed quietly once fewer than 53 days remain, for the main page as for Observe TREE (December 18,
+   2026). The renewed sign-in carries the same account version, so clearing a passcode, removing a sign-in or an educator
+   leaving still ends it at once, as checkSession reads that version on every request. */
+function renewedSession(req, name) { const h = String(req.headers.authorization || ''); let s0 = null; try { s0 = JSON.parse(Buffer.from(h.slice(7).trim().split('.')[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); } catch (e) {} return s0 && s0.e && s0.e - Date.now() < (SESSION_DAYS - 7) * 864e5 ? makeSession(name, s0.v != null ? s0.v : undefined) : undefined; }
 function makeSession(name, v) { const body = b64u(JSON.stringify(Object.assign({ n: name, e: Date.now() + SESSION_DAYS * 864e5 }, v != null ? { v } : {}))); return body + '.' + sign(body); }
 /* A photo's address carries a key for that photo alone. A signed-in page holds a twelve-hour secret and makes each
    photo's key from it and the photo's id, so an address copied out of TREE opens only that one photo, and only until
@@ -2834,6 +2838,18 @@ function readBody(req, limit) {
   });
 }
 let readTimes = []; let readsRunning = 0; let stopping = false;
+/* How photos were answered, counted and never named, so a slow day can be read by its parts (December 18, 2026). Each hour
+   the counts go to the log and to the program watch's day, with how long photos waited for a turn at Drive, how long Drive
+   took, how long resizing took, and the longest pause of the server's own loop. */
+const photoStats = { asked: 0, disk: 0, memory: 0, drive: 0, resized: 0, waitMs: 0, driveMs: 0, resizeMs: 0 };
+let loopDelay = null; try { loopDelay = require('perf_hooks').monitorEventLoopDelay({ resolution: 20 }); loopDelay.enable(); } catch (e) {}
+function photoHour() {
+  const p = Object.assign({}, photoStats); for (const k of Object.keys(photoStats)) photoStats[k] = 0;
+  const loopMax = loopDelay ? Math.round(loopDelay.max / 1e6) : 0; if (loopDelay) loopDelay.reset();
+  if (p.asked || loopMax > 200) log(`Photos in the last hour, ${p.asked} asked, ${p.disk} from a resized copy, ${p.memory} from memory, ${p.drive} from Drive` + (p.drive ? `, each waiting ${Math.round(p.waitMs / p.drive)} ms for a turn and ${Math.round(p.driveMs / p.drive)} ms on Drive` : '') + (p.resized ? `, ${p.resized} resized in ${Math.round(p.resizeMs / p.resized)} ms each` : '') + `. Longest pause of the server loop ${loopMax} ms`);
+  try { if (typeof watch !== 'undefined' && watch.tally) watch.tally(Object.assign({}, p, { loopMaxMs: loopMax })); } catch (e) {}
+}
+setInterval(photoHour, 3600e3).unref();
 const fileCache = new Map(); let fileCacheBytes = 0; const FILE_CACHE_MAX = 256 * 1024 * 1024;
 function cacheFile(id, buf) { if (buf.length > 8 * 1024 * 1024) return; fileCache.set(id, buf); fileCacheBytes += buf.length; for (const [k, v] of fileCache) { if (fileCacheBytes <= FILE_CACHE_MAX) break; fileCache.delete(k); fileCacheBytes -= v.length; } }
 /* A photo at a display size. The staff room screen and the lists ask for 1920 or 1200 pixels on the long side, so the
@@ -3188,11 +3204,12 @@ async function handle(req, res) {
     const ext = id.split('.').pop().toLowerCase();
     const type = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[ext] || 'application/octet-stream';
     // a small copy already made is sent from disk at once, without fetching the original from Drive or GitHub
-    if (sized && /^image\/(jpeg|png|webp)$/.test(type)) { const small = await sizedOnDisk(id, sized); if (small) { send(req, res, 200, Object.assign({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=31536000, immutable' }, open), small); return; } }
+    if (sized && /^image\/(jpeg|png|webp)$/.test(type)) { const small = await sizedOnDisk(id, sized); if (small) { photoStats.asked++; photoStats.disk++; send(req, res, 200, Object.assign({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=31536000, immutable' }, open), small); return; } }
     // photos kept with moments are shown on every card, so recent ones are held here rather than fetched from GitHub each time
     let buf = fileCache.get(id);
+    photoStats.asked++; if (buf) photoStats.memory++;
     if (!buf && o.drive) {
-      try { buf = await photosDrive.read(o, { low: !!req.treeBg }); cacheFile(id, buf); }
+      try { const po = { low: !!req.treeBg }; buf = await photosDrive.read(o, po); cacheFile(id, buf); photoStats.drive++; photoStats.waitMs += po.wait || 0; photoStats.driveMs += po.drive || 0; req.treePhoto = { wait: po.wait || 0, drive: po.drive || 0 }; }
       catch (e) { log('Photo could not be read from Google Drive', id.slice(0, 60), e.message); send(req, res, 502, Object.assign({ 'Content-Type': 'text/plain' }, open), 'Could not load the photo from Google Drive.'); return; }
     }
     if (!buf) {
@@ -3201,7 +3218,7 @@ async function handle(req, res) {
       buf = b.buf; cacheFile(id, buf);
     } else { fileCache.delete(id); fileCache.set(id, buf); }
     if (sized && /^image\/(jpeg|png|webp)$/.test(type)) {
-      try { const small = await sizedPhoto(id, buf, sized); send(req, res, 200, Object.assign({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=31536000, immutable' }, open), small); return; }
+      try { const r0 = Date.now(); const small = await sizedPhoto(id, buf, sized); photoStats.resized++; photoStats.resizeMs += Date.now() - r0; if (req.treePhoto) req.treePhoto.resize = Date.now() - r0; send(req, res, 200, Object.assign({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=31536000, immutable' }, open), small); return; }
       catch (e) { log('Photo could not be resized, the original is sent', id.slice(0, 60), e.message); }
     }
     send(req, res, 200, Object.assign({ 'Content-Type': type, 'Cache-Control': 'private, max-age=86400' }, open), buf);
@@ -3634,7 +3651,7 @@ async function handle(req, res) {
       if (s0 && s0.e && s0.e - Date.now() < (SESSION_DAYS - 7) * 864e5) token = makeSession(me.name, s0.v != null ? s0.v : undefined); }
     json(req, res, 200, { me: me.name, director: isDirector(me.name), classrooms, groups, room: mine, children: kids, drafts, full: !store.partial, photos, areas: Array.isArray(settingDoc('program').areas) ? settingDoc('program').areas.map(String).filter(Boolean) : undefined, places: [...new Set(sitePlaces().map(p => p.name))].sort((x, y) => x.localeCompare(y)), sampleMedia: Array.isArray(settingDoc('program').sampleMedia) ? settingDoc('program').sampleMedia.map(String).filter(Boolean) : undefined, clips: !!settingDoc('program').videoClipsOn && photosDrive.on(), saveError: store.saveError || undefined, ...(token ? { token } : {}) }); return;
   }
-  if (path === '/api/data') { const head = JSON.stringify({ staff: staff.bootInfo(me.name), wording: kitchenOnly ? { 'food-rule': staff.wordingDoc('food-rule') } : staff.wordingAll(), gardenEducators: kitchenOnly ? undefined : staff.gardenEducators(), myPlans: kitchenOnly ? undefined : (((((store.recs.settings.get('notify') || {}).doc || {}).people || {})[Object.keys((((store.recs.settings.get('notify') || {}).doc || {}).people) || {}).find(n => nameKey(n) === nameKey(me.name)) || ''] || {}).plans || ''), gatherings: kitchenOnly ? undefined : gatheringsFor(me.name), saveError: store.saveError || undefined, saveWarn: saveWarn() || undefined, fileKey: makeFileKey(), bootId: BOOT_ID, rev, me: me.name, director: isDirector(me.name), kitchen: kitchenOnly || undefined, drdpOfficial: !!DRDP_DESC, storage: storageNow(), teachers: teacherNames(), office: isOffice(me.name) || undefined, cycleHealth: isDirector(me.name) ? cycleHealthCached() : undefined, photoSizes: sharpLib ? [1200, 1920] : [], clips: isDirector(me.name) ? videoClips.status() : undefined }); jsonText(req, res, 200, head.slice(0, -1) + ',"data":' + snapshotText(isDirector(me.name), kitchenOnly, isOffice(me.name), me.name) + '}'); return; }
+  if (path === '/api/data') { const head = JSON.stringify({ staff: staff.bootInfo(me.name), wording: kitchenOnly ? { 'food-rule': staff.wordingDoc('food-rule') } : staff.wordingAll(), gardenEducators: kitchenOnly ? undefined : staff.gardenEducators(), myPlans: kitchenOnly ? undefined : (((((store.recs.settings.get('notify') || {}).doc || {}).people || {})[Object.keys((((store.recs.settings.get('notify') || {}).doc || {}).people) || {}).find(n => nameKey(n) === nameKey(me.name)) || ''] || {}).plans || ''), gatherings: kitchenOnly ? undefined : gatheringsFor(me.name), saveError: store.saveError || undefined, saveWarn: saveWarn() || undefined, fileKey: makeFileKey(), token: renewedSession(req, me.name), bootId: BOOT_ID, rev, me: me.name, director: isDirector(me.name), kitchen: kitchenOnly || undefined, drdpOfficial: !!DRDP_DESC, storage: storageNow(), teachers: teacherNames(), office: isOffice(me.name) || undefined, cycleHealth: isDirector(me.name) ? cycleHealthCached() : undefined, photoSizes: sharpLib ? [1200, 1920] : [], clips: isDirector(me.name) ? videoClips.status() : undefined }); jsonText(req, res, 200, head.slice(0, -1) + ',"data":' + snapshotText(isDirector(me.name), kitchenOnly, isOffice(me.name), me.name) + '}'); return; }
   if (path === '/api/changes') {
     if (body.bootId !== BOOT_ID || !(body.since >= 0) || (changeLog.length && body.since < changeLog[0].rev - 1)) { json(req, res, 200, { reload: true }); return; }
     const seeAll = isDirector(me.name); const out = {}; for (const c of changeLog) if (c.rev > body.since && (seeAll || !DIRECTOR_KINDS.includes(c.kind) || (c.kind === 'grant' && isOffice(me.name))) && (!OFFICE_KINDS.includes(c.kind) || isOffice(me.name)) && (!kitchenOnly || kitchenSees(c.kind, c.id)) && (seeAll || !directorSetting(c.kind, c.id))) { if (c.kind === 'kaymbu' && String(c.id).startsWith('book')) continue; const r = store.recs[c.kind].get(c.id); if (OWN_KINDS.includes(c.kind) && r && !r.deleted && !draftSeen(c.kind, r.doc, me.name, seeAll)) continue; out[c.kind] = out[c.kind] || {}; out[c.kind][c.id] = r && !r.deleted ? forViewer(c.kind, r.doc, seeAll, isOffice(me.name)) : null; }
@@ -4409,7 +4426,7 @@ function parseIcs(text) {
     .filter(e => e.date).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 }
 
-const server = http.createServer((req, res) => { const t0 = Date.now(); res.on('finish', () => { const ms = Date.now() - t0; if (ms > 3000) { log('Slow request', req.method, String(req.url).split('?')[0], ms + ' ms' + (req.treeBg ? ', in the background' : '')); /* work TREE does by itself keeps no one waiting, so it is written to the log and not counted as slow for people */ if (!req.treeBg) try { watch.slow(req.url, ms); } catch (e) {} } }); handle(req, res).catch(e => { log('Request error', e && e.stack); err(req, res, 500, 'Something went wrong on the server. Try again.'); }); });
+const server = http.createServer((req, res) => { const t0 = Date.now(); res.on('finish', () => { const ms = Date.now() - t0; if (ms > 3000) { log('Slow request', req.method, String(req.url).split('?')[0], ms + ' ms' + (req.treeBg ? ', in the background' : '') + (req.treePhoto ? `, waited ${req.treePhoto.wait} ms for a turn, Drive ${req.treePhoto.drive} ms` + (req.treePhoto.resize != null ? `, resize ${req.treePhoto.resize} ms` : '') : '')); /* work TREE does by itself keeps no one waiting, so it is written to the log and not counted as slow for people */ if (!req.treeBg) try { watch.slow(req.url, ms); } catch (e) {} } }); handle(req, res).catch(e => { log('Request error', e && e.stack); err(req, res, 500, 'Something went wrong on the server. Try again.'); }); });
 server.on('clientError', (e, socket) => { try { socket.destroy(); } catch (x) {} });
 process.on('uncaughtException', e => log('Unexpected error, server kept running', e && e.stack));
 process.on('unhandledRejection', e => log('Unexpected rejection, server kept running', e));

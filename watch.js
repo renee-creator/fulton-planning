@@ -28,7 +28,14 @@ const KINDS = {
   // how TREE feels to use, from the pages themselves. obsopen is only counted, to weigh how often the form is left.
   pageload: 'Efficiency', render: 'Efficiency', lost: 'User experience', abandon: 'User experience', stuck: 'Glitch',
   unused: 'Improvement', obsopen: 'Usage',
+  // an opening that stopped before TREE could be used, told by the next opening on that device, and an opening that
+  // needed more than one try for the records (December 18, 2026)
+  bootstop: 'Glitch', bootretry: 'Glitch',
 };
+const BOOT_STAGES = { script: 'the page was starting', health: 'it waited for the server to answer', login: 'the sign-in was being sent', records: 'the school\'s records were loading', draw: 'the page was being drawn' };
+// the middle and the slow end of a set of times, so one very long wait does not stand for a day
+function pct(list, q) { if (!Array.isArray(list) || !list.length) return 0; const a = [...list].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(q * a.length))]; }
+const SAMPLES = 120;
 const RANK = { urgent: 0, high: 1, medium: 2, low: 3 };
 const MAX_KEYS = 400, HISTORY_DAYS = 28;
 
@@ -73,7 +80,7 @@ function planFor(f) {
       'Open the server status page again to see it turn green.'];
     case 'job': return [
       `A job the server runs by itself said "${f.text}".`,
-      /drive|google/i.test(f.text) ? 'Check the Google Drive connection and that the service account still has the folder shared with it.'
+      /drive|google/i.test(f.text) ? 'Check the mailbox script that keeps photos in Google Drive is deployed, and that its key matches KAYMBU_INBOX_KEY on Render.'
         : /github|records|save/i.test(f.text) ? 'Check the GitHub token on Render has not expired and the records repository is reachable.'
         : /claude|writing help|anthropic/i.test(f.text) ? 'Check the writing help key and its spending limit.'
         : /mail|inbox|kaymbu|digest|menu/i.test(f.text) ? 'Check the school\'s mailbox script is running and its key matches the one on Render.'
@@ -85,7 +92,7 @@ function planFor(f) {
       'Change the screen so it cannot happen, by asking for what is needed before the button is pressed or by setting a sensible default.',
       'Where it still can happen, make the message say exactly what to do next in plain words.'];
     case 'slow': return [
-      `${where || f.text} took ${Math.round(f.avg / 100) / 10} seconds on average, ${f.count} times, the longest ${Math.round(f.max / 100) / 10} seconds.`,
+      `${where || f.text} took ${Math.round(f.avg / 100) / 10} seconds on average, ${f.count} times, the longest ${Math.round(f.max / 100) / 10} seconds. Only requests over three seconds are counted${f.median ? `, and half of those took under ${secs(f.median)} seconds` : ''}.`,
       'The server stays awake, so see what the request waits on in the server log on Render, Google Drive, the records or the writing help.',
       'Then look at what that request reads or writes, and keep what it builds for a while instead of building it each time, or send less.',
       'Watch the next report for the time to come down.'];
@@ -95,8 +102,8 @@ function planFor(f) {
       'If not, check the sign-in length on the server and that SESSION_SECRET on Render has not changed.'];
     case 'pageload': return [
       `TREE took ${secs(f.avg)} seconds on average to open, ${f.count} times, the longest ${secs(f.max)} seconds.`,
-      'Check whether the slow openings come just after the server wakes from sleep on Render. A paid instance that stays awake removes that wait.',
-      'Otherwise make the first page lighter. Move a section used rarely into a page loaded when opened, in tools/lazy.py, and send fewer records when TREE opens.',
+      `Half of them took under ${secs(f.median)} seconds and 95 in 100 under ${secs(f.p95)} seconds, so read the average with the longest one in mind.`,
+      'Make the first page lighter. Move a section used rarely into a page loaded when opened, in tools/lazy.py, and send fewer records when TREE opens.',
       'Watch the next report for the opening time to come down.'];
     case 'render': return [
       `${f.where.join(', ') || 'A page'} took ${secs(f.avg)} seconds on average to draw on people's phones and computers, ${f.count} times.`,
@@ -120,6 +127,14 @@ function planFor(f) {
       `No one has opened ${f.where.join(', ')} in the last two weeks, though people did before.`,
       'Ask whether it is still needed, or whether educators cannot find it.',
       'If it is needed, link it from the page educators use around it, or mention it in Help. If not, it can be folded away to make TREE simpler.'];
+    case 'bootstop': return [
+      `${f.count} time${f.count === 1 ? '' : 's'}${f.people > 1 ? `, for ${f.people} people` : ''}, TREE was opened and did not finish opening. ${f.text}${where ? `, on ${where}` : ''}. The longest wait before it was given up was ${secs(f.max)} seconds.`,
+      /page was starting|being drawn/.test(f.text) ? 'That stage runs on the device itself. Open TREE on the same kind of device and browser, and check its version is one TREE supports.' : 'That stage waits on the connection or the server. Check the server log on Render around ' + f.lastText + ', and the connection where that device is used.',
+      'If it is the same browser each time, test TREE in that browser version before the next update.'];
+    case 'bootretry': return [
+      `${f.count} times${f.people > 1 ? `, for ${f.people} people` : ''}, TREE had to ask for the school's records more than once before it opened${where ? `, on ${where}` : ''}.`,
+      'TREE recovered by itself each time. If it keeps happening on one device, check the connection where it is used.',
+      'If it happens for many people at the same hour, check the server log on Render for that hour.'];
     case 'trend': return [
       `${f.text}`,
       'Look at the other findings today first, one of them is likely the cause.',
@@ -137,15 +152,16 @@ module.exports = function watch(o) {
   const scrub = o.scrub || (s => s);
   const log = o.log || (() => {});
 
-  let st = { day: dayOf(now()), items: {}, history: [], handled: {}, sentAt: {}, digestDay: '', plan: null, visits: {} };
+  let st = { day: dayOf(now()), items: {}, history: [], handled: {}, sentAt: {}, digestDay: '', plan: null, visits: {}, tally: {} };
   let dirty = false, loaded = false;
 
   function rollover() {
     const d = dayOf(now()); if (d === st.day) return;
     const items = Object.values(st.items);
+    for (const it of items) if (Array.isArray(it.s)) { it.p50 = pct(it.s, 0.5); it.p95 = pct(it.s, 0.95); delete it.s; }
     const totals = {}; for (const it of items) totals[it.kind] = (totals[it.kind] || 0) + it.count;
-    st.history.unshift({ day: st.day, totals, items: items.sort((a, b) => b.count - a.count).slice(0, 60), visits: st.visits || {} });
-    st.visits = {};
+    st.history.unshift({ day: st.day, totals, items: items.sort((a, b) => b.count - a.count).slice(0, 60), visits: st.visits || {}, tally: st.tally || {}, browsers: st.browsers || {} });
+    st.visits = {}; st.tally = {}; st.browsers = {};
     st.history = st.history.slice(0, HISTORY_DAYS);
     st.day = d; st.items = {}; dirty = true;
   }
@@ -167,7 +183,7 @@ module.exports = function watch(o) {
     it.count++; it.last = t;
     if (detail.where && !it.where.includes(detail.where) && it.where.length < 5) it.where.push(detail.where);
     if (detail.who) { const h = require('crypto').createHash('sha256').update(String(detail.who).toLowerCase()).digest('hex').slice(0, 10); if (!it.people.includes(h) && it.people.length < 50) it.people.push(h); }
-    if (detail.ms) { it.ms += detail.ms; it.max = Math.max(it.max, detail.ms); }
+    if (detail.ms) { it.ms += detail.ms; it.max = Math.max(it.max, detail.ms); it.s = Array.isArray(it.s) ? it.s : []; if (it.s.length < SAMPLES) it.s.push(Math.round(detail.ms)); }
     dirty = true;
     // the times of the last five errors, so five within any hour is urgent, whenever in the day they come
     if (kind === 'error') {
@@ -237,6 +253,14 @@ module.exports = function watch(o) {
     const load = num(b.load, 600000); if (load) note('pageload', 'Opening TREE', { ms: load, who });
     for (const r of (Array.isArray(b.renders) ? b.renders : []).slice(0, 20)) if (r && VIEW_RE.test(r.view) && num(r.ms, 600000) > 1500) note('render', 'Slow to draw the ' + r.view + ' page', { where: 'the ' + r.view + ' page', ms: num(r.ms, 600000), who });
     for (const l of (Array.isArray(b.lost) ? b.lost : []).slice(0, 5)) if (l && VIEW_RE.test(l.from)) note('lost', 'Moving through many pages without writing', { where: 'from the ' + l.from + ' page', who });
+    // an opening that stopped, told by the next one on the same device. Only a wait of eight seconds or more counts,
+    // so a page closed at once is left out. The browser is its family and main version only, such as Safari 16.
+    const bt = b.boot && typeof b.boot === 'object' ? b.boot : null;
+    if (bt) { const br = /^[A-Za-z]{2,12}( \d{1,3})?$/.test(String(bt.browser || '')) ? String(bt.browser) : '';
+      // each opening that worked is counted by its browser, so the browsers the school uses are known before any is left behind
+      if (br && bt.opened === true) { st.browsers = st.browsers || {}; if (Object.keys(st.browsers).length < 60 || st.browsers[br]) st.browsers[br] = (st.browsers[br] || 0) + 1; dirty = true; }
+      if (Object.prototype.hasOwnProperty.call(BOOT_STAGES, String(bt.stopped)) && num(bt.ms, 864e5) >= 8000) note('bootstop', 'It stopped while ' + BOOT_STAGES[bt.stopped], { where: br, ms: num(bt.ms, 600000), who });
+      if (Math.round(num(bt.tries, 50)) > 0) note('bootretry', 'The records needed more than one try', { where: br, who }); }
     const o = b.obs && typeof b.obs === 'object' ? b.obs : {};
     for (let i = 0; i < Math.round(num(o.opened, 50)); i++) note('obsopen', 'Keep an observation opened', { who });
     for (let i = 0; i < Math.round(num(o.left, 50)); i++) note('abandon', 'Keep an observation left without keeping', { who });
@@ -249,7 +273,7 @@ module.exports = function watch(o) {
   function recent() {
     rollover();
     const t = now(), out = new Map();
-    const add = it => { if (t - it.last > 26 * HOUR) return; const c = out.get(it.key); if (!c) out.set(it.key, Object.assign({}, it, { where: [...it.where], people: [...it.people] })); else { c.count += it.count; c.ms += it.ms; c.max = Math.max(c.max, it.max); c.first = Math.min(c.first, it.first); c.last = Math.max(c.last, it.last); for (const w of it.where) if (!c.where.includes(w)) c.where.push(w); for (const p of it.people) if (!c.people.includes(p)) c.people.push(p); } };
+    const add = it => { if (t - it.last > 26 * HOUR) return; const c = out.get(it.key); if (!c) out.set(it.key, Object.assign({}, it, { where: [...it.where], people: [...it.people], s: Array.isArray(it.s) ? [...it.s] : undefined })); else { if (Array.isArray(it.s)) c.s = (c.s || []).concat(it.s); if (!c.p50 && it.p50) { c.p50 = it.p50; c.p95 = it.p95; } c.count += it.count; c.ms += it.ms; c.max = Math.max(c.max, it.max); c.first = Math.min(c.first, it.first); c.last = Math.max(c.last, it.last); for (const w of it.where) if (!c.where.includes(w)) c.where.push(w); for (const p of it.people) if (!c.people.includes(p)) c.people.push(p); } };
     for (const it of Object.values(st.items)) add(it);
     if (st.history[0]) for (const it of st.history[0].items) add(it);
     return [...out.values()];
@@ -265,7 +289,7 @@ module.exports = function watch(o) {
   function findings() {
     const list = [];
     const push = (it, severity, title) => {
-      const f = { key: it.key, kind: it.kind, type: KINDS[it.kind], severity, title, text: it.text, where: it.where, count: it.count, people: it.people.length, first: it.first, last: it.last, avg: it.count ? it.ms / it.count : 0, max: it.max, opened: it.opened || 0, lastText: timeText(it.last) };
+      const f = { key: it.key, kind: it.kind, type: KINDS[it.kind], severity, title, text: it.text, where: it.where, count: it.count, people: it.people.length, first: it.first, last: it.last, avg: it.count ? it.ms / it.count : 0, max: it.max, median: Array.isArray(it.s) && it.s.length ? pct(it.s, 0.5) : (it.p50 || 0), p95: Array.isArray(it.s) && it.s.length ? pct(it.s, 0.95) : (it.p95 || 0), opened: it.opened || 0, lastText: timeText(it.last) };
       // a red status line, and the same set of unused pages, stays handled while it stays so. Anything else comes back when it happens again.
       const h = st.handled[it.key];
       if (h && (it.kind === 'status' || it.kind === 'unused' || h.at >= it.last)) return;
@@ -284,6 +308,8 @@ module.exports = function watch(o) {
       else if (it.kind === 'render' && n >= 3 && it.ms / n > 2000) push(it, 'low', 'A page is slow to draw');
       else if (it.kind === 'lost' && (n >= 3 || ppl >= 2)) push(it, 'low', 'People hunting for something');
       else if (it.kind === 'abandon') { const op = opens.reduce((m, o) => m + o.count, 0); if (n >= 5 && op && n / op >= 0.4) { it.opened = op; push(it, n / op >= 0.6 ? 'medium' : 'low', 'Observations started and not kept'); } }
+      else if (it.kind === 'bootstop' && (n >= 2 || ppl >= 2)) push(it, n >= 5 || ppl >= 3 ? 'high' : 'medium', 'TREE did not finish opening');
+      else if (it.kind === 'bootretry' && n >= 3) push(it, 'low', 'Opening TREE needed more than one try');
       else if (it.kind === 'stuck' && (n >= 2 || it.max >= 2 * HOUR)) push(it, 'high', 'An observation waited on a phone');
     }
     // a page people opened before and no one has opened in the last two weeks
@@ -355,18 +381,20 @@ module.exports = function watch(o) {
     return sent;
   }
 
-  function snapshot() { return { day: st.day, items: Object.values(st.items), history: st.history, handled: st.handled, sentAt: st.sentAt, digestDay: st.digestDay, plan: st.plan, visits: st.visits }; }
+  function snapshot() { return { day: st.day, items: Object.values(st.items), history: st.history, handled: st.handled, sentAt: st.sentAt, digestDay: st.digestDay, plan: st.plan, visits: st.visits, tally: st.tally || {}, browsers: st.browsers || {} }; }
   function load(doc) {
     if (doc && typeof doc === 'object') {
       const pending = st.items;
       const items = {}; for (const it of Array.isArray(doc.items) ? doc.items : []) if (it && it.key) items[it.key] = it;
-      st = { day: doc.day || st.day, items, history: Array.isArray(doc.history) ? doc.history : [], handled: doc.handled || {}, sentAt: doc.sentAt || {}, digestDay: doc.digestDay || '', plan: doc.plan || null, visits: doc.visits && typeof doc.visits === 'object' ? doc.visits : {} };
+      st = { day: doc.day || st.day, items, history: Array.isArray(doc.history) ? doc.history : [], handled: doc.handled || {}, sentAt: doc.sentAt || {}, digestDay: doc.digestDay || '', plan: doc.plan || null, visits: doc.visits && typeof doc.visits === 'object' ? doc.visits : {}, tally: doc.tally && typeof doc.tally === 'object' ? doc.tally : {}, browsers: doc.browsers && typeof doc.browsers === 'object' ? doc.browsers : {} };
       // a day kept before the server slept moves to the history, and anything counted before the records were read is added
       rollover();
       for (const it of Object.values(pending)) { const c = st.items[it.key]; if (!c) st.items[it.key] = it; else { c.count += it.count; c.last = Math.max(c.last, it.last); c.ms += it.ms; c.max = Math.max(c.max, it.max); for (const p of it.people) if (!c.people.includes(p)) c.people.push(p); } }
     }
     loaded = true;
   }
+  // counts the server keeps of its own work for the day, such as how photos were answered, added up as they come
+  function tally(o) { rollover(); st.tally = st.tally || {}; for (const [k, v] of Object.entries(o || {})) { const n = Number(v); if (!Number.isFinite(n) || !/^[A-Za-z]{2,20}$/.test(k)) continue; if (/Max/.test(k)) st.tally[k] = Math.max(st.tally[k] || 0, n); else st.tally[k] = (st.tally[k] || 0) + n; } dirty = true; }
   function handle(key, by) { st.handled[key] = { at: now(), by: String(by || '') }; dirty = true; }
   function reopen(key) { delete st.handled[key]; dirty = true; }
 
@@ -376,10 +404,10 @@ module.exports = function watch(o) {
     // outside TREE a finding's key is an opaque id, since the key is made from the message itself
     const opaque = k => 'f-' + require('crypto').createHash('sha256').update(String(k)).digest('hex').slice(0, 16);
     const clean = f => outside ? Object.assign({}, f, { key: opaque(f.key), text: scrub(f.text), plan: f.plan.map(scrub), where: (f.where || []).map(scrub) }) : f;
-    const days = st.history.slice(0, 14).map(h => ({ day: h.day, totals: h.totals }));
-    return { at: now(), day: st.day, findings: list.map(clean), handled: Object.keys(st.handled).length, lastReport: st.plan ? { at: st.plan.at, day: st.plan.day, count: (st.plan.findings || []).length } : null, days };
+    const days = st.history.slice(0, 14).map(h => ({ day: h.day, totals: h.totals, tally: h.tally || {}, browsers: h.browsers || {} }));
+    return { at: now(), day: st.day, findings: list.map(clean), handled: Object.keys(st.handled).length, lastReport: st.plan ? { at: st.plan.at, day: st.plan.day, count: (st.plan.findings || []).length } : null, days, tally: st.tally || {}, browsers: st.browsers || {} };
   }
 
-  return { note, fromLog, refused, slow, fromPage, usage, findings, tick, load, handle, reopen, view, letter, snapshot, isLoaded: () => loaded, _norm: norm };
+  return { note, fromLog, refused, slow, fromPage, usage, tally, findings, tick, load, handle, reopen, view, letter, snapshot, isLoaded: () => loaded, _norm: norm };
 };
 module.exports.dayOf = dayOf;
