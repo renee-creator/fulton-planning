@@ -138,7 +138,7 @@ h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
 /* the weekly reading report prints as the report alone, on white, without the screen controls, the comparison, the add button, the tabs or the links (December 21, 2026) */@media print{body:has(.wrrep) header,body:has(.wrrep) nav,body:has(.wrrep) .wrbar,body:has(.wrrep) #fab,body:has(.wrrep) .fab,body:has(.wrrep) .tabbar,body:has(.wrrep) .tnav,body:has(.wrrep) .bottomnav,body:has(.wrrep) .pageabout,body:has(.wrrep) .wrctl,body:has(.wrrep) .wrrep .actions,body:has(.wrrep) details.fold{display:none!important}html:has(.wrrep),body:has(.wrrep),body:has(.wrrep) main,body:has(.wrrep) #main{background:#fff!important}body:has(.wrrep) .wrrep{border:0!important;box-shadow:none!important;background:#fff!important}}.pfmore{margin:8px 0}section.pfdone>details.autofold>summary b{font-family:var(--display);font-size:17px}
 .sethead{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:22px 4px 6px;font-weight:700}.setcard>summary{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;cursor:pointer;list-style:none;min-height:30px}.setcard>summary::-webkit-details-marker{display:none}.setcard>summary b{font-size:16px}.setcard[open]>summary{margin-bottom:10px}.setbody>.lbl:first-child{display:none}section.card.inset{box-shadow:none;border:1px solid var(--line);margin:10px 0 0}
 .sglist{display:grid;gap:0;border-top:1px solid var(--line)}.sgrow{border-bottom:1px solid var(--line)}.sgrow>summary{display:grid;grid-template-columns:minmax(5.5em,1fr) auto auto;align-items:baseline;gap:2px 12px;padding:10px 4px;cursor:pointer;list-style:none;min-height:44px;box-sizing:border-box}.sgrow>summary::-webkit-details-marker{display:none}.sgrow>summary b{overflow-wrap:anywhere}.sgrow .sglast{text-align:right;min-width:6.5em}.sgbody{display:grid;gap:8px;padding:4px 4px 12px}.sgf{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sgf>span:first-child{min-width:5.5em;color:var(--muted);font-size:13px}.sgf select{width:auto}
-.draftnote{max-width:1180px;margin:0 auto;padding:2px 16px 6px;font-size:13px;color:var(--muted);text-align:center}.draftline{color:var(--muted)}
+.draftnote{max-width:1180px;margin:0 auto;padding:2px 16px 6px;font-size:13px;color:var(--muted);text-align:center}.draftline{color:var(--muted)}.draftnote.loose,.draftline.loose{color:var(--danger);font-weight:600}
 .soask{top:50%;bottom:auto;transform:translate(-50%,-50%);z-index:72}
 .status.reviewed{border-color:var(--moss);color:var(--moss)}
 .empty{color:var(--muted);font-size:13.5px;padding:6px 2px}
@@ -1259,7 +1259,7 @@ function persist(p){obsIdx=null;
   try{flowToThreads(p)}catch(e){console.warn("Could not bring the reflection to its thread",e)}
   if(isEmptyPlan(p)&&!serverIds.has(p.id)){setConn("Saves once you write something");return}
   pendingSaves.add(p.id);dirty=true;planDraftSoon(p.id);
-  setConn(planWait.has(p.id)?DRAFT_NOTE:"Saving");
+  setConn(planWait.has(p.id)?draftSays():"Saving");
   clearTimeout(saveTimer);
   saveTimer=setTimeout(flushSaves,700);
 }
@@ -1292,7 +1292,7 @@ async function flushSaves(){
   }finally{flushing=false}
   dirty=pendingSaves.size>0;
   // a plan that could not be sent waits on this phone, and goes once the connection is back
-  if(!ok){setConn(planWait.size?DRAFT_NOTE:"Not saved. Check your connection");clearTimeout(saveTimer);saveTimer=setTimeout(flushSaves,5000)}
+  if(!ok){setConn(planWait.size?draftSays():"Not saved. Check your connection");clearTimeout(saveTimer);saveTimer=setTimeout(flushSaves,5000)}
   else if(dirty){clearTimeout(saveTimer);saveTimer=setTimeout(flushSaves,300)}
   else setConn("Saved and shared");
 }
@@ -1570,7 +1570,7 @@ function renderMain(){
    pages in a minute without writing, the Keep an observation form left without keeping, and an observation waiting on
    the phone while it has a connection. Nothing anyone wrote is sent. */
 // an opening that had to ask for a sign-in first is not timed, since the time went to typing the passcode
-const UX={signedAtStart:(()=>{try{return !!localStorage.getItem("fp-token")}catch(e){return false}})(),views:{},renders:[],lost:[],obs:{opened:0,left:0},stuck:[],load:0,loadDone:false,hops:[],lastInput:0,lastView:"",form:"",waiting:new Map(),told:new Map()};
+const UX={signedAtStart:(()=>{try{return !!localStorage.getItem("fp-token")}catch(e){return false}})(),views:{},renders:[],lost:[],obs:{opened:0,left:0},stuck:[],load:0,draft:{text:0,loose:0},loadDone:false,hops:[],lastInput:0,lastView:"",form:"",waiting:new Map(),told:new Map()};
 document.addEventListener("input",()=>{UX.lastInput=Date.now()},true);
 {const draw=renderMain;renderMain=function(){const t0=performance.now();try{return draw.apply(this,arguments)}finally{try{uxAfter(performance.now()-t0)}catch(e){}}}}
 function uxAfter(ms){if(VIEW_AS)return;const v=String(view||"");if(!/^[a-z][a-z0-9-]{0,30}$/.test(v))return;
@@ -1587,8 +1587,10 @@ function uxStuck(){const t=Date.now(),keys=new Set();for(const [k,r] of draftMem
   if(navigator.onLine)for(const [k,at] of UX.waiting){const w=t-at,told=UX.told.get(k)||0;if(w>=30*60000&&!told){UX.told.set(k,1);UX.stuck.push(w)}else if(w>=2*3600e3&&told===1){UX.told.set(k,2);UX.stuck.push({ms:w,again:true})}}}
 function uxSend(){try{uxStuck();if(!window.FP_HOSTED||!window.FP_API||!window.FP_NAME||!window.FP_NAME()||VIEW_AS)return;
   const b={views:UX.views,renders:UX.renders,lost:UX.lost,obs:UX.obs,stuck:UX.stuck,load:UX.load};
-  if(!b.load&&!b.renders.length&&!b.lost.length&&!b.obs.opened&&!b.obs.left&&!b.stuck.length&&!Object.keys(b.views).length)return;
-  UX.views={};UX.renders=[];UX.lost=[];UX.obs={opened:0,left:0};UX.stuck=[];UX.load=0;
+  // a device that would not keep a copy of unsent work, by count and browser only
+  const dk=UX.draft||{};if(dk.text||dk.loose)b.draft={text:dk.text||0,loose:dk.loose||0,browser:window.FP_BROWSER?window.FP_BROWSER():""};
+  if(!b.draft&&!b.load&&!b.renders.length&&!b.lost.length&&!b.obs.opened&&!b.obs.left&&!b.stuck.length&&!Object.keys(b.views).length)return;
+  UX.views={};UX.renders=[];UX.lost=[];UX.obs={opened:0,left:0};UX.stuck=[];UX.load=0;UX.draft={text:0,loose:0};
   window.FP_API("/api/watch/usage",b).catch(()=>{})}catch(e){}}
 setInterval(uxSend,5*60000);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)uxSend()});
@@ -5326,17 +5328,62 @@ function portfolioDocs(c,mode,drdp){
    back into view. Each save carries a client id made once, so the server keeps it once however often it arrives, and a
    lock held by one tab means two tabs never send the same draft. A draft is removed only once it is sent. */
 const DRAFT_NOTE="Saved on this phone, it will send when you are connected";
+/* When the device will not keep a copy (December 23, 2026). A phone or tablet can refuse to store a draft, most often
+   one with a photo, in a private browsing window or with its storage full. TREE used to say Saved on this phone all the
+   same, and the draft lived only in the open page and was never sent again. Now TREE first keeps the photo another way,
+   as text, which such a device does store. If the device still refuses, TREE says so in plain words, keeps the draft in
+   the open page, keeps sending it from there until it goes through, and asks before the page is closed. The program
+   watch is told, by count and browser only. */
+const DRAFT_LOOSE="This device could not save a copy. Keep TREE open until it sends.";
+const DRAFT_TEXT_MAX=25*1024*1024;
+const draftLoose=new Map(),draftChain=new Map(),draftTold=new Set();
+const blobToText=b=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result));f.onerror=()=>no(f.error);f.readAsDataURL(b)});
+function textToBlob(t){const i=t.indexOf(","),head=t.slice(0,i),type=(/^data:([^;,]+)/.exec(head)||[])[1]||"image/jpeg";
+  if(!/;base64$/.test(head))return new Blob([decodeURIComponent(t.slice(i+1))],{type});
+  const bin=atob(t.slice(i+1)),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);return new Blob([u],{type})}
+// the same draft with each photo as text, or null when it has no photo or its photos are too large to keep that way
+async function draftAsText(r){const c=Object.assign({},r);let any=false,size=0;
+  const isB=b=>typeof Blob!=="undefined"&&b instanceof Blob;
+  if(isB(r.blob))size+=r.blob.size;if(r.blobs)for(const b of Object.values(r.blobs))if(isB(b))size+=b.size;
+  if(!size||size>DRAFT_TEXT_MAX)return null;
+  if(isB(r.blob)){c.blobText=await blobToText(r.blob);delete c.blob;any=true}
+  if(r.blobs){c.blobsText={};c.blobs={};for(const [k,b] of Object.entries(r.blobs)){if(isB(b)){c.blobsText[k]=await blobToText(b);any=true}else c.blobs[k]=b}}
+  return any?c:null}
+// a draft read back has its photos as photos again, so everything that uses a draft reads it the same way
+function draftRevive(r){if(!r||typeof r!=="object")return r;
+  try{if(r.blobText){r.blob=textToBlob(r.blobText);delete r.blobText}
+    if(r.blobsText){r.blobs=r.blobs||{};for(const [k,t] of Object.entries(r.blobsText))r.blobs[k]=textToBlob(t);delete r.blobsText}}catch(e){}
+  return r}
+// what is done to one draft is done in the order it was asked, so a slower keep never lands after a newer one or a removal
+function draftQueue(key,fn){const p=(draftChain.get(key)||Promise.resolve()).then(fn,fn);draftChain.set(key,p);const done=()=>{if(draftChain.get(key)===p)draftChain.delete(key)};p.then(done,done);return p}
+function draftTell(key,how){const k=how+"|"+key;if(draftTold.has(k))return;draftTold.add(k);try{if(typeof UX!=="undefined"&&UX.draft)UX.draft[how]=(UX.draft[how]||0)+1}catch(e){}}
+function draftStore(r){return draftQueue(r.key,async()=>{
+  let ok=await draftTx("readwrite",st=>{st.put(r)});
+  if(!ok){let t=null;try{t=await draftAsText(r)}catch(e){t=null}
+    if(t){ok=await draftTx("readwrite",st=>{st.put(t)});if(ok)draftTell(r.key,"text")}}
+  if(ok)draftLoose.delete(r.key);else{draftLoose.set(r.key,r);draftTell(r.key,"loose")}
+  draftNote();return !!ok})}
+const draftLooseNow=()=>draftLoose.size>0;
+const draftSays=id=>id&&draftLoose.has(draftWho()+"|o|"+id)||!id&&draftLooseNow()?DRAFT_LOOSE:DRAFT_NOTE;
+// said once the device has answered whether it kept the copy
+function draftToast(id){const k=draftWho()+"|o|"+id;(draftChain.get(k)||Promise.resolve()).then(()=>toast(draftSays(id)))}
+window.addEventListener("beforeunload",e=>{if(!draftLooseNow())return;e.preventDefault();e.returnValue=""});
 const draftMem=new Map(),draftHeld=new Map(),planWait=new Set();let draftDbP=null,draftReady=false,plansSeen=false;
 const draftWho=()=>VIEW_AS||!window.FP_HOSTED||!window.FP_NAME?"":String(window.FP_NAME()||"").trim().toLowerCase();
 function draftDb(){if(draftDbP)return draftDbP;draftDbP=new Promise(res=>{try{const q=indexedDB.open("tree-drafts",1);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("d"))d.createObjectStore("d",{keyPath:"key"})};
   q.onsuccess=()=>res(q.result);q.onerror=()=>res(null);q.onblocked=()=>res(null)}catch(e){res(null)}});return draftDbP}
 function draftTx(mode,fn){return draftDb().then(d=>d&&new Promise(res=>{try{const t=d.transaction("d",mode),st=t.objectStore("d");let out=null;const r=fn(st);if(r)r.onsuccess=()=>{out=r.result};t.oncomplete=()=>res(out===null?true:out);t.onerror=t.onabort=()=>res(null)}catch(e){res(null)}}))}
-const draftGet=key=>draftTx("readonly",st=>st.get(key));
-const draftMine=()=>{const w=draftWho();return w?draftTx("readonly",st=>st.getAll(IDBKeyRange.bound(w+"|",w+"|￿"))).then(a=>a||[]):Promise.resolve([])};
+const draftGet=key=>draftTx("readonly",st=>st.get(key)).then(r=>r===true?null:draftRevive(r));
+// the drafts the device keeps, and with them any it would not keep, which wait in this open page
+const draftMine=()=>{const w=draftWho();if(!w)return Promise.resolve([]);
+  return draftTx("readonly",st=>st.getAll(IDBKeyRange.bound(w+"|",w+"|￿"))).then(a=>{const got=(Array.isArray(a)?a:[]).map(draftRevive),have=new Set(got.map(r=>r.key));
+    for(const [k,r] of draftLoose)if(k.startsWith(w+"|")&&!have.has(k))got.push(r);return got})};
+const draftCur=key=>draftGet(key).then(r=>r||draftLoose.get(key)||null);
 const draftMemOf=r=>({slot:r.slot,kind:r.kind,id:r.id,doc:r.doc,base:r.base,cid:r.cid});
 function draftPut(r){const w=draftWho();if(!w)return Promise.resolve();r.who=w;r.key=w+"|"+r.slot;r.at=Date.now();
-  draftMem.set(r.key,draftMemOf(r));draftNote();return draftTx("readwrite",st=>{st.put(r)})}
-function draftDel(slot){const w=draftWho();if(!w)return Promise.resolve();const key=w+"|"+slot;draftMem.delete(key);draftLet(key);draftNote();return draftTx("readwrite",st=>{st.delete(key)})}
+  draftMem.set(r.key,draftMemOf(r));draftNote();return draftStore(r)}
+function draftDel(slot){const w=draftWho();if(!w)return Promise.resolve();const key=w+"|"+slot;draftMem.delete(key);draftLoose.delete(key);draftLet(key);draftNote();
+  return draftQueue(key,()=>{draftLoose.delete(key);return draftTx("readwrite",st=>{st.delete(key)})})}
 // a tab holds a draft while it has it, so another tab leaves it alone. A tab that closes lets go by itself.
 function draftHold(key){if(draftHeld.has(key))return Promise.resolve(true);if(!navigator.locks||!navigator.locks.request)return Promise.resolve(true);
   return new Promise(ok=>{navigator.locks.request("tree-draft:"+key,{ifAvailable:true},l=>{if(!l){ok(false);return}return new Promise(done=>{draftHeld.set(key,done);ok(true)})}).catch(()=>ok(true))})}
@@ -5345,7 +5392,10 @@ const waitingToSend=id=>draftMem.has(draftWho()+"|o|"+id);
 // any other save waiting on this phone, until the server says it is written, shows the same quiet note
 const savesWaiting=()=>window.TREE_SAVES_WAITING?window.TREE_SAVES_WAITING():0;
 const draftWaiting=()=>[...draftMem.values()].filter(r=>r.kind==="obs").length+planWait.size+savesWaiting();
-function draftNote(){const el=$("#draftnote");if(el)el.hidden=!draftWaiting()}
+function draftNote(){const el=$("#draftnote");if(!el)return;const loose=draftLooseNow();el.hidden=!(draftWaiting()||loose);
+  const t=loose?DRAFT_LOOSE:DRAFT_NOTE;if(el.textContent!==t)el.textContent=t;el.classList.toggle("loose",loose);
+  // the line under an observation that waits says the same, once the device has answered
+  document.querySelectorAll(".draftline[data-dl]").forEach(x=>{const w=draftSays(x.dataset.dl);if(x.textContent!==w)x.textContent=w;x.classList.toggle("loose",w===DRAFT_LOOSE)})}
 window.addEventListener("tree-saves",()=>draftNote());setInterval(draftNote,15000);
 
 // the observation being written, its photos and the photos waiting after it
@@ -5577,7 +5627,7 @@ async function sendQueued(r){const n=r.doc;
   if(n.photo&&!n.photo.id&&(r.blob||n.photo.data)&&window.FP_KEEP_ORIGINAL){const blob=r.blob||await (await fetch(n.photo.data)).blob();
     n.photo.id=await window.FP_KEEP_ORIGINAL(blob,"moment-photo.jpg",n.id+".photo");const th=await keepThumb(blob,n.id+".thumb");if(th)n.photo.thumb=th;delete n.photo.data;delete n.photo.pending;
     // the photo is kept now, so a later turn sends only the words
-    const m=draftMem.get(r.key);if(m&&m.cid===r.cid){delete r.blob;m.doc=n;await draftTx("readwrite",st=>{st.put(r)})}}
+    const m=draftMem.get(r.key);if(m&&m.cid===r.cid){delete r.blob;m.doc=n;await draftStore(r)}}
   const o={cid:r.cid},patch=r.base?pdiff(r.base,jclone(n)):undefined,whole=()=>db.doc("notices/"+n.id).set(jclone(n),o);
   const doc=patch?await db.doc("notices/"+n.id).update(patch,o).catch(e=>{if(e&&e.status===404)return whole();throw e}):await whole();
   notices.set(n.id,doc||n)}
@@ -5596,7 +5646,7 @@ function planDraftBack(r){const v=plans.get(r.id),mine=r.base?pdiff(r.base,r.doc
 
 let draftBusy=false,draftToldAt=0;
 async function draftSend(){
-  if(draftBusy||!draftReady||!db||VIEW_AS||!draftWho())return;draftBusy=true;let sent=0,left=0;
+  if(draftBusy||!draftReady||!db||VIEW_AS||!draftWho())return;draftBusy=true;let sent=0,left=0,sentLoose=0;
   try{const mine=(await draftMine()).sort((a,b)=>(a.at||0)-(b.at||0));
     for(const r of mine)if(r.kind==="obs"&&!draftMem.has(r.key)){draftMem.set(r.key,draftMemOf(r));if(!notices.has(r.id))notices.set(r.id,r.doc)}
     if(plansSeen)for(const r of mine.filter(r=>r.kind==="plan")){if(pendingSaves.has(r.id)||!(await draftHold(r.key)))continue;
@@ -5605,15 +5655,15 @@ async function draftSend(){
     if(!navigator.onLine)return;
     for(const r0 of mine.filter(r=>r.kind==="obs")){
       if(!(await draftHold(r0.key))){left++;continue}
-      const r=await draftGet(r0.key);if(!r){draftMem.delete(r0.key);draftLet(r0.key);continue}  // another tab sent it meanwhile
+      const r=await draftCur(r0.key);if(!r){draftMem.delete(r0.key);draftLet(r0.key);continue}  // another tab sent it meanwhile
       try{await sendQueued(r);
         // a change made while it was on its way waits for the next turn
-        const now=await draftGet(r.key);if(now&&now.cid!==r.cid){left++;continue}
-        await draftDel(r.slot);sent++}
+        const now=await draftCur(r.key);if(now&&now.cid!==r.cid){left++;continue}
+        if(draftLoose.has(r.key))sentLoose++;await draftDel(r.slot);sent++}
       catch(e){left++;if(e&&(e.code==="unavailable"||e.code==="server_error"||e.code==="rate_limited"||e.code==="session_expired"))break;
         if(Date.now()-draftToldAt>60000){draftToldAt=Date.now();toast(e&&e.message||"An observation saved on this phone could not be sent.")}}}
   }finally{draftBusy=false;draftNote()}
-  if(sent&&!left)toast(sent>1?"The observations saved on this phone are sent.":"The observation saved on this phone is sent.");
+  if(sent&&!left)toast(sentLoose?(sent>1?"The observations are sent.":"The observation is sent."):sent>1?"The observations saved on this phone are sent.":"The observation saved on this phone is sent.");
   if(sent&&(view==="moments"||view==="today")&&!document.activeElement?.closest?.("#main"))renderMain();
 }
 // the words already on this phone come back when TREE opens. Ones kept the old way, before drafts, move here.
@@ -5637,7 +5687,10 @@ window.TREE_SIGN_OUT_ASK=async()=>{if(noticeForm)await obsDraftNow();for(const i
   const bits=[obs?(obs>1?obs+" observations":"An observation"):"",form?(obs?"the observation you are writing":"The observation you are writing"):"",pl?(pl>1?pl+" plans":obs||form?"a plan":"A plan"):"",sv?(sv>1?(obs||form||pl?sv+" other changes":sv+" changes"):(obs||form||pl?"another change":"A change")):""].filter(Boolean);
   const what=bits.length>1?bits.slice(0,-1).join(", ")+" and "+bits[bits.length-1]:bits[0];
   return new Promise(ok=>{const old=$("#soask");if(old)old.remove();const sh=document.createElement("div");sh.className="combshade";const d=document.createElement("div");d.id="soask";d.className="sendask soask";d.setAttribute("role","dialog");d.setAttribute("aria-label","Not sent yet");
-    d.innerHTML=`<b>Not sent yet</b><div>${esc(what)} ${all>1?"are":"is"} saved on this phone and not sent yet.</div><div class="cnt">If you sign out, ${all>1?"they stay":"it stays"} on this phone for when you sign in here again.</div>
+    // when this device kept no copy, signing out would lose the work, and the prompt says so
+    const lost=draftLooseNow();
+    d.innerHTML=lost?`<b>Not sent yet</b><div>${esc(what)} ${all>1?"are":"is"} not sent yet, and this device could not save a copy.</div><div class="cnt" style="color:var(--danger);font-weight:600">If you sign out now, unsent work is lost. Stay signed in and keep TREE open until it sends.</div>`
+      :`<b>Not sent yet</b><div>${esc(what)} ${all>1?"are":"is"} saved on this phone and not sent yet.</div><div class="cnt">If you sign out, ${all>1?"they stay":"it stays"} on this phone for when you sign in here again.</div>`;d.innerHTML+=`
       <div class="actions"><button class="btn" type="button" data-so="stay">Stay signed in</button><button class="btn ghost" type="button" data-so="go">Sign out anyway</button></div>`;
     const end=v=>{d.remove();sh.remove();ok(v)};sh.addEventListener("click",()=>end(false));d.addEventListener("click",e=>{const b=e.target.closest("[data-so]");if(b)end(b.dataset.so==="go")});
     document.body.append(sh,d);draftSend()})};
@@ -9704,7 +9757,7 @@ function saveNotice(n,base){{const r=noticeOwnRoom(n);if(r)n.classroom=r}n.updat
   if(VIEW_AS)return;
   notices.set(n.id,n);
   // without signal, with a photo still to send, or behind a change already waiting, it waits on this phone
-  const cid=n.id+"."+n.updatedAt,wait=()=>{queueNotice(n,base,cid);toast(DRAFT_NOTE)};
+  const cid=n.id+"."+n.updatedAt,wait=()=>{queueNotice(n,base,cid);draftToast(n.id)};
   if(db&&draftWho()&&(!navigator.onLine||(n.photo&&!n.photo.id&&n.photo.pending)||waitingToSend(n.id))){wait();return}
   const whole=()=>db.doc("notices/"+n.id).set(JSON.parse(JSON.stringify(n)),{cid});
   const patch=base?pdiff(base,jclone(n)):undefined;
@@ -10428,7 +10481,7 @@ function noticeCard(n){
       return bits.length?`<div class="cnt">Used in ${bits.join(", ")}${ps.length>4?`, and ${ps.length-4} more plans`:""}</div>`:""})()}
     ${(n.children||[]).length?`<div class="cnt">${n.children.map(id=>{const c=children.get(id);return c?`<button class="linkbtn" data-kid="${esc(id)}">${esc(c.first)}</button>`:""}).filter(Boolean).join(", ")}</div>`:""}
     ${momentDrdpHtml(n)}${noticeAttachHtml(n)}
-    ${waitingToSend(n.id)?`<div class="cnt draftline">${DRAFT_NOTE}</div>`:""}
+    ${waitingToSend(n.id)?`<div class="cnt draftline${draftSays(n.id)===DRAFT_LOOSE?" loose":""}" data-dl="${esc(n.id)}">${draftSays(n.id)}</div>`:""}
     <div class="actions"><button class="linkbtn" data-nwedit="${esc(n.id)}">Change</button>${isSample(n)?sampleCardLink(n):""}${clipPlayerHtml(n)?"":clipBtn(n)}${n.photo?`<button class="linkbtn" data-slidefrom="${esc(n.id)}">Make a slide</button>`:""}<button class="linkbtn" data-nwdrdp="${esc(n.id)}">DRDP</button>
       ${moreMenu(`${VIEW_AS?"":`<button class="linkbtn" data-nwplan="${esc(n.id)}">Start a plan</button>`}${planResOk()?`<button class="linkbtn" data-nattopen="${esc(n.id)}">Attach from our libraries</button>`:""}${printBtns("moment",n.id,"Print PDF")}${n.photo?`<button class="linkbtn" data-storyfrom="${esc(n.id)}">Make a story</button>`:""}<span id="nwi-${n.id}"><button class="linkbtn" data-nwinq="${esc(n.id)}">Team inquiry</button></span><button class="linkbtn" data-nwcomb="${esc(n.id)}">Combine with another</button>${canRemoveObs(n)?`<span id="nwd-${n.id}"><button class="linkbtn" data-nwdel="${esc(n.id)}">Remove</button></span>`:""}`)}</div></article>`;
 }
@@ -10827,11 +10880,11 @@ function noticesClick(t){
     if(placeIds.length)setTimeout(()=>nfPlaceSend(placeIds,placeNow),1500);
     const onPhone=waitingToSend(n.id);
     if(newThread){serverDraftEnd(did);nQueue=[];openThreadPage(newThread.id);toast(`Following a new thread, ${newThread.name}. Write its question here when the team is ready.`);return true}
-    if(editing){serverDraftEnd(did);showKept(n);toast(onPhone?DRAFT_NOTE:"Changes saved.");return true}
-    if(nQueue.length){noticeForm=nQueue.shift();serverDraftSoon();renderAll();jumpTop();toast(onPhone?DRAFT_NOTE:"Kept. The next photo is open.");return true}
+    if(editing){serverDraftEnd(did);showKept(n);if(onPhone)draftToast(n.id);else toast("Changes saved.");return true}
+    if(nQueue.length){noticeForm=nQueue.shift();serverDraftSoon();renderAll();jumpTop();if(onPhone)draftToast(n.id);else toast("Kept. The next photo is open.");return true}
     serverDraftEnd(did);
     // the moment the educator just wrote should be the first thing they see, not an empty page
-    const moved=showKept(n);toast(onPhone?DRAFT_NOTE:moved?`Kept, dated ${shortDate(n.at)}. Observations now shows ${moved}, so you can see it.`:"Kept. It waits in the record until something comes round to it.");return true}
+    const moved=showKept(n);if(onPhone)draftToast(n.id);else toast(moved?`Kept, dated ${shortDate(n.at)}. Observations now shows ${moved}, so you can see it.`:"Kept. It waits in the record until something comes round to it.");return true}
   if(t.dataset.patplan!=null){const sc=momentsScan();const p=sc&&sc.patterns&&sc.patterns[+t.dataset.patplan];if(p)planFromPattern(p);return true}
   if(t.dataset.patone){if(VIEW_AS)return true;const [i,nid]=t.dataset.patone.split("|");const sc=momentsScan();const p=sc&&sc.patterns&&sc.patterns[+i];const th=p&&patternMatch(p);const n=notices.get(nid);if(!th||!n)return true;
     addNoticesToThread(th,[n],{via:"pattern",why:p.why});renderMain();toast(`Added to the thread ${th.name}.`);return true}

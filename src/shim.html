@@ -73,6 +73,7 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
     if((m=u.match(/Chrome\/(\d+)/))) return "Chrome "+m[1];
     if(/Safari\//.test(u)&&(m=u.match(/Version\/(\d+)/))) return "Safari "+m[1];
     return "Other"; }
+  window.FP_BROWSER=bootBrowser;
   function bootTell(){ if(window.TREE_VIEW_AS) return; const b={boot:{opened:true,stopped:Boot.prev?Boot.prev.stage:"",ms:Boot.prev?Boot.prev.ms:0,tries:Boot.tries,browser:bootBrowser()}}; Boot.prev=null; api("/api/watch/usage",b).catch(()=>{}); }
   window.FP_HOSTED=true;
   window.FP_NAME=()=>Auth.name||"";

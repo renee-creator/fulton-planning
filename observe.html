@@ -139,14 +139,32 @@ async function api(path,body,retried){
 const passing=e=>!!e&&(["unavailable","server_error","rate_limited","session_expired"].includes(e.code)||[502,503,504].includes(e.status));
 
 /* ---------- what waits on this phone. Words, photos and unsent observations are kept here until the server has them. ---------- */
-const mem=new Map();
+const mem=new Map(),loose=new Set();
+const LOOSE_NOTE="This phone could not save a copy. Keep Observe TREE open until it is sent.";
+const anyLoose=()=>[...loose].some(k=>/^(out|blob)\|/.test(k));
+async function toText(v){if(!(typeof Blob!=="undefined"&&v instanceof Blob)||v.size>25*1024*1024)return null;
+  const t=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result));f.onerror=()=>no(f.error);f.readAsDataURL(v)});return {__photoText:t}}
+function fromText(v){if(!v||typeof v!=="object"||typeof v.__photoText!=="string")return v;
+  try{const t=v.__photoText,i=t.indexOf(","),type=(/^data:([^;,]+)/.exec(t.slice(0,i))||[])[1]||"image/jpeg",bin=atob(t.slice(i+1)),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);return new Blob([u],{type})}catch(e){return v}}
+// the program watch is told by count and browser only, once for each kind in a sitting
+const told={};
+function tellWatch(how){if(told[how])return;told[how]=1;setTimeout(()=>{try{const u=String(navigator.userAgent||"");let m,br="Other";
+  if(/iPhone|iPad|iPod/.test(u)&&(m=u.match(/OS (\d+)_/)))br="iOS "+m[1];else if((m=u.match(/Edg\/(\d+)/)))br="Edge "+m[1];else if((m=u.match(/Firefox\/(\d+)/)))br="Firefox "+m[1];else if((m=u.match(/Chrome\/(\d+)/)))br="Chrome "+m[1];else if(/Safari\//.test(u)&&(m=u.match(/Version\/(\d+)/)))br="Safari "+m[1];
+  const b={draft:{text:how==="text"?1:0,loose:how==="loose"?1:0,browser:br}};if(Auth&&Auth.token)api("/api/watch/usage",b).catch(()=>{})}catch(e){}},1500)}
+window.addEventListener("beforeunload",e=>{if(!anyLoose())return;e.preventDefault();e.returnValue=""});
 const idb=(()=>{let p;
   const open=()=>p||(p=new Promise((ok,no)=>{try{const r=indexedDB.open("observe-tree",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
   const tx=async(mode,fn)=>{const d=await open();return new Promise((ok,no)=>{const t=d.transaction("kv",mode);const rq=fn(t.objectStore("kv"));t.oncomplete=()=>ok(rq&&rq.result);t.onerror=t.onabort=()=>no(t.error)})};
   return {
-    async get(k){try{const v=await tx("readonly",s=>s.get(k));return v===undefined?mem.get(k):v}catch(e){return mem.get(k)}},
-    async set(k,v){mem.set(k,v);try{await tx("readwrite",s=>s.put(v,k));mem.delete(k)}catch(e){}},
-    async del(k){mem.delete(k);try{await tx("readwrite",s=>s.delete(k))}catch(e){}},
+    async get(k){try{const v=await tx("readonly",s=>s.get(k));return v===undefined?mem.get(k):fromText(v)}catch(e){return mem.get(k)}},
+    /* A phone can refuse to keep something, most often a photo, in a private browsing window or with its storage full.
+       A refused photo is kept as text, which such a phone does store. What the phone still refuses stays in this open
+       page, is counted in loose, and is said plainly on the screen (December 23, 2026). */
+    async set(k,v){mem.set(k,v);
+      try{await tx("readwrite",s=>s.put(v,k));mem.delete(k);loose.delete(k);return}catch(e){}
+      try{const t=await toText(v);if(t){await tx("readwrite",s=>s.put(t,k));mem.delete(k);loose.delete(k);tellWatch("text");return}}catch(e){}
+      if(!loose.has(k)){loose.add(k);tellWatch("loose")}},
+    async del(k){mem.delete(k);loose.delete(k);try{await tx("readwrite",s=>s.delete(k))}catch(e){}},
     async keys(){let a=[];try{a=await tx("readonly",s=>s.getAllKeys())}catch(e){}return [...new Set([...a,...mem.keys()])]}}})();
 
 /* ---------- state ---------- */
@@ -550,7 +568,8 @@ async function keep(){
   if(BOOT&&F.draftId)BOOT.drafts=(BOOT.drafts||[]).filter(d=>d.id!==F.draftId);
   const st=F.extra&&F.extra.stack;
   newForm();const more=await nextOfStack(st);if(!more){renderAll();window.scrollTo(0,0)}
-  say((navigator.onLine===false?"Saved on this phone. It will send when you are connected.":"Kept.")+(more?" The next photo is open.":""),"good");
+  if(anyLoose())say(LOOSE_NOTE+(more?" The next photo is open.":""),"bad",true);
+  else say((navigator.onLine===false?"Saved on this phone. It will send when you are connected.":"Kept.")+(more?" The next photo is open.":""),"good");
   pump();
 }
 /* An observation kept here waits on this phone until the server says it is written to the records. Its photo goes
@@ -599,7 +618,8 @@ async function renderWaiting(){
   const failed=list.filter(e=>e.failed),unsent=list.filter(e=>!e.failed&&e.docs.some(d=>!e.sent[d.id]&&!e.written[d.id]));
   let h="";
   if(BOOT.saveError)h+=`<div class="wait bad">${esc(BOOT.saveError)}</div>`;
-  if(unsent.length)h+=`<div class="wait">${unsent.length===1?"1 observation is":unsent.length+" observations are"} saved on this phone and will send when you are connected.</div>`;
+  if(unsent.length&&anyLoose())h+=`<div class="wait bad">${unsent.length===1?"1 observation is":unsent.length+" observations are"} waiting to send. ${LOOSE_NOTE}</div>`;
+  else if(unsent.length)h+=`<div class="wait">${unsent.length===1?"1 observation is":unsent.length+" observations are"} saved on this phone and will send when you are connected.</div>`;
   for(const e of failed)h+=`<div class="wait bad"><b>An observation could not be sent.</b> ${esc(e.failed)} <button class="link" type="button" data-back="${esc(e.id)}">Open it again</button></div>`;
   el.innerHTML=h;
 }
@@ -654,7 +674,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.draft){(async()=>{await draftNow();const list=await draftList();const d=list.find(x=>x.id===t.dataset.draft);if(d){draftsOpen=false;await openDoc(d)}})();return}
   if(t.dataset.back){backToForm(t.dataset.back).then(renderWaiting);return}
   if(t.id==="signout"){(async()=>{await draftNow();const w=(await waitingList()).length;
-    if(w&&!t.dataset.sure){t.dataset.sure="1";say((w===1?"1 observation has":w+" observations have")+" not been sent yet. They stay on this phone. Tap Sign out again to sign out.","bad",true);return}
+    if(w&&!t.dataset.sure){t.dataset.sure="1";say((w===1?"1 observation has":w+" observations have")+" not been sent yet. "+(anyLoose()?"This phone could not save a copy, so signing out now loses them. Tap Sign out again to sign out anyway.":"They stay on this phone. Tap Sign out again to sign out."),"bad",true);return}
     Auth.token=null;Auth.name=null;LS.set("fp-token",null);LS.set("fp-name",null);LS.set("fp-director",null);LS.set("ot-boot",null);BOOT=null;F=null;gate("")})();return}
 });
 document.addEventListener("change",e=>{

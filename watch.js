@@ -31,6 +31,8 @@ const KINDS = {
   // an opening that stopped before TREE could be used, told by the next opening on that device, and an opening that
   // needed more than one try for the records (December 18, 2026)
   bootstop: 'Glitch', bootretry: 'Glitch', bootfail: 'Glitch',
+  // a device that would not keep a copy of unsent work, and one that kept a photo as text when it refused the photo itself
+  draftloose: 'Glitch', drafttext: 'Glitch',
 };
 const BOOT_STAGES = { script: 'the page was starting', health: 'it waited for the server to answer', login: 'the sign-in was being sent', records: 'the school\'s records were loading', draw: 'the page was being drawn' };
 // the middle and the slow end of a set of times, so one very long wait does not stand for a day
@@ -135,6 +137,13 @@ function planFor(f) {
       `${f.count} time${f.count === 1 ? '' : 's'}${f.people > 1 ? `, for ${f.people} people` : ''}, TREE could not start at all${where ? `, on ${where}` : ''}. ${f.text}. The educator saw a page saying so, with Reload TREE and a link to Observe TREE.`,
       'If it is one browser version each time, that browser cannot read TREE as it is written now. Update that device, or have TREE corrected for it before the next release.',
       'If it is many browsers at one hour, a file did not load. Check that the page and its scripts are all being served.'];
+    case 'draftloose': return [
+      `${f.count} time${f.count === 1 ? '' : 's'}${f.people > 1 ? `, for ${f.people} people` : ''}, a device would not save a copy of unsent work${where ? `, on ${where}` : ''}. TREE said so on the screen, kept the work in the open page and kept sending it from there.`,
+      'The work is lost only if that page was closed before it sent. Ask the educator whether the observation is in TREE.',
+      'This happens in a private browsing window or when the device has no storage left. Open TREE in an ordinary window on that device, and free some storage if it is full.'];
+    case 'drafttext': return [
+      `${f.count} times${f.people > 1 ? `, for ${f.people} people` : ''}, a device refused a photo in a draft${where ? `, on ${where}` : ''}, and TREE kept the photo as text, so nothing was lost.`,
+      'That device is likely in a private browsing window. TREE works there, and an ordinary window keeps drafts more surely.'];
     case 'bootretry': return [
       `${f.count} times${f.people > 1 ? `, for ${f.people} people` : ''}, TREE had to ask for the school's records more than once before it opened${where ? `, on ${where}` : ''}.`,
       'TREE recovered by itself each time. If it keeps happening on one device, check the connection where it is used.',
@@ -274,6 +283,11 @@ module.exports = function watch(o) {
       // to a few plain characters, and names are taken out of it as they are from every other line.
       if (bt.failed === true) { const what = scrub(String(bt.what || '').replace(/[^\x20-\x7E]/g, ' ').slice(0, 120)).trim(); note('bootfail', 'The ' + (bt.part === 'sign-in' ? 'sign-in script' : 'program') + ' did not start' + (what ? '. The browser said ' + what.replace(/[.\s]+$/, '') : ''), { where: br, who }); }
       if (Math.round(num(bt.tries, 50)) > 0) note('bootretry', 'The records needed more than one try', { where: br, who }); }
+    // a device that would not keep a copy of unsent work, told by the page by count and browser only
+    const dk = b.draft && typeof b.draft === 'object' ? b.draft : null;
+    if (dk) { const br = /^[A-Za-z]{2,12}( \d{1,3})?$/.test(String(dk.browser || '')) ? String(dk.browser) : '';
+      for (let i = 0; i < Math.round(num(dk.loose, 20)); i++) note('draftloose', 'A device would not save a copy of unsent work', { where: br, who });
+      for (let i = 0; i < Math.round(num(dk.text, 20)); i++) note('drafttext', 'A device refused a photo in a draft and TREE kept it as text', { where: br, who }); }
     const o = b.obs && typeof b.obs === 'object' ? b.obs : {};
     for (let i = 0; i < Math.round(num(o.opened, 50)); i++) note('obsopen', 'Keep an observation opened', { who });
     for (let i = 0; i < Math.round(num(o.left, 50)); i++) note('abandon', 'Keep an observation left without keeping', { who });
@@ -321,6 +335,8 @@ module.exports = function watch(o) {
       else if (it.kind === 'render' && n >= 3 && it.ms / n > 2000) push(it, 'low', 'A page is slow to draw');
       else if (it.kind === 'lost' && (n >= 3 || ppl >= 2)) push(it, 'low', 'People hunting for something');
       else if (it.kind === 'abandon') { const op = opens.reduce((m, o) => m + o.count, 0); if (n >= 5 && op && n / op >= 0.4) { it.opened = op; push(it, n / op >= 0.6 ? 'medium' : 'low', 'Observations started and not kept'); } }
+      else if (it.kind === 'draftloose') push(it, n >= 3 || ppl >= 2 ? 'high' : 'medium', 'A device would not save a copy of unsent work');
+      else if (it.kind === 'drafttext' && n >= 5) push(it, 'low', 'A device keeps refusing photos in drafts');
       else if (it.kind === 'bootfail') push(it, n >= 3 || ppl >= 2 ? 'high' : 'medium', 'TREE could not start on a device');
       else if (it.kind === 'bootstop' && (n >= 2 || ppl >= 2)) push(it, n >= 5 || ppl >= 3 ? 'high' : 'medium', 'TREE did not finish opening');
       else if (it.kind === 'bootretry' && n >= 3) push(it, 'low', 'Opening TREE needed more than one try');
