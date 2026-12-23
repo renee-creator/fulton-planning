@@ -60,7 +60,8 @@ test('Small copies first in lists and cards', async t => {
   });
 
   await t.test('a small copy that cannot load is asked again once, then gives way to the 1200 pixel copy', async () => {
-    await s.p.evaluate(() => photoBad.clear()); let tries = 0;
+    // a browser that already holds a photo shows it without asking again, so each address here is one it has not seen
+    await s.p.evaluate(() => { photoBad.clear(); const o = window.__origUrl = window.__origUrl || window.FP_ORIGINAL_URL; window.FP_ORIGINAL_URL = id => o(id) + '&fresh=a'; }); let tries = 0;
     const pat = '**/original/' + encodeURIComponent(ids.thumb) + '*';
     await s.p.route(pat, r => { tries++; r.abort(); });
     try {
@@ -72,14 +73,14 @@ test('Small copies first in lists and cards', async t => {
   });
 
   await t.test('when neither copy can load, the original shows', async () => {
-    await s.p.evaluate(() => photoBad.clear());
+    await s.p.evaluate(() => { photoBad.clear(); const o = window.__origUrl; window.FP_ORIGINAL_URL = id => o(id) + '&fresh=b'; const ph = window.__photoUrl = window.__photoUrl || window.FP_PHOTO_URL; window.FP_PHOTO_URL = (id, w) => { const u = ph(id, w); return u ? u + '&fresh=b' : u; }; });
     const pat = '**/original/' + encodeURIComponent(ids.thumb) + '*';
     await s.p.route(pat, r => r.abort()); await s.p.route('**/photo/**', r => r.abort());
     try {
       await draw('width:200px');
       await s.p.waitForFunction(id => document.querySelector('.t-probe').src.includes('/original/' + id) && document.querySelector('.t-probe').naturalWidth > 0, encodeURIComponent(ids.photo), { timeout: 15000 });
       assert.strictEqual((await probe()).w, 1080, 'the original, whole');
-    } finally { await s.p.unroute(pat); await s.p.unroute('**/photo/**'); }
+    } finally { await s.p.unroute(pat); await s.p.unroute('**/photo/**'); await s.p.evaluate(() => { window.FP_ORIGINAL_URL = window.__origUrl; window.FP_PHOTO_URL = window.__photoUrl; }); }
   });
 
   await t.test('a screen sent to the printer takes the 1200 pixel copies', async () => {

@@ -1213,7 +1213,8 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
     clearTimeout(t2);
     waitDone(); bootStage("draw");
     // once the page has drawn, the opening is done. A page that froze while drawing never reaches this, and is told next time
-    setTimeout(()=>{ bootStage("ready"); bootTell(); },0);
+    // If TREE's program never started, the startup guard has said so, and this opening is not counted as one that worked.
+    setTimeout(()=>{ if(window.TREE_GUARD&&(window.TREE_GUARD.shown||!window.TREE_GUARD.parts.app)) return; bootStage("ready"); bootTell(); },0);
     setInterval(poll, 15000);
     document.addEventListener("visibilitychange",()=>{ if(!document.hidden) noteActive(); });
     const top=document.querySelector(".who");
@@ -6227,7 +6228,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="a6cead8fa632";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="48b1e8d14a5c";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");

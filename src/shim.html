@@ -243,7 +243,8 @@ window.fpShelfMark=html=>{const L=(window.FP_STAFF&&window.FP_STAFF.shelf)||[];i
     clearTimeout(t2);
     waitDone(); bootStage("draw");
     // once the page has drawn, the opening is done. A page that froze while drawing never reaches this, and is told next time
-    setTimeout(()=>{ bootStage("ready"); bootTell(); },0);
+    // If TREE's program never started, the startup guard has said so, and this opening is not counted as one that worked.
+    setTimeout(()=>{ if(window.TREE_GUARD&&(window.TREE_GUARD.shown||!window.TREE_GUARD.parts.app)) return; bootStage("ready"); bootTell(); },0);
     setInterval(poll, 15000);
     document.addEventListener("visibilitychange",()=>{ if(!document.hidden) noteActive(); });
     const top=document.querySelector(".who");

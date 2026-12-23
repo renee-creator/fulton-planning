@@ -55,13 +55,13 @@ test('TREE\'s startup guard in a browser', async t => {
   const open = async (opts) => {
     const o = opts || {}; const j = o.signedIn === false ? null : await fx.login('Ann', '1357');
     const ctx = await b.newContext({ viewport: { width: 390, height: 800 } }); const p = await ctx.newPage();
-    const errors = [], told = []; p.on('pageerror', e => errors.push(e.message));
-    p.on('request', r => { if (/\/api\/watch\/usage/.test(r.url())) { try { const d = JSON.parse(r.postData() || '{}'); if (d.boot && d.boot.failed) told.push(d.boot); } catch (e) {} } });
+    const errors = [], told = [], opened = []; p.on('pageerror', e => errors.push(e.message));
+    p.on('request', r => { if (/\/api\/watch\/usage/.test(r.url())) { try { const d = JSON.parse(r.postData() || '{}'); if (d.boot && d.boot.failed) told.push(d.boot); else if (d.boot && d.boot.opened) opened.push(d.boot); } catch (e) {} } });
     if (j) await p.addInitScript(([tk, n]) => { localStorage.setItem('fp-token', tk); localStorage.setItem('fp-name', n); localStorage.setItem('tree.kept-thing', 'an educator\'s words waiting'); }, [j.token, j.name]);
     if (o.page) await p.route(u => /\/tree\.html/.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: o.page }));
     if (o.block) await p.route(o.block, r => r.abort());
     await p.goto(fx.page); await p.waitForLoadState('domcontentloaded'); await p.waitForTimeout(o.wait || 1500);
-    return { p, errors, told, close: () => ctx.close() };
+    return { p, errors, told, opened, close: () => ctx.close() };
   };
   const guardText = p => p.evaluate(() => { const g = document.getElementById('tree-guard'); return g ? g.innerText : ''; });
 
@@ -88,9 +88,12 @@ test('TREE\'s startup guard in a browser', async t => {
     assert.deepStrictEqual(cover, [390, 800, 'rgb(255, 255, 255)']);
     // what was on the device is still there, and the stage marker is the one thing added
     const kept = await s.p.evaluate(() => ({ token: !!localStorage.getItem('fp-token'), thing: localStorage.getItem('tree.kept-thing'), boot: JSON.parse(localStorage.getItem('tree-boot')) }));
-    assert.strictEqual(kept.token, true); assert.strictEqual(kept.thing, 'an educator\'s words waiting'); assert.strictEqual(kept.boot.stage, 'script');
+    assert.strictEqual(kept.token, true); assert.strictEqual(kept.thing, 'an educator\'s words waiting'); assert.ok(kept.boot && ['script', 'health', 'records', 'draw'].includes(kept.boot.stage), 'the opening is left marked as one that did not finish');
     // the program watch is told once, with the browser's family and main version and what the browser said
-    await s.p.waitForTimeout(800);
+    await s.p.waitForTimeout(2500);
+    // the records arrived meanwhile, and the opening is still not counted as one that worked
+    assert.ok(await s.p.evaluate(() => !!JSON.parse(localStorage.getItem('tree-boot'))), 'the marker stays after the records arrive');
+    assert.strictEqual(s.opened.length, 0, 'no working opening is counted for this browser');
     assert.strictEqual(s.told.length, 1); assert.strictEqual(s.told[0].part, 'program'); assert.match(s.told[0].browser, /^[A-Za-z]{2,12}( \d{1,3})?$/); assert.ok(s.told[0].what.length > 3, 'what the browser said, ' + s.told[0].what);
     await s.close();
   });
