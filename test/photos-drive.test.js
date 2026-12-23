@@ -18,9 +18,10 @@ function slowDrive(ms, fail) {
   });
   return new Promise(ok => server.listen(0, '127.0.0.1', () => ok({ url: 'http://127.0.0.1:' + server.address().port + '/exec', most: () => most, gets: () => gets, close: () => new Promise(r => server.close(r)) })));
 }
+// these tests are about school hours, when TREE's own work holds 2 of the 4 places. The hours themselves are tested in s99-background.test.js
 function photos(url) {
   process.env.DRIVE_PHOTOS_URL = url; process.env.KAYMBU_INBOX_KEY = 'test-key';
-  return require('../photos-drive.js')({ store: { originals: new Map() }, log: () => {}, gh: async () => ({}), repo: 'x/y', readPhoto: async () => ({}), cacheFile: () => {} });
+  return require('../photos-drive.js')({ store: { originals: new Map() }, log: () => {}, gh: async () => ({}), repo: 'x/y', readPhoto: async () => ({}), cacheFile: () => {}, schoolHours: () => true });
 }
 
 test('a burst of photo reads reaches Drive at most 4 at a time, and every one comes back', async () => {

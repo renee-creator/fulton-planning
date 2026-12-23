@@ -76,6 +76,9 @@ async function signedIn(fx, b, name, passcode, width, viewAs) {
   const j = await fx.login(name, passcode);
   const ctx = await b.newContext({ viewport: { width: width || 360, height: 800 } }); const p = await ctx.newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
+  // TREE's own weekly work waits for school hours to pass. The tests run at any hour, so a signed-in test page tells the
+  // time for that one rule as a Saturday at noon in Santa Rosa, unless the test sets its own (s99-background.test.js).
+  await p.addInitScript(() => { if (!window.TREE_HOURS_CLOCK) window.TREE_HOURS_CLOCK = () => Date.parse('2026-12-19T20:00:00Z'); });
   await p.addInitScript(([t, n, d, va]) => { localStorage.setItem('fp-token', t); localStorage.setItem('fp-name', n); localStorage.setItem('fp-director', d ? '1' : ''); if (va) sessionStorage.setItem('tree.viewas', JSON.stringify(va)); }, [j.token, j.name, j.director, viewAs || null]);
   await p.goto(fx.page); await p.waitForFunction(() => typeof goView === 'function' && window.FP_NAME && window.FP_NAME(), null, { timeout: 15000 }); await p.waitForTimeout(1500);
   return { p, errors, close: () => ctx.close() };

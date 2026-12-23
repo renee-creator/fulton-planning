@@ -22,7 +22,7 @@ function slowDrive(ms, fail) {
 function photos(url) {
   process.env.DRIVE_PHOTOS_URL = url; process.env.KAYMBU_INBOX_KEY = 'test-key';
   delete require.cache[require.resolve('../photos-drive.js')];
-  return require('../photos-drive.js')({ store: { originals: new Map() }, log: () => {}, gh: async () => ({}), repo: 'x/y', readPhoto: async () => ({}), cacheFile: () => {} });
+  return require('../photos-drive.js')({ store: { originals: new Map() }, log: () => {}, gh: async () => ({}), repo: 'x/y', readPhoto: async () => ({}), cacheFile: () => {}, schoolHours: () => true });
 }
 
 test('eight asks for one photo in the same moment make one Drive read, and all eight receive the photo', async () => {

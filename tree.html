@@ -2681,11 +2681,17 @@ async function photoKeep(id,blob){try{const d=await photoDb();if(!d||!blob||!blo
     PHOTO_KEEP.puts=(PHOTO_KEEP.puts||0)+1;if(PHOTO_KEEP.puts%25===0)photoTrim()}catch(e){}}
 async function photoTrim(){try{const d=await photoDb();if(!d)return;const t=d.transaction("p","readwrite"),st=t.objectStore("p"),c=st.count();
   c.onsuccess=()=>{let extra=c.result-PHOTO_KEEP.max;if(extra<=0)return;st.index("at").openCursor().onsuccess=e=>{const cur=e.target.result;if(cur&&extra>0){cur.delete();extra--;cur.continue()}}}}catch(e){}}
+const PHOTO_RUN={at:[],few:6,within:30000};
+function photoRunLong(){const t=Date.now();PHOTO_RUN.at=PHOTO_RUN.at.filter(x=>t-x<PHOTO_RUN.within);PHOTO_RUN.at.push(t);return PHOTO_RUN.at.length>PHOTO_RUN.few}
 async function fetchPhoto(u){
   if(/^(data|blob):/.test(u))return await fetch(u);
   const m0=u.match(/\/original\/([^?]+)/),id=m0?decodeURIComponent(m0[1]):"",kept=id&&/\.(jpe?g|png|webp)$/i.test(id)?await photoKept(id):null;
   if(kept)return new Response(kept,{headers:{"Content-Type":kept.type||"image/jpeg"}});
-  const go=x=>fetch(x+(x.includes("?")?"&":"?")+"use=print"+(window.TREE_BG>0?"&bg=1":""),{cache:"no-store",mode:"cors"});
+  /* A print or an export that needs more than a few photos becomes TREE's own work once it is under way. Its first six
+     photos are asked for as a person's, and the rest are marked as background, so the server lets a photo an educator
+     is waiting to see go ahead of them (December 23, 2026). A photo already kept on this device is not counted. */
+  const bg=window.TREE_BG>0||photoRunLong();
+  const go=x=>fetch(x+(x.includes("?")?"&":"?")+"use=print"+(bg?"&bg=1":""),{cache:"no-store",mode:"cors"});
   // a link made with a key that has run out, or nearly, is made again with a fresh key first
   if(id&&window.FP_ORIGINAL_URL&&window.FP_FRESH_KEY){const t=(u.match(/[?&]t=([^&]+)/)||[])[1],e=t?parseInt(decodeURIComponent(t).split(".")[0],36):0;if(e&&e<Date.now()+5*60e3){await window.FP_FRESH_KEY();u=window.FP_ORIGINAL_URL(id)}}
   /* a photo for a printout or a reading is shrunk to 1600 pixels here anyway, so the 1920 pixel copy the server keeps on
@@ -6150,7 +6156,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="a2e8bc020112";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="4911cbe68161";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -6785,7 +6791,7 @@ function wrSpark(c){const w=96,h=22,max=Math.max(1,...c),step=w/Math.max(1,c.len
 // week's reading runs again now, with the new observations, in place of waiting for next Monday. Parts with nothing new
 // keep their reading, so it costs no more than one week's reading.
 function againCardHtml(){if(!isDirector()||VIEW_AS)return "";const r=weeklyRec||{};const running=!!(weeklyBusy||(r.week===mondayOf(new Date())&&!r.done&&!r.failed&&Date.now()-(r.startedAt||0)<15*60e3));
-  return `<section class="card wrctl"><div class="secthead"><h3 style="font-size:17px">Read this week again</h3><span class="cnt">${running?"Reading now":r.doneAt?"Last read "+esc(shortDate(r.doneAt)):""}</span></div>
+  return `<section class="card wrctl"><div class="secthead"><h3 style="font-size:17px">Read this week again</h3><span class="cnt">${running?"Reading now":weeklyWaits?"This week's reading begins by itself after 4 pm":r.doneAt?"Last read "+esc(shortDate(r.doneAt)):""}</span></div>
     <p class="cnt" style="margin:4px 0">Use this after many observations come in at once, such as the Kaymbu look back.</p>
     <p class="cnt" style="margin:4px 0">The week's reading runs again now, for the school and each class. Parts with nothing new keep their reading, so it costs no more than one week's reading.</p>
     <div class="actions"><button class="btn small ghost" data-readagain="1" ${running?"disabled":""}>${running?"Reading":"Read this week again"}</button></div></section>`}
@@ -6869,7 +6875,20 @@ function wrTodayItem(){const dir=isDirector()&&!VIEW_AS;wrLoadMine();const wk=mo
   const mine=wrList().filter(r=>r.week===wk&&(dir?r.room==="All":true));if(!mine.length)return null;
   const r=mine[0],seen=LS.get("tree.wrseen")===wk;return {dot:"sky",t:dir?"This week's reading report":`This week's reading report for the ${r.room} class`,s:seen?"":firstLine(WR_PARTS.map(([k])=>r[k]).find(has)||"",90),act:`data-tview="wreport" data-wrseen="${esc(wk)}"`,b:seen?"Open":"Read",seen}}
 document.addEventListener("click",e=>{const t=e.target.closest("[data-wrseen]");if(t)LS.set("tree.wrseen",t.dataset.wrseen)},true);
-let weeklyRec,weeklyBusy=false;
+/* School hours. TREE's own weekly work, the week's reading and the readable copies, used to begin the first time the
+   director opened TREE after Sunday night, usually Monday morning while educators were opening photos. It now waits
+   until school hours have passed, Monday to Friday from 7 am to 4 pm in Santa Rosa, and begins by itself after 4 pm,
+   overnight or on a weekend when the director's TREE is open then. From Thursday it begins at any hour, so a week is
+   never missed. The director's own buttons, Read this week again and Make the set now, begin at once at any hour
+   (December 23, 2026). */
+const hoursNow=()=>window.TREE_HOURS_CLOCK?window.TREE_HOURS_CLOCK():Date.now();
+function hoursParts(){const p=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"short",hour:"numeric",hour12:false}).formatToParts(new Date(hoursNow()));
+  return {day:(p.find(x=>x.type==="weekday")||{}).value||"",hour:Number((p.find(x=>x.type==="hour")||{}).value)%24}}
+function schoolHoursNow(){const t=hoursParts();return !["Sat","Sun"].includes(t.day)&&t.hour>=7&&t.hour<16}
+const weeklyMayBegin=()=>!schoolHoursNow()||["Thu","Fri"].includes(hoursParts().day);
+let weeklyRec,weeklyBusy=false,weeklyWaits=false;
+// a reading that waited is looked at again every ten minutes, so it begins soon after 4 pm with TREE left open
+setInterval(()=>{if(weeklyWaits)weeklyReads().catch(()=>{})},10*60e3);
 const rToast=m=>{if(!weeklyBusy)toast(m)};
 const weeklyProjects=()=>[...projects.values()].filter(x=>x&&!x.deleted&&(x.status||"active")==="active");
 const weeklyInquiries=()=>inqAll().filter(x=>(x.status||"open")==="open");
@@ -6968,6 +6987,9 @@ async function weeklyReads(){
   // the week after a closed week has nothing new to read
   if(weekClosed(addDays(wk,-7))&&r.week!==wk)return;
   if(r.week===wk&&(r.done||Date.now()-(r.startedAt||0)<(r.failed?60*60e3:15*60e3)))return;
+  // by itself it waits for school hours to pass. A reading the director asked for with Read this week again does not wait.
+  if(!weeklyMayBegin()&&!(r.week===wk&&r.again)){weeklyWaits=true;return}
+  weeklyWaits=false;
   if(scanBusy||lensBusy||mBusy)return;
   // only one device runs the reading, so two open copies of TREE never read the same parts twice
   weeklyBusy=true;const held=await weeklyHold();weeklyBusy=false;if(!held)return;
@@ -20478,7 +20500,7 @@ const rcDue=()=>!(readableInfo&&readableInfo.lastAt>=rcWeek());
 const rcMissed=()=>{const at=readableInfo&&readableInfo.lastAt;return !!at&&at<rcWeek()-7*864e5};
 const rcDrive=()=>!!(window.FP_STORAGE&&window.FP_STORAGE.driveOn);
 const rcCan=()=>isDirector()&&!VIEW_AS&&!!window.FP_API&&rcBig()&&rcDrive();
-function rcSoon(){clearTimeout(rcTimer);rcTimer=setTimeout(()=>{if(!rcNow&&readableSeen&&rcCan()&&rcDue()&&Date.now()-rcTried>6*3600e3)rcMake(false)},45000)}
+function rcSoon(){clearTimeout(rcTimer);rcTimer=setTimeout(()=>{if(!rcNow&&readableSeen&&rcCan()&&rcDue()&&weeklyMayBegin()&&Date.now()-rcTried>6*3600e3)rcMake(false)},45000)}
 // TREE left open over Sunday night starts the new week's set too
 setInterval(()=>{if(!rcNow)rcSoon()},30*60e3);
 const rcSize=b=>b>=1024**2?Math.round(b/1024**2).toLocaleString()+" MB":Math.max(1,Math.round(b/1024))+" KB";
@@ -20494,7 +20516,7 @@ function readableHtml(){const r=readableInfo||{},at=r.lastAt,day=ms=>whenAt(ms,{
   return `<div class="lbl" style="margin-top:14px">Readable copies</div>
     <div class="prow"><div><b>${at?"Last readable copies "+esc(day(at)):"No readable copies yet"}</b><div class="cnt">${esc(lines.join(" "))}</div><div class="cnt" id="rc-now" aria-live="polite">${esc(rcText())}</div></div></div>
     ${!rcDrive()?`<div class="cnt">Readable copies are kept in Google Drive beside the photos, and TREE's Google Drive is not set up yet.</div>`:rcBig()?`<div class="actions"><button class="btn small ghost" data-rcnow="1" ${rcNow?"disabled":""}>Make readable copies now</button></div>`:`<div class="cnt">A phone never makes them. Open TREE on a computer or iPad to make them now.</div>`}
-    <div class="hint">Once a week, the first time you open TREE on a computer or iPad after Sunday night, TREE quietly saves readable copies beside the backups. They are the Word and PDF files TREE already prints, with a folder for each class and one for the school. Former children and former educators have their own folders. They hold each child's portfolio, this year's plans by week, threads, projects, team inquiries, conference notes and each educator's records page. Each week's set replaces the last one once it is whole. Evaluations, journals, check-ins and health details, such as the flu shot and immunizations, stay out, since they are kept only for you.</div>`}
+    <div class="hint">Once a week TREE quietly saves readable copies beside the backups. It begins after 4 pm on a school day, overnight or on a weekend, with TREE open on a computer or iPad. From Thursday it begins at any hour, and you can begin it yourself at any hour. They are the Word and PDF files TREE already prints, with a folder for each class and one for the school. Former children and former educators have their own folders. They hold each child's portfolio, this year's plans by week, threads, projects, team inquiries, conference notes and each educator's records page. Each week's set replaces the last one once it is whole. Evaluations, journals, check-ins and health details, such as the flu shot and immunizations, stay out, since they are kept only for you.</div>`}
 // every file in the set, each made by its own print. The folder is the class, or School for the rest.
 function rcJobs(){const F=r=>CLASSROOMS.includes(r)?r+" Class":"School",out=[];
   for(const c of [...children.values()].filter(c=>c&&!c.deleted&&c.first).sort((a,b)=>kidName(a).localeCompare(kidName(b))))

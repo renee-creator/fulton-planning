@@ -8,7 +8,8 @@
 const https = require('https');
 const http = require('http');
 
-module.exports = function ({ store, log, gh, repo, readPhoto, cacheFile }) {
+module.exports = function (o) {
+  const { store, log, gh, repo, readPhoto, cacheFile } = o;
   const URL_ = () => String(process.env.DRIVE_PHOTOS_URL || '').trim();
   const KEY = () => String(process.env.KAYMBU_INBOX_KEY || '').trim();
   const on = () => !!(URL_() && KEY());
@@ -87,11 +88,19 @@ module.exports = function ({ store, log, gh, repo, readPhoto, cacheFile }) {
   // A photo someone is waiting to see goes ahead of a photo asked for by work TREE does by itself, a reading or the
   // readable copies. That work holds at most 2 of the 4 places, so a person's photo never waits behind a row of it
   // (November 21, 2026).
-  const READS = 4, LOW_READS = 2; let reading = 0, readingLow = 0; const waiting = [], waitingLow = [];
+  // During school hours, Monday to Friday from 7 am to 4 pm in Santa Rosa, that work holds 2 places. Outside them it may
+  // hold all 4, so a large print or export in the evening is not slowed, and a person's photo still goes ahead of every
+  // one of them that has not started (December 23, 2026).
+  const schoolHours = typeof o.schoolHours === 'function' ? o.schoolHours : () => {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric', hour12: false }).formatToParts(new Date());
+    const day = (p.find(x => x.type === 'weekday') || {}).value, hour = Number((p.find(x => x.type === 'hour') || {}).value) % 24;
+    return !['Sat', 'Sun'].includes(day) && hour >= 7 && hour < 16;
+  };
+  const READS = 4, lowReads = () => (schoolHours() ? 2 : READS); let reading = 0, readingLow = 0; const waiting = [], waitingLow = [];
   function nextRead() {
     if (reading >= READS) return false;
     if (waiting.length) { reading++; waiting.shift()(); return true; }
-    if (waitingLow.length && readingLow < LOW_READS) { reading++; readingLow++; waitingLow.shift()(); return true; }
+    if (waitingLow.length && readingLow < lowReads()) { reading++; readingLow++; waitingLow.shift()(); return true; }
     return false;
   }
   // times, when given, is told how long the read waited for its turn and how long Drive took, for the program watch.

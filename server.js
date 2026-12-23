@@ -4434,6 +4434,8 @@ process.on('unhandledRejection', e => log('Unexpected rejection, server kept run
 async function stop(sig) {
   if (stopping) return; stopping = true; ghHurry = true; log('Stopping on', sig, 'saving waiting changes');
   try { server.close(); } catch (e) {}
+  // the program watch's counts since its last hourly keep go to the records with everything else
+  try { if (watch.isLoaded()) watch.flush(); } catch (e) {}
   const until = Date.now() + 25000;
   while (Date.now() < until) {
     for (const t of timers.values()) clearTimeout(t);

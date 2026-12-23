@@ -154,6 +154,12 @@ module.exports = function watch(o) {
 
   let st = { day: dayOf(now()), items: {}, history: [], handled: {}, sentAt: {}, digestDay: '', plan: null, visits: {}, tally: {} };
   let dirty = false, loaded = false;
+  /* The counts are kept in the records at most once an hour (December 23, 2026). Every keep is a save to the records and
+     a notice to every open copy of TREE, and it used to happen every ten minutes through the school day. A letter sent,
+     the morning's plan and the director marking a finding handled are still kept at the next look, and the server keeps
+     the counts as it stops, so a restart loses nothing. */
+  const SAVE_EVERY = 60 * 60e3; let keepSoon = false, savedAt = 0;
+  function keep(force) { if (!dirty || !(force || keepSoon || !savedAt || now() - savedAt >= SAVE_EVERY)) return false; dirty = false; keepSoon = false; savedAt = now(); try { save(snapshot()); } catch (e) { log('Program watch could not be kept', e.message); } return true; }
 
   function rollover() {
     const d = dayOf(now()); if (d === st.day) return;
@@ -354,7 +360,7 @@ module.exports = function watch(o) {
   }
   function urgent(it, why) {
     const t = now(); if (st.sentAt[it.key] && t - st.sentAt[it.key] < 6 * HOUR) return;
-    st.sentAt[it.key] = t; dirty = true;
+    st.sentAt[it.key] = t; dirty = true; keepSoon = true;
     const f = Object.assign({}, it, { type: KINDS[it.kind], severity: 'urgent', title: why, people: it.people.length, lastText: timeText(it.last), avg: 0 }); f.plan = planFor(f);
     send('TREE, something needs attention now', why + ' ' + f.plan[0], [f]);
   }
@@ -365,19 +371,19 @@ module.exports = function watch(o) {
     rollover();
     // a status line handled while red is forgotten once it is no longer red, so it is sent again if it comes back
     const red = new Set(redLines().map(([, text]) => 'status|' + norm(text)));
-    for (const k of Object.keys(st.handled)) if (k.startsWith('status|') && !red.has(k)) { delete st.handled[k]; dirty = true; }
+    for (const k of Object.keys(st.handled)) if (k.startsWith('status|') && !red.has(k)) { delete st.handled[k]; dirty = true; keepSoon = true; }
     for (const [ok, text] of redLines()) if (!ok && /sav/i.test(text) && !st.handled['status|' + norm(text)]) urgent({ key: 'status|' + norm(text), kind: 'status', text: String(text), where: [], people: [], count: 1, first: now(), last: now(), ms: 0, max: 0 }, 'Saves are not reaching the records.');
     let sent = null;
     if (st.digestDay !== st.day && hourOf(now()) >= 7) {
       const list = findings();
-      st.digestDay = st.day; st.plan = { at: now(), day: st.day, findings: list }; dirty = true;
+      st.digestDay = st.day; st.plan = { at: now(), day: st.day, findings: list }; dirty = true; keepSoon = true;
       if (list.length) {
         const top = list[0];
         await send(`TREE, ${list.length} thing${list.length === 1 ? '' : 's'} to correct`, `${top.title}. ${top.plan[0]} Open TREE for the plan of correction.`, list);
         sent = list;
       }
     }
-    if (dirty) { dirty = false; try { save(snapshot()); } catch (e) { log('Program watch could not be kept', e.message); } }
+    keep(false);
     return sent;
   }
 
@@ -395,8 +401,8 @@ module.exports = function watch(o) {
   }
   // counts the server keeps of its own work for the day, such as how photos were answered, added up as they come
   function tally(o) { rollover(); st.tally = st.tally || {}; for (const [k, v] of Object.entries(o || {})) { const n = Number(v); if (!Number.isFinite(n) || !/^[A-Za-z]{2,20}$/.test(k)) continue; if (/Max/.test(k)) st.tally[k] = Math.max(st.tally[k] || 0, n); else st.tally[k] = (st.tally[k] || 0) + n; } dirty = true; }
-  function handle(key, by) { st.handled[key] = { at: now(), by: String(by || '') }; dirty = true; }
-  function reopen(key) { delete st.handled[key]; dirty = true; }
+  function handle(key, by) { st.handled[key] = { at: now(), by: String(by || '') }; dirty = true; keepSoon = true; }
+  function reopen(key) { delete st.handled[key]; dirty = true; keepSoon = true; }
 
   // what the director sees in Settings, and what the outside monitoring agent reads, with names taken out for it
   function view(outside) {
@@ -408,6 +414,6 @@ module.exports = function watch(o) {
     return { at: now(), day: st.day, findings: list.map(clean), handled: Object.keys(st.handled).length, lastReport: st.plan ? { at: st.plan.at, day: st.plan.day, count: (st.plan.findings || []).length } : null, days, tally: st.tally || {}, browsers: st.browsers || {} };
   }
 
-  return { note, fromLog, refused, slow, fromPage, usage, tally, findings, tick, load, handle, reopen, view, letter, snapshot, isLoaded: () => loaded, _norm: norm };
+  return { note, fromLog, refused, slow, fromPage, usage, tally, findings, tick, load, handle, reopen, view, letter, snapshot, flush: () => keep(true), isLoaded: () => loaded, _norm: norm };
 };
 module.exports.dayOf = dayOf;
