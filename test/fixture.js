@@ -70,7 +70,8 @@ async function start(opt) {
 }
 
 // a browser page signed in as someone, or null when Playwright is not installed here
-async function browser() { try { return require('playwright').chromium; } catch (e) { return null; } }
+// TREE_BROWSER=webkit runs the browser tests in Safari's engine, and firefox in Firefox's (December 23, 2026)
+async function browser() { try { const pw = require('playwright'); return pw[['webkit', 'firefox'].includes(process.env.TREE_BROWSER) ? process.env.TREE_BROWSER : 'chromium']; } catch (e) { return null; } }
 async function signedIn(fx, b, name, passcode, width, viewAs) {
   const j = await fx.login(name, passcode);
   const ctx = await b.newContext({ viewport: { width: width || 360, height: 800 } }); const p = await ctx.newPage();
