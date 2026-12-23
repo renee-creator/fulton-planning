@@ -2841,12 +2841,12 @@ let readTimes = []; let readsRunning = 0; let stopping = false;
 /* How photos were answered, counted and never named, so a slow day can be read by its parts (December 18, 2026). Each hour
    the counts go to the log and to the program watch's day, with how long photos waited for a turn at Drive, how long Drive
    took, how long resizing took, and the longest pause of the server's own loop. */
-const photoStats = { asked: 0, disk: 0, memory: 0, drive: 0, resized: 0, waitMs: 0, driveMs: 0, resizeMs: 0 };
+const photoStats = { asked: 0, disk: 0, memory: 0, drive: 0, shared: 0, resized: 0, waitMs: 0, driveMs: 0, resizeMs: 0 };
 let loopDelay = null; try { loopDelay = require('perf_hooks').monitorEventLoopDelay({ resolution: 20 }); loopDelay.enable(); } catch (e) {}
 function photoHour() {
   const p = Object.assign({}, photoStats); for (const k of Object.keys(photoStats)) photoStats[k] = 0;
   const loopMax = loopDelay ? Math.round(loopDelay.max / 1e6) : 0; if (loopDelay) loopDelay.reset();
-  if (p.asked || loopMax > 200) log(`Photos in the last hour, ${p.asked} asked, ${p.disk} from a resized copy, ${p.memory} from memory, ${p.drive} from Drive` + (p.drive ? `, each waiting ${Math.round(p.waitMs / p.drive)} ms for a turn and ${Math.round(p.driveMs / p.drive)} ms on Drive` : '') + (p.resized ? `, ${p.resized} resized in ${Math.round(p.resizeMs / p.resized)} ms each` : '') + `. Longest pause of the server loop ${loopMax} ms`);
+  if (p.asked || loopMax > 200) log(`Photos in the last hour, ${p.asked} asked, ${p.disk} from a resized copy, ${p.memory} from memory, ${p.drive} from Drive, ${p.shared} sharing another's Drive read` + (p.drive ? `, each waiting ${Math.round(p.waitMs / p.drive)} ms for a turn and ${Math.round(p.driveMs / p.drive)} ms on Drive` : '') + (p.resized ? `, ${p.resized} resized in ${Math.round(p.resizeMs / p.resized)} ms each` : '') + `. Longest pause of the server loop ${loopMax} ms`);
   try { if (typeof watch !== 'undefined' && watch.tally) watch.tally(Object.assign({}, p, { loopMaxMs: loopMax })); } catch (e) {}
 }
 setInterval(photoHour, 3600e3).unref();
@@ -3209,7 +3209,7 @@ async function handle(req, res) {
     let buf = fileCache.get(id);
     photoStats.asked++; if (buf) photoStats.memory++;
     if (!buf && o.drive) {
-      try { const po = { low: !!req.treeBg }; buf = await photosDrive.read(o, po); cacheFile(id, buf); photoStats.drive++; photoStats.waitMs += po.wait || 0; photoStats.driveMs += po.drive || 0; req.treePhoto = { wait: po.wait || 0, drive: po.drive || 0 }; }
+      try { const po = { low: !!req.treeBg }; buf = await photosDrive.read(o, po); if (!po.shared) cacheFile(id, buf); if (po.shared) photoStats.shared++; else { photoStats.drive++; photoStats.waitMs += po.wait || 0; photoStats.driveMs += po.drive || 0; } req.treePhoto = { wait: po.wait || 0, drive: po.drive || 0 }; }
       catch (e) { log('Photo could not be read from Google Drive', id.slice(0, 60), e.message); send(req, res, 502, Object.assign({ 'Content-Type': 'text/plain' }, open), 'Could not load the photo from Google Drive.'); return; }
     }
     if (!buf) {

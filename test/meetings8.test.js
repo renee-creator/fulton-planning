@@ -56,7 +56,11 @@ test('first Mondays, team meetings for each Class, a closure asked once, and nex
   const quiet = list.list.filter(x => x.kind === 'meeting' && ['12', '02'].includes(x.date.slice(5, 7)));
   assert.deepStrictEqual(quiet, []);
   const decMon = list.team.filter(x => x.room === 'West' && x.date.slice(5, 7) === '12').map(x => x.date);
-  if (decMon.length) assert.ok(decMon.includes(firstMonday(decMon[0].slice(0, 7))), 'the first Monday of December is a team meeting');
+  // TREE lists team meetings from two weeks back to four ahead, so December's first Monday is checked only while it is
+  // still inside that stretch. Late in December it has passed out of the list, and the Mondays that remain are checked.
+  const decFirst = decMon.length ? firstMonday(decMon[0].slice(0, 7)) : '';
+  if (decMon.length && decFirst >= addDays(t0, -14)) assert.ok(decMon.includes(decFirst), 'the first Monday of December is a team meeting');
+  if (decMon.length) assert.ok(decMon.every(d => d >= addDays(t0, -20) && d <= addDays(t0, 28)), 'December team meetings sit inside the listed stretch');
 
   // the West team saves its meeting with a next step, which carries to its next team meeting until marked done
   const wd = teamDates('West'), d1 = wd[0], d2 = wd[1];

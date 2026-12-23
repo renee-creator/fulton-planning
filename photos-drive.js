@@ -94,28 +94,57 @@ module.exports = function ({ store, log, gh, repo, readPhoto, cacheFile }) {
     if (waitingLow.length && readingLow < LOW_READS) { reading++; readingLow++; waitingLow.shift()(); return true; }
     return false;
   }
-  // times, when given, is told how long the read waited for its turn and how long Drive took, for the program watch
-  async function oneRead(body, low, times) {
+  // times, when given, is told how long the read waited for its turn and how long Drive took, for the program watch.
+  // ticket, when given, lets a read still waiting among the background ones be moved ahead (see read below).
+  async function oneRead(body, low, times, ticket) {
     const t0 = Date.now();
-    await new Promise(ok => { (low ? waitingLow : waiting).push(ok); while (nextRead()); });
+    await new Promise(ok => { if (ticket) { ticket.ok = ok; ticket.low = !!low; } (low ? waitingLow : waiting).push(ok); while (nextRead()); });
+    if (ticket) { ticket.ok = null; low = ticket.low; }
     const t1 = Date.now(); if (times) times.wait = (times.wait || 0) + (t1 - t0);
     try { return await call(body); }
     finally { if (times) times.drive = (times.drive || 0) + (Date.now() - t1); reading--; if (low) readingLow--; while (nextRead()); }
   }
+  // a background read still waiting its turn goes to the people's line when a person asks for the same photo
+  function moveAhead(ticket) {
+    if (!ticket || !ticket.low || !ticket.ok) return;
+    const i = waitingLow.indexOf(ticket.ok); if (i < 0) return;
+    waitingLow.splice(i, 1); ticket.low = false; waiting.push(ticket.ok); while (nextRead());
+  }
 
   // Google now and then answers a photo request as if it had no body, so a read that fails that way is tried twice more
-  async function read(o, opts) {
+  async function readOnce(o, low, times, ticket) {
     let last;
     for (let k = 0; k < 3; k++) {
       if (k) await new Promise(ok => setTimeout(ok, 1200 * k));
       try {
-        const j = await oneRead({ op: 'get', id: o.drive }, !!(opts && opts.low), opts);
+        const j = await oneRead({ op: 'get', id: o.drive }, low, times, ticket);
         if (!j.data) throw new Error('Drive sent no photo');
         return Buffer.from(j.data, 'base64');
       } catch (e) { last = e; if (/^Drive said /.test(e.message)) break; }
     }
     throw last;
   }
+
+  // Several screens often ask for the same photo in the same moment. Each used to go to Drive by itself and hold one of
+  // the 4 places. Now the first goes, and the others receive its answer (December 23, 2026). Nothing is fetched ahead of
+  // being asked for, and nothing is kept here once the answer is given: a later ask reads again unless the server's own
+  // short memory of recent photos still has it. A failed read is shared the same way, and the next ask tries afresh.
+  const inFlight = new Map(); const shared = { n: 0 };
+  async function read(o, opts) {
+    const low = !!(opts && opts.low), key = String(o.drive), t0 = Date.now();
+    const going = inFlight.get(key);
+    if (going) {
+      shared.n++; if (!low) moveAhead(going.ticket);
+      try { return await going.work; }
+      finally { if (opts) { opts.shared = true; opts.wait = (opts.wait || 0) + (Date.now() - t0); } }
+    }
+    const ticket = {}, times = opts || {};
+    const work = readOnce(o, low, times, ticket).finally(() => { if (inFlight.get(key) && inFlight.get(key).work === work) inFlight.delete(key); });
+    inFlight.set(key, { work, ticket });
+    return work;
+  }
+  // how many asks were answered by another ask's read since this was last called, for the program watch
+  function sharedCount() { const n = shared.n; shared.n = 0; return n; }
 
   // photos still in the records move to Drive, one at a time, and leave the records once Drive has them
   let moving = false;
@@ -154,5 +183,5 @@ module.exports = function ({ store, log, gh, repo, readPhoto, cacheFile }) {
   // any other request to the same mailbox script, such as the weekly readable copies
   const ask = (body, timeout) => call(body, timeout);
 
-  return { on, seen, keep, read, moveAll, ping, ask };
+  return { on, seen, keep, read, moveAll, ping, ask, sharedCount };
 };
