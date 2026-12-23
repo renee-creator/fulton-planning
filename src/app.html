@@ -1588,9 +1588,9 @@ function uxStuck(){const t=Date.now(),keys=new Set();for(const [k,r] of draftMem
 function uxSend(){try{uxStuck();if(!window.FP_HOSTED||!window.FP_API||!window.FP_NAME||!window.FP_NAME()||VIEW_AS)return;
   const b={views:UX.views,renders:UX.renders,lost:UX.lost,obs:UX.obs,stuck:UX.stuck,load:UX.load};
   // a device that would not keep a copy of unsent work, by count and browser only
-  const dk=UX.draft||{};if(dk.text||dk.loose)b.draft={text:dk.text||0,loose:dk.loose||0,browser:window.FP_BROWSER?window.FP_BROWSER():""};
+  const dk=UX.draft||{},tellDk=navigator.onLine!==false&&(dk.text||dk.loose);if(tellDk)b.draft={text:dk.text||0,loose:dk.loose||0,browser:window.FP_BROWSER?window.FP_BROWSER():""};
   if(!b.draft&&!b.load&&!b.renders.length&&!b.lost.length&&!b.obs.opened&&!b.obs.left&&!b.stuck.length&&!Object.keys(b.views).length)return;
-  UX.views={};UX.renders=[];UX.lost=[];UX.obs={opened:0,left:0};UX.stuck=[];UX.load=0;UX.draft={text:0,loose:0};
+  UX.views={};UX.renders=[];UX.lost=[];UX.obs={opened:0,left:0};UX.stuck=[];UX.load=0;if(tellDk)UX.draft={text:0,loose:0};  // a count made without signal waits for the next send
   window.FP_API("/api/watch/usage",b).catch(()=>{})}catch(e){}}
 setInterval(uxSend,5*60000);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)uxSend()});

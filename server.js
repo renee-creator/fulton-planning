@@ -600,6 +600,14 @@ function watchScrub(text) {
   for (const n of [...names].sort((a, b) => b.length - a.length)) t = t.replace(new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '[name]');
   return t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]');
 }
+// a browser's family and main version from what it calls itself, such as iOS 17 or Chrome 131, and nothing more
+function uaBrowser(ua) { const u = String(ua || ''); let m;
+  if (/iPhone|iPad|iPod/.test(u) && (m = u.match(/OS (\d+)_/))) return 'iOS ' + m[1];
+  if ((m = u.match(/Edg\/(\d+)/))) return 'Edge ' + m[1];
+  if ((m = u.match(/Firefox\/(\d+)/))) return 'Firefox ' + m[1];
+  if ((m = u.match(/Chrome\/(\d+)/))) return 'Chrome ' + m[1];
+  if (/Safari\//.test(u) && (m = u.match(/Version\/(\d+)/))) return 'Safari ' + m[1];
+  return 'Other'; }
 // the counts kept in the records are read once the records are, and every ten minutes the watch looks again
 async function watchTick() { if (!watch.isLoaded() && store.ready) { const r = store.recs.settings.get('watch'); watch.load(r && !r.deleted ? r.doc : null); } await watch.tick(); }
 setInterval(() => { watchTick().catch(e => log('Program watch could not look', e.message)); }, 10 * 60e3).unref();
@@ -3548,7 +3556,10 @@ async function handle(req, res) {
   if (path === '/api/server-status') { if (!isDirector(me.name)) { err(req, res, 403, 'Only the director sees the server status.'); return; } json(req, res, 200, { lines: statusLines().map(([ok, text]) => ({ ok: !!ok, text })) }); return; }
   // the program watch. Any page reports its own errors and the trouble messages it showed, a few each minute at most,
   // and the director reads the findings with their plans of correction and marks one handled once it is done
-  if (path === '/api/watch/usage') { if (pageReportOk(me.name)) watch.usage(body, me.name); json(req, res, 200, { ok: true }); return; }
+  if (path === '/api/watch/usage') {
+    // Observe TREE is kept small and sends a count alone, so the browser's family and main version are read here from the request
+    if (body && body.draft && typeof body.draft === 'object' && !body.draft.browser) body.draft.browser = uaBrowser(req.headers['user-agent']);
+    if (pageReportOk(me.name)) watch.usage(body, me.name); json(req, res, 200, { ok: true }); return; }
   if (path === '/api/watch/page') { if (pageReportOk(me.name)) watch.fromPage(body, me.name); json(req, res, 200, { ok: true }); return; }
   // Kaymbu Moments in Settings, the director's only. The hourly look, the look back and what the screener set aside.
   if (path.startsWith('/api/kaymbu/pull')) {

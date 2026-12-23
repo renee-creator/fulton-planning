@@ -2108,9 +2108,9 @@ function uxStuck(){const t=Date.now(),keys=new Set();for(const [k,r] of draftMem
 function uxSend(){try{uxStuck();if(!window.FP_HOSTED||!window.FP_API||!window.FP_NAME||!window.FP_NAME()||VIEW_AS)return;
   const b={views:UX.views,renders:UX.renders,lost:UX.lost,obs:UX.obs,stuck:UX.stuck,load:UX.load};
   // a device that would not keep a copy of unsent work, by count and browser only
-  const dk=UX.draft||{};if(dk.text||dk.loose)b.draft={text:dk.text||0,loose:dk.loose||0,browser:window.FP_BROWSER?window.FP_BROWSER():""};
+  const dk=UX.draft||{},tellDk=navigator.onLine!==false&&(dk.text||dk.loose);if(tellDk)b.draft={text:dk.text||0,loose:dk.loose||0,browser:window.FP_BROWSER?window.FP_BROWSER():""};
   if(!b.draft&&!b.load&&!b.renders.length&&!b.lost.length&&!b.obs.opened&&!b.obs.left&&!b.stuck.length&&!Object.keys(b.views).length)return;
-  UX.views={};UX.renders=[];UX.lost=[];UX.obs={opened:0,left:0};UX.stuck=[];UX.load=0;UX.draft={text:0,loose:0};
+  UX.views={};UX.renders=[];UX.lost=[];UX.obs={opened:0,left:0};UX.stuck=[];UX.load=0;if(tellDk)UX.draft={text:0,loose:0};  // a count made without signal waits for the next send
   window.FP_API("/api/watch/usage",b).catch(()=>{})}catch(e){}}
 setInterval(uxSend,5*60000);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)uxSend()});
@@ -6282,7 +6282,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="3c6d7b5e7eb7";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="22029d8be135";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");

@@ -164,7 +164,7 @@ test('TREE and a device that will not keep a copy', async t => {
     await ctx.setOffline(true); await p.click('#f-keep'); await p.waitForTimeout(1200);
     assert.match(await p.textContent('#status'), /Saved on this phone/);
     const held = await p.evaluate(() => new Promise(ok => { const q = indexedDB.open('observe-tree', 1); q.onsuccess = () => { const st = q.result.transaction('kv', 'readonly').objectStore('kv'); const k = st.getAllKeys(), v = st.getAll();
-      v.onsuccess = () => ok(k.result.map((key, i) => String(key).split('|')[0] + (v.result[i] && typeof v.result[i].__photoText === 'string' ? ' as text' : v.result[i] instanceof Blob ? ' as photo' : ''))); }; }));
+      v.onsuccess = () => ok(k.result.map((key, i) => String(key).split('|')[0] + (v.result[i] && typeof v.result[i]._pt === 'string' ? ' as text' : v.result[i] instanceof Blob ? ' as photo' : ''))); }; }));
     assert.ok(held.includes('out'), 'the phone holds the observation, ' + held.join(', ')); assert.ok(held.includes('blob as text'), 'and its photo as text, ' + held.join(', '));
     assert.strictEqual(await p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }), false, 'closing the page is not stopped');
     await ctx.setOffline(false); for (let i = 0; i < 6 && !records('notices', 'Jay built a ramp').length; i++) { await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(2500); }
