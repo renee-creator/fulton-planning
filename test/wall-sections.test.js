@@ -202,6 +202,11 @@ test('photos already on a wall are offered last, and the children vary', async t
   assert.ok(sizes(text.b64).length === 15, 'the center sheet in two halves and thirteen letter sheets');
   const foot = await s.p.evaluate(async () => { const o = displayFoot; let drew = 0; displayFoot = (doc, A, pi) => { if (!(pi && pi.noFoot)) drew++; o(doc, A, pi); }; try { await wsDocBlob(threadCenterDoc(threads.get('t1'), notices.get('n39')), 'P'); await wsDocBlob(momentDoc(notices.get('n30')), 'L'); } finally { displayFoot = o; } return drew; });
   assert.strictEqual(foot, 0, 'no display sheet draws a footer');
+  // the sheet is used almost to its edge, inside what the printer can reach
+  const room = await s.p.evaluate(() => { const doc = TREE_KIT.pdf({ unit: 'pt', format: 'letter' }), out = []; for (const [w, h] of [[600, 800], [800, 600], [700, 700]]) for (const land of [true, false]) {
+    const md = Object.assign({}, momentDoc(notices.get('n30')), { noFoot: true, sideHead: land, lp: land, pos: land ? 'left' : 'top', title: '', photos: [{ key: 'n30', src: '', w, h }] }), L = cLayout(doc, md, ACC.story), im = L.ops.find(o => o.t === 'img');
+    out.push({ edge: Math.min(im.x, im.y, L.PW - im.x - im.w, L.PH - im.y - im.h), full: Math.max(im.w / (L.PW - 44), im.h / (L.PH - 44)), area: im.w * im.h / (L.PW * L.PH) }); } return out; });
+  for (const x of room) { assert.ok(x.edge >= 18, 'inside the printer edge'); assert.ok(x.area > .42, 'the photo leads the sheet, ' + JSON.stringify(room)); }
   // a set marked before its pieces were kept in place still holds
   const kept = await s.p.evaluate(() => { const c = wsCfg('O3'), p = wsPlaces().find(x => x.id === 'O3'), l = ids('O3'); const F = wsFillAt(p, c); p.slots.forEach(x => F.out[x.id] && wsMark(p, x, F.out[x.id], true)); c.picks = {}; delete c.pins; renderWallsec(); return [l, ids('O3')]; });
   assert.deepStrictEqual(kept[1], kept[0], 'an earlier marked set does not change on the page');

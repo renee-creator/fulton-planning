@@ -1383,6 +1383,8 @@ In Wall sections, Mark what went up turns the section into a check. Each piece t
 
 Wall sections, the Project Wall and every 11 by 17 display sheet print with no footer line, no page mark and no tape note. The photo and words use that room. The date or extra words a slide carries at its foot by choice still print. A sheet asks for this with noFoot. Clipboard plans keep their page numbers.
 
+These sheets also use the page almost to its edge, about a third of an inch, which a school printer can print. The photo is measured beside its words and across the sheet with its words beneath, and the larger one is used. Words grow into the room that is left, no word breaks, and photos are never cut. When pieces are close in turn, an upright photo goes to an upright holder and a wide one to a landscape holder. Moments of the month sheets use the same narrow edge, and the entry heading fills its sheet. See cMar, WSCALES and cLayout.
+
 ## Fresh photos first, and varied children (December 27, 2026)
 
 When Wall sections fills a spot, a photo that is already on a wall is offered after the others. A photo counts as on a wall when it was marked as up this school year, or was printed or chosen for another place whose set is not marked yet. Among the rest, the piece whose children have been on display least comes first, counting the pieces already chosen for this section. Each row still hangs in date order, and any photo can be chosen again by hand, where it says Already on a wall.

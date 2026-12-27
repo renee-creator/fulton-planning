@@ -3393,14 +3393,14 @@ async function motmPrint(ym,ids){const picks=ids.map(id=>children.get(id)).filte
   const big=size==="poster",sheet=big?[792,1224]:"letter";
   const doc=TREE_KIT.pdf({unit:"pt",format:sheet,orientation:size==="letter"||size==="class"||big?(land?"landscape":"portrait"):(land?"portrait":"landscape")});
   const put=(x,bx,by,bw,bh)=>{if(x)doc.addImage(motmCrop(x.im,x.f,bw/bh),"JPEG",bx,by,bw,bh,undefined,"FAST")};
-  const piece=(r,x,x0,y0,w,h)=>{const m=Math.round(Math.min(w,h)*0.06),nm=credit(r.c.first),line=motmLine(r.c,r.n),s=Math.min(w,h)/288;
+  const piece=(r,x,x0,y0,w,h)=>{const m=Math.round(Math.min(w,h)*0.036),nm=credit(r.c.first),line=motmLine(r.c,r.n),s=Math.min(w,h)/288;
     const text=(tx,ty,tw,th)=>{const ns=Math.round(20*s);let ls=Math.round(13.5*s),L;pfont(doc,"bm",ls);for(;;){L=motmWrap(doc,line,tw);if(L.length*ls*1.32+ns*1.6+16*s<=th||ls<=8)break;ls-=.5;pfont(doc,"bm",ls)}
       const total=(nm?ns*1.5:0)+L.length*ls*1.32;let y=ty+Math.max(0,(th-12*s-total)/2);
       if(nm){pfont(doc,"bs",ns);doc.setTextColor(...D_INK);doc.text(clean(nm),tx+tw/2,y+ns,{align:"center"});y+=ns*1.5}
       pfont(doc,"bm",ls);doc.setTextColor(...D_INK);L.forEach((l,i)=>doc.text(l,tx+tw/2,y+ls+i*ls*1.32,{align:"center"}));
       pfont(doc,"fr",Math.max(7,8.5*s));doc.setTextColor(...D_MUTED);doc.text(motmName(r.ym),tx+tw/2,ty+th,{align:"center"})};
-    if(w>h){const pw=(w-2*m)*0.6,ph=h-2*m;put(x,x0+m,y0+m,pw,ph);text(x0+m+pw+m,y0+m,w-3*m-pw,ph)}
-    else{const pw=w-2*m,ph=(h-2*m)*0.62;put(x,x0+m,y0+m,pw,ph);text(x0+m,y0+m+ph+m*0.8,pw,h-2*m-ph-m*0.8)}};
+    if(w>h){const pw=(w-2*m)*0.68,ph=h-2*m;put(x,x0+m,y0+m,pw,ph);text(x0+m+pw+m,y0+m,w-3*m-pw,ph)}
+    else{const pw=w-2*m,ph=(h-2*m)*0.72;put(x,x0+m,y0+m,pw,ph);text(x0+m,y0+m+ph+m*0.8,pw,h-2*m-ph-m*0.8)}};
   const dash=()=>{doc.setDrawColor(160,168,163);doc.setLineWidth(.5);doc.setLineDashPattern([3,3],0)},undash=()=>doc.setLineDashPattern([],0);
   const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight();
   if(size==="letter")picks.forEach((r,i)=>{if(i)doc.addPage("letter",land?"landscape":"portrait");piece(r,ims[i],0,0,pw,ph)});
@@ -3409,7 +3409,7 @@ async function motmPrint(ym,ids){const picks=ids.map(id=>children.get(id)).filte
       [0,1].forEach(j=>{const r=picks[i+j];if(!r)return;const [x,y]=two[j];piece(r,ims[i+j],x,y,w,h)});
       if(picks[i+1]){dash();if(land)doc.line(14,ph/2,pw-14,ph/2);else doc.line(pw/2,14,pw/2,ph-14);undash()}}}
   else{const byRoom=new Map();picks.forEach((r,i)=>{const k=r.c.classroom||"";if(!byRoom.has(k))byRoom.set(k,[]);byRoom.get(k).push(i)});let first=true;
-    for(const [room,ix] of byRoom){if(!first)doc.addPage(sheet,land?"landscape":"portrait");first=false;const m=big?48:36,ts=big?30:20;
+    for(const [room,ix] of byRoom){if(!first)doc.addPage(sheet,land?"landscape":"portrait");first=false;const m=big?26:20,ts=big?30:20;
       pfont(doc,"bs",ts);doc.setTextColor(...D_INK);doc.text(clean((room?room+" class, ":"")+month),pw/2,m+ts*0.7,{align:"center"});
       const top=m+ts*1.7,aw=pw-2*m,ah=ph-top-m,lab=big?32:24;
       // the number of columns that gives the largest photos, with the grid centred on the sheet
@@ -3435,7 +3435,7 @@ async function motmYearPrint(ym,ids){const months=motmYearMonths(ym);
     const ims=[];for(const x of ms){try{const im=await decodeImage(await (await fetchPhoto(photoSrc(x.n))).blob());const sc=Math.min(1,1600/Math.max(im.width,im.height));
         const cv=document.createElement("canvas");cv.width=Math.round(im.width*sc);cv.height=Math.round(im.height*sc);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);ims.push({im:cv,f:motmDoc(x.k).faces[x.n.id]})}
       catch(e){ims.push(null)}progress(`Getting photos, ${++k} of ${total}`)}
-    const m=big?48:36,ts=big?30:20,nm=credit(c.first);pfont(doc,"bs",ts);doc.setTextColor(...D_INK);doc.text(clean((nm?nm+", ":"")+yr),pw/2,m+ts*0.7,{align:"center"});
+    const m=big?26:20,ts=big?30:20,nm=credit(c.first);pfont(doc,"bs",ts);doc.setTextColor(...D_INK);doc.text(clean((nm?nm+", ":"")+yr),pw/2,m+ts*0.7,{align:"center"});
     const top=m+ts*1.7,aw=pw-2*m,ah=ph-top-m,lab=big?32:24,n=ms.length;
     let cols=1,tw=0;for(let cc=1;cc<=12;cc++){const rows=Math.ceil(n/cc),w=Math.min(aw/cc,(ah/rows-lab)*4/5+8);if(w>tw){tw=w;cols=cc}}
     const th=(tw-8)*5/4+lab,rows=Math.ceil(n/cols),gx=m+(aw-cols*tw)/2,gy=top+Math.max(0,(ah-rows*th)/2);
@@ -3583,8 +3583,9 @@ function wsChooser(c){const used=new Set(),year=wsShownCounts(),here={},items=Ob
   const memo=new Map(),of=it=>{const k=it.key+"|"+(it.moment||"");if(!memo.has(k))memo.set(k,{ids:wsPieceIds(it),kids:wsPieceKids(it)});return memo.get(k)};
   const was=it=>of(it).ids.some(i=>used.has(i)),score=it=>{const ks=of(it).kids;return ks.length?ks.reduce((n,k)=>n+(year[k]||0)+2*(here[k]||0),0)/ks.length:1};
   return {was,add:it=>{if(it)for(const k of of(it).kids)here[k]=(here[k]||0)+1},
-    // the best of a list, the earlier one when two are even
-    best:l=>{let b=null,bs=null;for(const it of l){const v=[was(it)?1:0,score(it)];if(!b||v[0]<bs[0]||(v[0]===bs[0]&&v[1]<bs[1]-1e-9)){b=it;bs=v}}return b},
+    // the best of a list, the earlier one when two are even. A photo that suits the holder's shape fills more of its sheet, so
+    // among pieces close in turn it goes first
+    best:(l,up)=>{let b=null,bs=null;for(const it of l){let off=0;if(up!=null){const n=notices.get(of(it).ids[0]),r=n&&n.photo&&n.photo.w?n.photo.h/n.photo.w:0;if(r&&(up?r<.95:r>1.05))off=.6}const v=[was(it)?1:0,score(it)+off];if(!b||v[0]<bs[0]||(v[0]===bs[0]&&v[1]<bs[1]-1e-9)){b=it;bs=v}}return b},
     sort:l=>l.map((it,i)=>[it,was(it)?1:0,score(it),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]||a[3]-b[3]).map(x=>x[0])}}
 // a set that is printed or marked keeps its pieces, so what is on the page stays what is on the wall
 function wsPin(place,c,F){if(!c.pins)c.pins={};for(const s of place.slots){if(place.type==="entry"&&s.role!=="kid")continue;const it=wsPieceAt(place,c,s,F);if(!it)continue;
@@ -3643,8 +3644,8 @@ function wsFillWall(place,c){const pool=[],seen=new Set();for(const s of [c.src,
   for(const s of open.filter(s=>s.lead)){const f=free();take(s,(s.k==="P"&&f.find(i=>i.lens))||f.find(i=>i.open)||ch.best(f.filter(i=>i.childOk).reverse())||ch.best(f.filter(i=>i.photo&&!i.lens))||f.find(i=>!i.lens&&!i.words))}
   // the child height row chooses first, then the adult rows, and each row then hangs in date order
   const row=(slots,pick)=>{const got=[];for(let i=0;i<slots.length;i++){const it=pick(free());if(!it)break;used.add(it.key);ch.add(it);got.push(it)}got.sort((x,y)=>at.get(x.key)-at.get(y.key));slots.forEach((s,i)=>{out[s.id]=got[i]||null})};
-  row(open.filter(s=>!s.lead&&s.child),f=>ch.best(f.filter(i=>i.childOk)));
-  row(open.filter(s=>!s.lead&&!s.child),f=>ch.best(f.filter(i=>!i.lens&&!i.open&&!i.words))||f.find(i=>i.words));
+  row(open.filter(s=>!s.lead&&s.child),f=>ch.best(f.filter(i=>i.childOk),true));
+  row(open.filter(s=>!s.lead&&!s.child),f=>ch.best(f.filter(i=>!i.lens&&!i.open&&!i.words),false)||f.find(i=>i.words));
   return {pool,out,used,ch}}
 function wsHash(s){let h=0;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return h}
 function wsFillEntry(place,c){const ym=c.month||motmDefault();const kids=kidsAt().map(k=>({c:k,p:motmPickAny(k,ym)})).filter(r=>r.p);
@@ -3674,7 +3675,7 @@ function wsFillRoom(place,c){const weeks=wsRoomWeeks(place.room),week=weeks.incl
   const usedN=new Set(),pools={};for(const s of bs)pools[s.g]=out[s.id]?wsPlanObs(out[s.id],place.room,week):[];
   for(const s of evs){const p=c.picks[s.id],it=p&&p!=="empty"&&pools[s.g].find(i=>i.key===p);if(p==="empty")out[s.id]=null;else if(it&&!usedN.has(p)){out[s.id]=it;usedN.add(p)}}
   const ch=wsChooser(c);for(const s of evs)if(out[s.id])ch.add(out[s.id]);
-  for(const s of evs){if(s.id in out)continue;const l=pools[s.g].filter(i=>i.linked&&!usedN.has(i.key)),it=ch.best(l.filter(i=>i.photo))||ch.best(l);out[s.id]=it;if(it){usedN.add(it.key);ch.add(it)}}
+  for(const s of evs){if(s.id in out)continue;const l=pools[s.g].filter(i=>i.linked&&!usedN.has(i.key)),it=ch.best(l.filter(i=>i.photo),true)||ch.best(l);out[s.id]=it;if(it){usedN.add(it.key);ch.add(it)}}
   return {weeks,week,others,out,pools,usedN,usedP,ch}}
 // the sheet for a holder, from the print the source already has, turned upright or sideways to suit the holder
 async function wsItemDoc(it,slot){const k=it.key;let d=null;
@@ -3701,7 +3702,7 @@ async function wsJobs(place,c){const jobs=[],add=(s,blob,x)=>{if(blob)jobs.push(
   if(place.type==="wall"){const F=wsFillWall(place,c);for(const s of wsOrder(place.slots)){const it=F.out[s.id];if(it)add(s,await wsDocBlob(await wsItemDoc(it,s),s.k))}}
   else if(place.type==="entry"){const F=wsFillEntry(place,c),ym=F.ym;
     for(const s of place.slots){
-      if(s.role==="heading"){const h=wsHeading(c);if(h)add(s,await makePdf([{centered:true,display:true,noFoot:true,type:"report",acc:"story",pos:"top",lp:true,tsize:"l",title:h,details:[],photos:[],blocks:[]}],"",'quiet'))}
+      if(s.role==="heading"){const h=wsHeading(c);if(h)add(s,await makePdf([{centered:true,display:true,noFoot:true,type:"report",acc:"story",pos:"top",lp:true,tsize:"l",heading:true,title:h,details:[],photos:[],blocks:[]}],"",'quiet'))}
       else if(s.role==="lens"){const d=await wsLensRun(c.lens||wsYearLens(),()=>lensPosterDoc("All"));if(d)add(s,await wsCapture(()=>wallPoster([d],"sheet")))}
       else if(s.role==="class"){const room=CLASSROOMS[s.i],ids=room?F.kids.filter(r=>r.c.classroom===room).map(r=>r.c.id):[];if(ids.length)add(s,await wsMotm(ym,ids,"poster",s.k==="Q"),{row:room+" class sheet"})}
       else if(s.k==="L"&&F.out[s.id])add(s,await wsMotm(ym,[F.out[s.id].c.id],"letter",true))}
@@ -16082,12 +16083,14 @@ function displayFoot(doc,A,pi){if(pi&&pi.noFoot)return;
    below it, set larger or smaller so the sheet stays one page. Up to three photos, the first largest. A moment keeps every word
    that was written, so words that do not fit beside the photo carry on to a second sheet. The same layout makes the PDF,
    the preview and the Word file. */
+// a wall display uses the sheet almost to its edge, a margin a school printer can still print (December 27, 2026)
+const cMar=md=>md.noFoot&&!md.plantCard&&!(md.blocks||[]).some(b=>b.t==="grid")?22:54,WSCALES=[4,3.7,3.4,3.2,3,2.8,2.6,2.4,2.2,2,1.9,1.8,1.7];
 const CM=54,CSCALES=[1.6,1.5,1.4,1.3,1.25,1.2,1.15,1.1,1.05,1,.95,.9,.85,.8];
 let centerOver=[];
 const ct=(doc,t)=>doc.__pf?String(t??"").replace(/\s*[—–]\s*/g,", ").replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF–‘’“”…•]/g,""):clean(t);
 function cwrap(doc,k,s,text,w){pfont(doc,k,s);return ct(doc,text).split("\n").flatMap(p=>p.trim()?doc.splitTextToSize(p.trim(),w):[])}
 function cHead(doc,md,A,PWd,ops,y0){
-  const x=PWd/2,W=PWd-2*CM;let y=y0||44;
+  const CM=cMar(md),x=PWd/2,W=PWd-2*CM;let y=y0||(CM<54?20:44);
   if(md.brand!==undefined?md.brand:PRINT.schoolDocs){ops.push({t:"text",x,y:y+8,k:"fs",s:9.5,c:deep(A.c),txt:"Fulton Community School"});y+=24}else y+=4;
   if(md.over){ops.push({t:"text",x,y:y+9,k:"fs",s:11,c:deep(A.c),txt:ct(doc,md.over)});y+=22}
   // a sign's title is sign size, 72 points down to no less than 48
@@ -16100,7 +16103,7 @@ function cHead(doc,md,A,PWd,ops,y0){
   const d=(md.details||[]).filter(has).join("   ·   ");if(d){const dl=cwrap(doc,"fr",11,d,W)[0]||"";ops.push({t:"text",x,y:y+11,k:"fr",s:11,c:D_MUTED,txt:dl});y+=25}
   // a card keeps a short rule under its title, and every other sheet a rule across the page
   if(md.card){y+=4;ops.push({t:"line",x1:x-28,y1:y,x2:x+28,y2:y,c:A.c,w:2.6});return y+26}
-  ops.push({t:"line",x1:CM,y1:y,x2:PWd-CM,y2:y,c:A.c,w:1.3});return y+20;
+  ops.push({t:"line",x1:CM,y1:y,x2:PWd-CM,y2:y,c:A.c,w:1.3});return y+(CM<54?12:20);
 }
 // the words of a sheet, measured, or set down when ops is given
 function cWords(doc,md,A,s,cx,w,y0,ops){
@@ -16150,11 +16153,14 @@ function cPhotos(ps,x,y,W,H){
   return cands.reduce((m,c)=>area(c)>area(m)?c:m);
 }
 function cLayout(doc,md,A){
-  const ps=(md.photos||[]).filter(p=>p.w&&p.h).slice(0,3),pos=md.pos||(md.land?"left":"top"),sq=!!md.sq;
+  const CM=cMar(md),wall=CM<54,ps=(md.photos||[]).filter(p=>p.w&&p.h).slice(0,3),pos=md.pos||(md.land?"left":"top"),sq=!!md.sq;
   const beside=(pos==="left"||pos==="right")&&ps.length>0,land=(beside||!!md.lp)&&!sq;
   const PWd=md.pw||(sq?PW:land?PH:PW),PHd=md.ph||(sq?PW:land?PW:PH),W=PWd-2*CM,ops=[];
   if(md.bg==="tint")ops.push({t:"rect",x:0,y:0,w:PWd,h:PHd,r:0,fill:mixW(A.t,.45)});
   const foot=(md.footLine||[]).filter(has).join("    ·    ");
+  // the entry wall's heading, as large as the sheet holds
+  if(md.heading){let ts=200,tl;for(;ts>30;ts-=4){tl=cwrap(doc,"bs",ts,md.title,W);if(tl.length*ts*1.08<=PHd-2*CM&&tl.length<=3&&!tl.some(l=>/\S-$/.test(l))&&String(md.title).split(/\s+/).every(w=>cwrap(doc,"bs",ts,w,W).length===1))break}
+    const y=(PHd-tl.length*ts*1.08)/2;tl.forEach((l,i)=>ops.push({t:"text",x:PWd/2,y:y+ts*.84+i*ts*1.08,k:"bs",s:ts,c:D_INK,txt:l}));return {ops,s:1,over:false,PW:PWd,PH:PHd,land,sq,pos}}
   let cap={s:[1.05,1.1,1.2],l:[1.5,1.6,1.6]}[md.tsize]||(md.card?[1.15,1.25,1.3]:[1.25,1.4,1.6]);if(md.capS)cap=cap.map(x=>Math.min(x,Math.max(md.capS,1)));
   // a full page photo, with the title and the words on a panel across the foot
   if(pos==="full"&&ps.length){const p0=ps[0];ops.push({t:"img",x:0,y:0,w:PWd,h:PHd,key:p0.key,src:p0.src,cover:true,iw:p0.w,ih:p0.h});
@@ -16168,25 +16174,41 @@ function cLayout(doc,md,A){
     return {ops,s,over:false,PW:PWd,PH:PHd,land,sq,full:true};
   }
   const sideHead=!!md.sideHead&&beside&&!sq;
-  const top=md.bare?90:sideHead?34:cHead(doc,md,A,PWd,ops),H=PHd-(md.noFoot?34:62)-top-(foot?14:0),gap=18;let s=1,over=false;const meas=(k,w)=>cWords(doc,md,A,k,0,w,0,null);
-  if(foot)ops.push({t:"text",x:PWd/2,y:PHd-(md.noFoot?24:50),k:"fr",s:8.5,c:D_MUTED,txt:foot});
+  // on a wall, no word breaks and no closing mark is left on a line of its own
+  const longest=wall?(md.blocks||[]).flatMap(b=>String(b.words||b.text||"").split(/\s+/)).sort((a,b)=>b.length-a.length).slice(0,3):[];
+  const whole=(k,w)=>!wall||longest.every(t=>cwrap(doc,"fr",12.5*k*1.5,"\u201c"+t+"\u201d",w).length===1);
+  const top=md.bare?90:sideHead?(wall?22:34):cHead(doc,md,A,PWd,ops),H=PHd-(wall?22:md.noFoot?34:62)-top-(foot?14:0),gap=18;let s=1,over=false;const meas=(k,w)=>cWords(doc,md,A,k,0,w,0,null);
+  if(foot)ops.push({t:"text",x:PWd/2,y:PHd-(wall?16:md.noFoot?24:50),k:"fr",s:8.5,c:D_MUTED,txt:foot});
   // the photos beside the words, on the left or the right
   // a wall sheet that hangs sideways gives the photo the whole height of the page. The title, the class and the date move
   // into the words' column, so no band across the top takes room from the photo, and the photo's column is only as wide
   // as the photo, so the words take the rest (December 21, 2026)
-  if(sideHead){const lay0=cPhotos(ps,0,top,W*.64,H),x0=Math.min(...lay0.items.map(o=>o.x)),x1=Math.max(...lay0.items.map(o=>o.x+o.w)),pw=x1-x0,ww=W-pw-34;
-    const px=pos==="right"?CM+ww+34:CM,cx=(pos==="right"?CM:CM+pw+34)+ww/2,head=[];let hh=0;
-    if(md.brand!==undefined?md.brand:PRINT.schoolDocs){head.push({k:"fs",s:9.5,c:deep(A.c),txt:"Fulton Community School",dy:8});hh+=24}
-    if(has(md.title)){let ts=34,tl;for(;;){tl=cwrap(doc,"bs",ts,md.title,ww);if(tl.length<=3||ts<=20)break;ts-=2}tl=tl.slice(0,3);tl.forEach((l,i)=>head.push({k:"bs",s:ts,c:D_INK,txt:l,dy:hh+ts*.82+i*ts*1.1}));hh+=tl.length*ts*1.1+8}
-    const dt=(md.details||[]).filter(has).join("   ·   ");if(dt){head.push({k:"fr",s:11,c:D_MUTED,txt:cwrap(doc,"fr",11,dt,ww)[0]||"",dy:hh+11});hh+=24}
-    const rule=hh;hh+=18;
-    // a few words grow to fill their column, up to twice the usual size, so a short line is read from across the hall
-    s=[2.6,2.3,2,1.8,...CSCALES.filter(k=>k<=1.6)].find(k=>meas(k,ww*.92)<=(H-hh)*.9);if(!s){s=.8;over=true}
-    const wh=meas(s,ww*.92),y0=top+Math.max(0,(H-hh-wh)/2),py=top+(H-lay0.h)/2;
+  if(sideHead){const gp=wall?22:34,grow=[...(wall?WSCALES:[]),2.6,2.3,2,1.8,...CSCALES.filter(k=>k<=1.6)];
+    // the title, the class and the date, for a column of a given width
+    const headFor=ww=>{const head=[];let hh=0;
+      if(md.brand!==undefined?md.brand:PRINT.schoolDocs){head.push({k:"fs",s:9.5,c:deep(A.c),txt:"Fulton Community School",dy:8});hh+=24}
+      if(has(md.title)){let ts=34,tl;for(;;){tl=cwrap(doc,"bs",ts,md.title,ww);if(tl.length<=3||ts<=20)break;ts-=2}tl=tl.slice(0,3);tl.forEach((l,i)=>head.push({k:"bs",s:ts,c:D_INK,txt:l,dy:hh+ts*.82+i*ts*1.1}));hh+=tl.length*ts*1.1+8}
+      const dt=(md.details||[]).filter(has).join("   ·   ");if(dt){const dl=wall&&cwrap(doc,"fr",11,dt,ww).length>1?(md.details||[]).filter(has).map(x=>cwrap(doc,"fr",11,x,ww)[0]||""):[cwrap(doc,"fr",11,dt,ww)[0]||""];dl.forEach((l,i)=>head.push({k:"fr",s:11,c:D_MUTED,txt:l,dy:hh+11+i*15}));hh+=24+(dl.length-1)*15}
+      const rule=hh;return {head,rule,hh:hh+18}};
+    const side=(f,min)=>{const l=cPhotos(ps,0,top,W*f,H),x0=Math.min(...l.items.map(o=>o.x)),pw=Math.max(...l.items.map(o=>o.x+o.w))-x0,ww=W-pw-gp,h=headFor(ww),k=(!wall||ww>=168)&&grow.find(k=>(!wall||k<=2.6)&&whole(k,ww)&&meas(k,ww*(wall?1:.92))<=(H-h.hh)*(wall?.98:.9));
+      return k&&k>=min?{l,x0,pw,ww,h,s:k,area:l.items.reduce((n,o)=>n+o.w*o.h,0)}:null};
+    // on a wall the photo takes as much of the sheet as the words allow at a readable size. A wide photo often prints larger
+    // across the sheet, with its words beneath, so both are measured and the larger photo is used (December 27, 2026)
+    let best=null;if(wall){for(const min of [1.5,1.2,1]){for(const f of [.8,.76,.72,.68,.64,.6,.55]){const c=side(f,min);if(c&&(!best||c.area>best.area+1))best=c}
+        const ww=W*.94,h=headFor(ww),k0=grow.slice().reverse().find(k=>k>=min),wh0=meas(k0,ww),ph0=H-h.hh-wh0-10;
+        if(ph0>H*.4){const l=cPhotos(ps,CM,top,W,ph0),area=l.items.reduce((n,o)=>n+o.w*o.h,0);if(!best||area>best.area*1.05)best={under:true,l,h,ww,area,s:k0}}
+        if(best)break}}
+    if(best&&best.under){const {l,h,ww}=best,room=H-l.h-10-h.hh;s=grow.find(k=>whole(k,ww)&&meas(k,ww)<=room)||best.s;const wh=meas(s,ww),y0=top+l.h+10+Math.max(0,(room-wh)/2);
+      l.items.forEach(o=>ops.push({t:"img",x:o.x,y:o.y,w:o.w,h:o.h,key:o.p.key,src:o.p.src}));h.head.forEach(o=>ops.push({t:"text",x:PWd/2,y:y0+o.dy,k:o.k,s:o.s,c:o.c,txt:o.txt}));
+      ops.push({t:"line",x1:PWd/2-ww*.2,y1:y0+h.rule,x2:PWd/2+ww*.2,y2:y0+h.rule,c:A.c,w:1});cWords(doc,md,A,s,PWd/2,ww,y0+h.hh,ops);return {ops,s,over,PW:PWd,PH:PHd,land,sq,pos}}
+    if(!best){const l=cPhotos(ps,0,top,W*.64,H),x0=Math.min(...l.items.map(o=>o.x)),pw=Math.max(...l.items.map(o=>o.x+o.w))-x0,ww=W-pw-gp,h=headFor(ww);let k=grow.find(k=>meas(k,ww*.92)<=(H-h.hh)*.9);if(!k){k=.8;over=true}best={l,x0,pw,ww,h,s:k}}
+    // a few words grow to fill their column, so a short line is read from across the hall
+    s=best.s;const {l:lay0,x0,pw,ww,h}=best,tw=ww*(wall?1:.92),px=pos==="right"?CM+ww+gp:CM,cx=(pos==="right"?CM:CM+pw+gp)+ww/2;
+    const wh=meas(s,tw),y0=top+Math.max(0,(H-h.hh-wh)/2),py=top+(H-lay0.h)/2;
     lay0.items.forEach(o=>ops.push({t:"img",x:o.x-x0+px,y:o.y-top+py,w:o.w,h:o.h,key:o.p.key,src:o.p.src}));
-    head.forEach(h=>ops.push({t:"text",x:cx,y:y0+h.dy,k:h.k,s:h.s,c:h.c,txt:h.txt}));
-    ops.push({t:"line",x1:cx-ww*.3,y1:y0+rule,x2:cx+ww*.3,y2:y0+rule,c:A.c,w:1});
-    cWords(doc,md,A,s,cx,ww*.92,y0+hh,ops);
+    h.head.forEach(o=>ops.push({t:"text",x:cx,y:y0+o.dy,k:o.k,s:o.s,c:o.c,txt:o.txt}));
+    ops.push({t:"line",x1:cx-ww*.3,y1:y0+h.rule,x2:cx+ww*.3,y2:y0+h.rule,c:A.c,w:1});
+    cWords(doc,md,A,s,cx,tw,y0+h.hh,ops);
     return {ops,s,over,PW:PWd,PH:PHd,land,sq,pos};
   }
   if(beside){const pw=W*(sq?.5:.56),ww=W-pw-30;const lay=cPhotos(ps,pos==="right"?CM+ww+30:CM,top,pw,H);
@@ -16200,7 +16222,7 @@ function cLayout(doc,md,A){
   // a grid of photos, two across, each with its name beneath, and the closing words under the grid
   const gb=(md.blocks||[]).find(b=>b.t==="grid");
   if(gb){const G=cGrid(doc,md,A,gb,top,W,H,PWd,PHd);G.ops.forEach(o=>ops.push(o));return {ops,s:1,over:G.over,PW:PWd,PH:PHd,land,sq,pos,grid:G.grid}}
-  if(ps.length){const ww=W*.88;let minP=H*(sq?.55:2/3);
+  if(ps.length){const ww=W*(wall?.94:.88);let minP=H*(sq?.55:2/3);
     s=CSCALES.filter(k=>k<=cap[0]).find(k=>meas(k,ww)<=H-minP-gap);
     // when the words still do not fit, the photo gives a little room before anything is called too long
     if(!s&&!md.flow){minP=H*.5;s=CSCALES.filter(k=>k<=cap[0]).find(k=>meas(k,ww)<=H-minP-gap)}
@@ -16211,13 +16233,13 @@ function cLayout(doc,md,A){
     if(!s){s=.8;over=true}
     let wh=meas(s,ww);const lay=cPhotos(ps,CM,top,W,Math.max(minP,H-(wh?wh+gap:0)));
     // a wide photo leaves room below it, so the words grow into it
-    if(!over){const s2=CSCALES.filter(k=>k<=cap[1]&&k>s).find(k=>meas(k,ww)<=H-lay.h-gap);if(s2){s=s2;wh=meas(s,ww)}}
-    const total=lay.h+(wh?gap+wh:0),y0=top+Math.max(0,(H-total)*.35);
+    if(!over){const s2=(wall?[...WSCALES,...CSCALES].filter(k=>k>s):CSCALES.filter(k=>k<=cap[1]&&k>s)).find(k=>whole(k,ww)&&meas(k,ww)<=H-lay.h-gap);if(s2){s=s2;wh=meas(s,ww)}}
+    const total=lay.h+(wh?gap+wh:0),y0=top+Math.max(0,(H-total)*(wall?.5:.35));
     // the words above the photos, or below them as usual
     const pyy=pos==="below"?y0+(wh?wh+gap:0):y0,wy=pos==="below"?y0:y0+lay.h+gap;
     lay.items.forEach(o=>ops.push({t:"img",x:o.x,y:o.y-top+pyy,w:o.w,h:o.h,key:o.p.key,src:o.p.src}));
     cWords(doc,md,A,s,PWd/2,ww,wy,ops);
-  }else{const ww=W*.8;s=(md.bigType?[3.6,3.2,2.8,2.5,2.2,2,...CSCALES]:CSCALES).filter(k=>md.bigType||k<=cap[2]).find(k=>meas(k,ww)<=H*(md.bigType?.7:1));if(!s){s=.8;over=true}const wh=meas(s,ww);cWords(doc,md,A,s,PWd/2,ww,top+Math.max(0,(H-wh)*(md.wordsTop?.12:md.bare?.45:md.card?.46:.4)),ops)}
+  }else{const ww=W*.8;s=(wall?[...WSCALES,...CSCALES]:md.bigType?[3.6,3.2,2.8,2.5,2.2,2,...CSCALES]:CSCALES).filter(k=>wall||md.bigType||k<=cap[2]).find(k=>whole(k,ww)&&meas(k,ww)<=H*(md.bigType?.7:wall?.94:1));if(!s){s=.8;over=true}const wh=meas(s,ww);cWords(doc,md,A,s,PWd/2,ww,top+Math.max(0,(H-wh)*(md.wordsTop?.12:md.bare?.45:md.card?.46:.4)),ops)}
   return {ops,s,over,PW:PWd,PH:PHd,land,sq,pos};
 }
 /* The grid of a field guide card. Up to six tiles, two across, each photo cut to the same frame so the rows line up, with the
@@ -16347,7 +16369,7 @@ function cPreview(md){
         else if(o.t==="rect")h+=(o.after?"":`<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${o.r}" fill="${rgb(o.fill)}"${o.stroke?` stroke="${rgb(o.stroke)}" stroke-width="0.9"`:""}/>`);
         else if(o.t==="line")h+=`<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="${rgb(o.c)}" stroke-width="${o.w}"/>`;
         else if(o.t==="dot")h+=`<circle cx="${o.x}" cy="${o.y}" r="${o.r}" fill="${rgb(o.c)}"/>`}
-      h+=`<line x1="${CM}" y1="${L.PH-42}" x2="${L.PW-CM}" y2="${L.PH-42}" stroke="${rgb(D_HAIR)}" stroke-width=".7"/><text x="${L.PW/2}" y="${L.PH-28}" font-family="${fam("fr")}" font-size="8" fill="${rgb(D_MUTED)}" text-anchor="middle">Observe    Provoke    Document    Reflect    Evolve</text>`;
+      if(!md.noFoot)h+=`<line x1="${CM}" y1="${L.PH-42}" x2="${L.PW-CM}" y2="${L.PH-42}" stroke="${rgb(D_HAIR)}" stroke-width=".7"/><text x="${L.PW/2}" y="${L.PH-28}" font-family="${fam("fr")}" font-size="8" fill="${rgb(D_MUTED)}" text-anchor="middle">Observe    Provoke    Document    Reflect    Evolve</text>`;
       // photos sit over the drawing as ordinary pictures, which every browser shows, including Safari on an iPad or iPhone
       const pic=o=>`<img src="${esc(o.src)}" alt="" style="position:absolute;left:${(o.x/L.PW*100).toFixed(3)}%;top:${(o.y/L.PH*100).toFixed(3)}%;width:${(o.w/L.PW*100).toFixed(3)}%;height:${(o.h/L.PH*100).toFixed(3)}%;object-fit:cover;display:block">`;
       // a full page photo lies under the drawing, so the panel of words shows over it
@@ -16373,8 +16395,8 @@ async function sheetJpg(md,longSide){
     else if(o.t==="line"){g.strokeStyle=rgb(o.c);g.lineWidth=o.w*k;g.beginPath();g.moveTo(o.x1*k,o.y1*k);g.lineTo(o.x2*k,o.y2*k);g.stroke()}
     else if(o.t==="dot"){g.fillStyle=rgb(o.c);g.beginPath();g.arc(o.x*k,o.y*k,o.r*k,0,Math.PI*2);g.fill()}}
   // the same quiet footer as the printed sheet
-  g.strokeStyle=rgb(D_HAIR);g.lineWidth=.7*k;g.beginPath();g.moveTo(CM*k,(L.PH-42)*k);g.lineTo((L.PW-CM)*k,(L.PH-42)*k);g.stroke();
-  g.font=face("fr").replace("%s",(8*k).toFixed(1));g.fillStyle=rgb(D_MUTED);g.textAlign="center";g.fillText("Observe    Provoke    Document    Reflect    Evolve",L.PW/2*k,(L.PH-28)*k);
+  if(!md.noFoot){g.strokeStyle=rgb(D_HAIR);g.lineWidth=.7*k;g.beginPath();g.moveTo(CM*k,(L.PH-42)*k);g.lineTo((L.PW-CM)*k,(L.PH-42)*k);g.stroke();
+  g.font=face("fr").replace("%s",(8*k).toFixed(1));g.fillStyle=rgb(D_MUTED);g.textAlign="center";g.fillText("Observe    Provoke    Document    Reflect    Evolve",L.PW/2*k,(L.PH-28)*k);}
   return await new Promise(r=>cv.toBlob(r,"image/jpeg",.92));
 }
 // the same sheet as a Word page: the words centred, the photos in a borderless table so two or three keep their arrangement
