@@ -147,6 +147,15 @@ test('only the pieces marked as up count toward the children on display', async 
     const before = JSON.stringify(wsShownCounts()); wsCfg('O3').picks = {}; wsCfg('O3').src = 'slides'; renderWallsec();
     return { saved: Object.keys(saved.items).length, same: before === JSON.stringify(wsShownCounts()), text: document.querySelector('#main').textContent }; });
   assert.strictEqual(r.saved, less.items.length); assert.ok(r.same, 'a piece still counts after the wall changes'); assert.match(r.text, /Finn[^]*Not yet/); assert.match(r.text, /2 of 6 not shown yet/);
+  // a child's record, after the wall has changed. The check comes off for that child alone, and goes back
+  await s.p.click('[data-wskid="k0"]'); const rows = s.p.locator('[data-wsup]'), had = less.n.k0;
+  assert.strictEqual(await rows.count(), had); assert.strictEqual(await s.p.locator('label:has([data-wsup]) img').count(), had, 'each piece shows its photo');
+  const both = less.items.find(x => x.key === 'n:n4') || less.items.find(x => x.kids.length === 2), mark = await s.p.evaluate(key => Object.entries(wsShown()).find(e => e[1].key === key)[0], both.key), box = s.p.locator(`[data-wsup="${mark}"]`);
+  await box.uncheck();
+  if (process.env.SHOT3) await s.p.locator('#main').screenshot({ path: process.env.SHOT3 });
+  const off = await read(); assert.strictEqual(off.n.k0 || 0, had - 1); assert.strictEqual(off.n.k1, less.n.k1, 'another child in the same photo still counts'); assert.strictEqual(await rows.count(), had, 'the piece stays in the record');
+  await s.p.waitForTimeout(1500); assert.deepStrictEqual(await s.p.evaluate(m => new Promise(q => db.doc('settings/wallsec-' + wsShownId()).onSnapshot(v => q(v.data().items[m].off))), mark), ['k0']);
+  await box.check(); assert.strictEqual((await read()).n.k0, had);
   await s.p.evaluate(() => { wsCfg('O3').src = 'thread:t1'; renderWallsec(); });
   assert.deepStrictEqual(s.errors, []);
 });

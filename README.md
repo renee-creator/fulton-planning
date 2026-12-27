@@ -1375,6 +1375,7 @@ In Wall sections, the main sheet of a section has an Edit the words button for t
 In Wall sections, Mark what went up turns the section into a check. Each piece that hangs is tapped, or Mark all is used and the unused pieces are tapped off. Looking at or printing a section counts nothing. The page lists each child by class with the number of marked pieces this school year, fewest first, and the pieces to choose from say Not shown yet with the child's name.
 
 - A marked piece keeps the children tagged on its observations at that time, so it still counts after the wall changes.
+- A child's name opens the pieces they have been in, with the photo, place and date. Taking a check off removes the piece from that child's count alone, and it can go back. See wsKidRecord.
 - Class sheets and plans are left out, since they are the whole class. Pieces printed outside Wall sections are not counted.
 - Kept in settings/wallsec-shown-<school year>. See wsPieceKids and wsMark.
 

@@ -3527,6 +3527,15 @@ const wsShownId=()=>"shown-"+String(schoolYearStart()).slice(0,4);
 const wsShown=()=>{const c=wsCfg(wsShownId());if(!c.items)c.items={};return c.items};
 let wsMarking=false;
 function wsKidsOf(ids){const o=new Set();for(const id of ids)for(const k of ((notices.get(id)||{}).children||[]))if(children.get(k))o.add(k);return [...o]}
+// the observations behind a marked piece, for its small photo in a child's record
+function wsPieceIds(x){const k=String(x.key||""),ph=d=>((d&&d.photos)||[]).map(p=>p.key).filter(Boolean);
+  if(k.startsWith("kid:")){const c=children.get(k.slice(4)),p=c&&motmPickAny(c,x.ym||motmDefault());return p&&p.n?[p.n.id]:[]}
+  if(k.startsWith("n:"))return [k.slice(2)];if(k.startsWith("tc:"))return x.moment?[x.moment]:[];
+  if(k.startsWith("s:")){const y=slides.get(k.slice(2));return y?slidePhotos(y):[]}
+  if(k.startsWith("w:open:"))return ph(wsOpening(projects.get(k.slice(7))));
+  if(k.startsWith("w:")){const j=k.indexOf(":",2);return ph(wallDocs(projects.get(k.slice(j+1))||{})[+k.slice(2,j)])}
+  if(k.startsWith("lens:")){const [lid,room]=k.slice(5).split("|"),m=wsLensRun(lid,()=>lensWallMoment(room||"All"));return m&&notices.get(m.planId)?[m.planId]:[]}
+  return []}
 // the children a piece shows, from the observations its photos came from
 function wsPieceKids(it){const k=String((it&&it.key)||""),ph=d=>((d&&d.photos)||[]).map(x=>x.key).filter(Boolean);if(!k)return [];
   if(k.startsWith("kid:"))return [k.slice(4)];
@@ -3544,14 +3553,21 @@ function wsPieceAt(place,c,s,F){if(place.type==="wall")return F.out[s.id]||null;
   return s.role==="ev"?F.out[s.id]||null:null}
 const wsMarkId=(place,s,it)=>place.id+"|"+s.id+"|"+wsHash(it.key+(it.moment||"")+(it.ym||""));
 function wsMark(place,s,it,on){const I=wsShown(),id=wsMarkId(place,s,it);if(!on){delete I[id];return}
-  if(!I[id])I[id]={key:it.key,place:place.id,row:s.row,label:it.label||"",at:Date.now(),by:me(),kids:wsPieceKids(it)}}
+  if(!I[id])I[id]={key:it.key,place:place.id,row:s.row,label:it.label||"",at:Date.now(),by:me(),kids:wsPieceKids(it),ids:wsPieceIds(it),moment:it.moment||"",ym:it.ym||""}}
 const wsFillAt=(place,c)=>place.type==="wall"?wsFillWall(place,c):place.type==="entry"?wsFillEntry(place,c):wsFillRoom(place,c);
-function wsShownCounts(){const n={};for(const x of Object.values(wsShown()))for(const k of x.kids||[])n[k]=(n[k]||0)+1;return n}
+function wsShownCounts(){const n={};for(const x of Object.values(wsShown()))for(const k of x.kids||[])if(!(x.off||[]).includes(k))n[k]=(n[k]||0)+1;return n}
+/* A child's record of the pieces they have been in this school year, opened from their name (December 27, 2026). A check comes
+   off when that child was not displayed, and the piece stays in the record so the check can go back. */
+let wsKidOpen="";
+function wsKidRecord(id){const names=new Map(wsPlaces().map(p=>[p.id,p.name])),c=children.get(id),first=c?c.first:"This child",list=Object.entries(wsShown()).filter(([k,x])=>(x.kids||[]).includes(id)).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
+  if(!list.length)return `<div class="cnt" style="padding:4px 0 12px">${esc(first)} has not been in a marked piece yet this school year.</div>`;
+  return `<div style="display:grid;gap:8px;padding:6px 0 14px">${list.map(([k,x])=>{const on=!(x.off||[]).includes(id),ns=(x.ids||wsPieceIds(x)).map(i=>notices.get(i)).filter(n=>n&&n.photo),n=ns.find(y=>(y.children||[]).includes(id))||ns[0],src=n?photoThumb(n):"";
+    return `<label style="display:grid;grid-template-columns:22px 64px 1fr;gap:10px;align-items:center;cursor:pointer;font-size:14px"><input type="checkbox" data-wsup="${esc(k)}" data-kid="${esc(id)}" ${on?"checked":""} style="width:20px;height:20px;margin:0">${src?`<img src="${esc(src)}" alt="" loading="lazy" style="width:64px;height:52px;object-fit:cover;border-radius:6px;display:block;${on?"":"opacity:.4"}">`:`<span></span>`}<span style="min-width:0"><span style="display:block">${esc(x.key.startsWith("kid:")?"Moment of the month":x.label||"A display piece")}</span><span class="cnt">${esc(names.get(x.place)||"Display")} · ${shortDate(x.at)}${on?"":" · Not displayed"}</span></span></label>`}).join("")}</div>`}
 function wsShownCard(){const n=wsShownCounts(),kids=kidsAt(),rooms=[...new Set(kids.map(c=>c.classroom||""))].sort(),top=Math.max(4,...kids.map(c=>n[c.id]||0)),none=kids.filter(c=>!n[c.id]).length;
   return `<section class="card"><div class="secthead"><h3 style="font-size:17px">Children on display this school year</h3><span class="cnt">${none?`${none} of ${kids.length} not shown yet`:"Every child has been shown"}</span></div>
-    <div class="cnt" style="margin-top:4px">Counts the pieces marked as up. Class sheets and plans are left out, since they are the whole class.</div>
+    <div class="cnt" style="margin-top:4px">Counts the pieces marked as up. Tap a name to see each piece and take off any that did not go up. Class sheets and plans are left out, since they are the whole class.</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 28px;margin-top:12px">${rooms.map(r=>`<div><div class="lbl" style="margin-bottom:6px">${esc(r?r+" class":"No class yet")}</div>${kids.filter(c=>(c.classroom||"")===r).sort((a,b)=>(n[a.id]||0)-(n[b.id]||0)||a.first.localeCompare(b.first)).map(c=>{const v=n[c.id]||0;
-      return `<div style="display:grid;grid-template-columns:minmax(80px,1fr) 1.2fr 5.6em;gap:8px;align-items:center;padding:3px 0;font-size:14px"><span>${esc(c.first+(c.last?" "+c.last[0]:""))}</span><span aria-hidden="true" style="height:8px;border-radius:4px;background:#e8ebe9;overflow:hidden"><span style="display:block;height:100%;width:${Math.round(v/top*100)}%;background:#2b5b42"></span></span><span class="cnt" style="white-space:nowrap">${v||"Not yet"}</span></div>`}).join("")}</div>`).join("")}</div></section>`}
+      const op=wsKidOpen===c.id;return `<div><button class="linkbtn" data-wskid="${esc(c.id)}" aria-expanded="${op}" style="width:100%;text-align:left;text-decoration:none;color:var(--ink);display:grid;grid-template-columns:minmax(80px,1fr) 1.2fr 5.6em;gap:8px;align-items:center;padding:3px 0;font-size:14px"><span style="text-decoration:underline;text-underline-offset:3px">${esc(c.first+(c.last?" "+c.last[0]:""))}</span><span aria-hidden="true" style="height:8px;border-radius:4px;background:#e8ebe9;overflow:hidden"><span style="display:block;height:100%;width:${Math.round(v/top*100)}%;background:#2b5b42"></span></span><span class="cnt" style="white-space:nowrap">${v||"Not yet"}</span></button>${op?wsKidRecord(c.id):""}</div>`}).join("")}</div>`).join("")}</div></section>`}
 // what can fill a hallway, door or piazza spot
 function wsSources(){const o=[];threadLiveList().slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))).forEach(t=>o.push(["thread:"+t.id,"Thread, "+(t.name||"untitled")]));
   LENSES.filter(l=>l&&has(l.name)).forEach(l=>["All",...CLASSROOMS].forEach(r=>{if(r==="All"||wsLensRun(l.id,()=>!!lensScan(r)))o.push(["lens:"+l.id+"|"+r,"Lens, "+l.name+(r==="All"?", all classes":", "+r+" class")])}));
@@ -3758,7 +3774,8 @@ function renderWallsec(){const m=$("#main");if(!m)return;
       <div class="cnt" style="margin-top:6px">Everything prints on letter paper. Each 11 by 17 sheet prints as two halves to tape together along the dashed line. Each sheet carries a small mark for where it hangs. Choices are kept for the team.</div></section>
     ${wsShownCard()}`;
   if(main&&wsWordsOpen===mainAt&&isDirector())wsWordsDraw(main).catch(e=>console.warn(e))}
-document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset],[data-wswords],[data-wswback],[data-wsmark]");if(!t)return;
+document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset],[data-wswords],[data-wswback],[data-wsmark],[data-wskid]");if(!t)return;
+  if(t.dataset.wskid!=null){const id=t.dataset.wskid;wsKidOpen=wsKidOpen===id?"":id;renderWallsec();const b=document.querySelector(`[data-wskid="${CSS.escape(id)}"]`);if(b)b.focus({preventScroll:true});return}
   if(t.dataset.wsmark!=null||(wsMarking&&t.dataset.wsslot!=null)){if(VIEW_AS)return;const v=t.dataset.wsmark;if(v==="start"||v==="done"){wsMarking=v==="start";wsOpen="";renderWallsec();return}
     if(!wsGot.has(wsShownId())){toast("Still opening the display record. Try again in a moment.");return}
     const place=wsPlaces().find(p=>p.id===wsPlaceId),c=wsCfg(wsPlaceId),F=wsFillAt(place,c);for(const s of place.slots){if(!v&&s.id!==t.dataset.wsslot)continue;const it=wsPieceAt(place,c,s,F);if(it)wsMark(place,s,it,v==="all"||(!v&&!wsShown()[wsMarkId(place,s,it)]))}
@@ -3771,6 +3788,10 @@ document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.targe
   if(t.dataset.wspick!=null){if(VIEW_AS||!wsOpen)return;const v=t.dataset.wspick;if(v.startsWith("tcm:"))c.center=v.slice(4);else if(v)c.picks[wsOpen]=v;else{delete c.picks[wsOpen];delete c.center}wsSave(wsPlaceId);renderWallsec();return}
   if(t.dataset.wsreset!=null){if(VIEW_AS)return;c.picks={};wsOpen="";wsSave(wsPlaceId);renderWallsec();return}
   if(t.dataset.wsprint!=null)wsPrint(t.dataset.wsprint==="big").catch(er=>{console.warn(er);wsBusy="";toast("The set could not be made. Try again.");if(view==="wallsec")renderWallsec()})});
+document.addEventListener("change",e=>{const t=e.target;if(view!=="wallsec"||!t.dataset||t.dataset.wsup==null)return;const x=wsShown()[t.dataset.wsup],id=t.dataset.kid;if(!x||VIEW_AS)return;
+  const off=(x.off||[]).filter(k=>k!==id);if(!t.checked)off.push(id);x.off=off;wsSave(wsShownId());const k=t.dataset.wsup,y0=t.getBoundingClientRect().top;renderWallsec();const b=[...document.querySelectorAll("[data-wsup]")].find(y=>y.dataset.wsup===k);
+  // the list sorts by count, so the page follows the child to where their name now sits
+  if(b){window.scrollBy(0,b.getBoundingClientRect().top-y0);b.focus({preventScroll:true})}});
 document.addEventListener("change",e=>{if(view!=="wallsec")return;const t=e.target,k=t.dataset&&t.dataset.ws;if(!k)return;
   if(k==="place"){wsPlaceId=t.value;LS.set("tree.wsplace",wsPlaceId);wsOpen="";renderWallsec();return}
   if(VIEW_AS)return;const c=wsCfg(wsPlaceId);c[k]=t.value;if(k==="src"||k==="week"||k==="month"){c.picks={};wsOpen=""}if(k==="src"&&c.src2===c.src)c.src2="";wsSave(wsPlaceId);renderWallsec()});
