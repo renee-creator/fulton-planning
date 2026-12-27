@@ -1361,6 +1361,15 @@ GitHub runs TREE's tests by itself and emails the owner when a run fails. It hol
 
 - Dec 19, 2026. The GitHub test run now installs a browser first, so all key tests run there (before, 9 that open TREE pages were skipped), and the run fails if any key test is skipped. The nightly full run on GitHub was removed, since the TREE program watch runs the full set each morning. The owner approved this change. Nothing in TREE itself changed.
 
+## The words on a main sheet (December 27, 2026)
+
+In Wall sections, the main sheet of a section has an Edit the words button for the director. It opens the title and each passage of a project's opening sheet, a lens sheet or a thread's centerpiece in its own box, filled in with what the sheet says. A box saves as it is typed in. Her words are used wherever that sheet prints for display, so the Project Wall's opening sheet and the lens 11 by 17 sheet carry them too. The project, the lens, the thread and the observations keep the words the team wrote.
+
+- A blank passage comes off the sheet. Use the original words puts a passage back, and the original shows under each passage she has changed, with a note when it has changed since.
+- A passage that belongs to one moment is kept under that moment, so a new moment starts with its own words.
+- A lens sheet is measured with her words, so a passage with no room is marked in its box.
+- Kept in settings/wallsec-words. See dispApply and dispParts.
+
 ## Tour flyer (December 21, 2026)
 
 Documentation has a Tour flyer page. It makes one sheet a family takes home from a tour. One side is Food at Fulton Community School as Farm to School makes it. The other side is about the school. It has three photos, how we see children, the answers families often wonder about, and a closing box with who to reach and a code to scan that opens the enrollment form.

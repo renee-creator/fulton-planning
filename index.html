@@ -1719,6 +1719,7 @@ async function boot(){
     // a child's book, and the names that sign each class year
     db.collection("books").onSnapshot(snap=>{const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(!v||!Array.isArray(v.pages))return;const mine=books.get(d.id);if(mine&&bkKeepLocal(d.id)){m.set(d.id,mine);return}v.id=v.id||d.id;m.set(d.id,v);bookBase.set(d.id,jclone(v))});for(const [id,x] of books)if(!m.has(id)&&bkKeepLocal(id))m.set(id,x);books=m;if(((view==="child"&&kidTab==="book")||view==="kidbooks")&&!BK.busy&&!document.activeElement?.closest?.("#main textarea,#main input"))renderMain()},()=>{});
     db.doc("settings/lulu").onSnapshot(snap=>{const v=snap.exists?snap.data():null;if(v&&!BK.timers.has("lulu")){luluSet=v;if(view==="kidbooks"&&!document.activeElement?.closest?.("#main input,#main select"))renderMain()}},()=>{});
+    wsWatch("words");
     db.doc("settings/book").onSnapshot(snap=>{const v=snap.exists?snap.data():null;if(v&&!BK.timers.has("set")){bookSet=Object.assign({signs:{}},v);if(view==="kidbooks"&&!document.activeElement?.closest?.("#main input"))renderMain()}},()=>{});
     // an inquiry being written on this device stays as it is here until its save has gone through, so a live update never
     // puts back older words or drops an inquiry just started, and the page is not redrawn while words wait to save (November 16, 2026)
@@ -4000,10 +4001,44 @@ function wsLensRun(id,fn){const l=LENSES.find(x=>x.id===id);if(!l)return fn();co
 const wsYearLens=()=>((LENSES.find(l=>l.year)||LENS||{}).id||"");
 let wsPlaceId=LS.get("tree.wsplace","entry"),wsOpen="",wsDocs=new Map(),wsSubs=new Map(),wsTimers={},wsBusy="";
 const wsDocId=id=>"wallsec-"+String(id).toLowerCase();
-function wsWatch(id){if(!db||wsSubs.has(id))return;wsSubs.set(id,db.doc("settings/"+wsDocId(id)).onSnapshot(snap=>{if(wsTimers[id])return;wsDocs.set(id,snap.exists?(snap.data()||{}):{});if(view==="wallsec"&&wsPlaceId===id&&!wsBusy)renderWallsec()},()=>{}))}
+function wsWatch(id){if(!db||wsSubs.has(id))return;wsSubs.set(id,db.doc("settings/"+wsDocId(id)).onSnapshot(snap=>{if(wsTimers[id])return;wsDocs.set(id,snap.exists?(snap.data()||{}):{});if(view==="wallsec"&&(wsPlaceId===id||id==="words")&&!wsBusy)renderWallsec()},()=>{}))}
 function wsCfg(id){let c=wsDocs.get(id);if(!c){c={};wsDocs.set(id,c)}if(!c.picks)c.picks={};return c}
 function wsSave(id){if(!db||VIEW_AS)return;clearTimeout(wsTimers[id]);wsTimers[id]=setTimeout(()=>{delete wsTimers[id];const c=wsCfg(id);
   db.doc("settings/"+wsDocId(id)).set(JSON.parse(JSON.stringify(Object.assign({},c,{id:wsDocId(id),place:id,updatedAt:Date.now()})))).catch(()=>toast("Could not save this wall section. Check your connection."))},700)}
+/* The words on a main sheet, for display (December 27, 2026). The director can write her own words for the title and any
+   passage of a project's opening sheet, a lens sheet or a thread's centerpiece. They are kept apart, in settings/wallsec-words,
+   so the project, the lens and the observations stay as the team wrote them. A passage that belongs to one moment is kept
+   under that moment, so a new moment starts with its own words. */
+const dispItems=()=>{const c=wsCfg("words");if(!c.items)c.items={};return c.items};
+// each passage of a sheet with the key it is kept under
+function dispParts(d,moment){const at=moment?"@"+moment:"";let q=0,p=0;const o=[{k:"t",label:"Title",text:d.title||"",title:true}];if(has(d.intro))o.push({k:"i",label:"Opening words",text:d.intro});
+  (d.blocks||[]).forEach((b,i)=>{if(b.wk==="skip")return;const f=b.t==="quote"?"words":"text";if(b[f]==null)return;
+    const k=b.wk||(b.t==="sect"?"s"+wsHash(b.label||""):b.t==="quote"?"q"+(q++):"p"+(p++));
+    o.push({k:k+(b.wk||b.label==="Where it is now"?"":at),label:b.wl||b.label||(b.t==="quote"?"The quoted words":"The passage"),text:b[f],i,f})});return o}
+function dispApply(key,d,moment){const mine=dispItems()[key];if(!d||!mine)return d;const out=Object.assign({},d,{blocks:(d.blocks||[]).slice(),src:d}),drop=new Set();
+  for(const x of dispParts(d,moment)){const e=mine[x.k];if(!e||e.v==null)continue;const v=String(e.v).trim();
+    if(x.k==="t"){if(v)out.title=v}else if(x.k==="i")out.intro=v;else if(!v)drop.add(x.i);else out.blocks[x.i]=Object.assign({},out.blocks[x.i],{[x.f]:v})}
+  out.blocks=out.blocks.filter((b,i)=>!drop.has(i));return out}
+// the main sheet in an open holder, its key, its moment, and how to make it with and without the director's words
+function wsMain(place,c,slot,F){if(!slot)return null;const k=slot.role==="lens"?"lens:"+c.lens+"|All":place.type==="wall"&&F.out[slot.id]?F.out[slot.id].key:"";
+  if(k.startsWith("lens:")){const [lid,room]=k.slice(5).split("|"),r=room||"All";return {key:"lens:"+lid,moment:wsLensRun(lid,()=>{const m=lensWallMoment(r);return m?m.planId:""}),make:raw=>wsLensRun(lid,()=>lensPosterDoc(r,raw))}}
+  if(k.startsWith("w:open:")){const id=k.slice(7);return {key:"project:"+id,moment:"",make:async raw=>wsOpening(projects.get(id),raw)}}
+  if(k.startsWith("tc:")){const id=k.slice(3),mo=F.out[slot.id].moment||"";return {key:"thread:"+id,moment:mo,make:async raw=>threadCenterDoc(threads.get(id),mo?notices.get(mo):null,raw)}}
+  return null}
+let wsWordsOpen="",wsLater=false;
+const wsTyping=()=>{const a=document.activeElement;return !!(a&&a.dataset&&a.dataset.wsw!=null&&a.closest("#main"))};
+async function wsWordsDraw(M){const at=M.key+"@"+M.moment,raw=await M.make(true),fin=await M.make(false),box=document.getElementById("wswords");
+  if(!box||box.dataset.at!==at||wsTyping())return;if(!raw){box.innerHTML=`<div class="cnt">This sheet has no words yet.</div>`;return}
+  const mine=dispItems()[M.key]||{},now=new Map(dispParts(fin&&fin.src?Object.assign({},fin.src,{title:fin.title,intro:fin.intro}):fin||raw,M.moment).map(x=>[x.k,x])),shown=new Set((fin?fin.blocks:[]).map(b=>b.label||""));
+  const lens=M.key.startsWith("lens:");
+  box.innerHTML=`<div class="cnt">Write these for the wall. The ${lens?"lens":M.key.startsWith("project:")?"project":"thread"} itself stays as the team wrote it. Leave a passage blank to take it off the sheet.</div>
+    <div style="display:grid;gap:12px;margin-top:10px">${dispParts(raw,M.moment).map(x=>{const e=mine[x.k],own=e&&e.v!=null,n=now.get(x.k),v=own?e.v:n?n.text:x.text,off=lens&&x.f==="text"&&!(own&&!String(v).trim())&&!shown.has(x.label);
+      return `<div><label class="fld-label" style="display:grid;gap:4px">${esc(x.label)}<textarea data-wsw="${esc(x.k)}" data-key="${esc(M.key)}" data-was="${esc(x.text)}" rows="${Math.min(7,Math.max(x.title?1:2,Math.ceil(String(v).length/85)))}" style="width:100%">${esc(v)}</textarea></label>
+        ${off?`<div class="cnt">Left off for now, since the sheet is full. Shorten another passage to make room.</div>`:""}
+        ${own?`<div class="cnt" style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center"><button class="linkbtn" data-wswback="${esc(x.k)}" data-key="${esc(M.key)}">Use the original words</button><span>${e.was&&e.was!==x.text?"The original has changed since you wrote this. It now reads, ":"The original reads, "}“${esc(firstLine(x.text,240))}”</span></div>`:""}</div>`}).join("")}</div>`}
+document.addEventListener("input",e=>{const t=e.target;if(view!=="wallsec"||!isDirector()||VIEW_AS||!t.dataset||t.dataset.wsw==null)return;const I=dispItems(),m=I[t.dataset.key]||(I[t.dataset.key]={}),v=t.value.replace(/\s+/g," ").trim();
+  if(v===t.dataset.was)delete m[t.dataset.wsw];else m[t.dataset.wsw]={v,was:t.dataset.was,at:Date.now()};wsLater=true;wsSave("words")});
+document.addEventListener("focusout",e=>{if(view!=="wallsec"||!e.target.dataset||e.target.dataset.wsw==null)return;setTimeout(()=>{if(view==="wallsec"&&wsLater&&!wsTyping())renderWallsec()},250)});
 // what can fill a hallway, door or piazza spot
 function wsSources(){const o=[];threadLiveList().slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))).forEach(t=>o.push(["thread:"+t.id,"Thread, "+(t.name||"untitled")]));
   LENSES.filter(l=>l&&has(l.name)).forEach(l=>["All",...CLASSROOMS].forEach(r=>{if(r==="All"||wsLensRun(l.id,()=>!!lensScan(r)))o.push(["lens:"+l.id+"|"+r,"Lens, "+l.name+(r==="All"?", all classes":", "+r+" class")])}));
@@ -4033,15 +4068,16 @@ function wsThreadMoments(th,from,to){const a=from?parseIso(from).getTime():0,b=t
   return threadNotices(th).filter(n=>n&&!n.deleted&&n.photo&&n.photo.w&&!isSample(n)&&!inqHolds(n.id)&&(n.at||0)>=a&&(n.at||0)<b).sort((x,y)=>(y.at||0)-(x.at||0))}
 function wsThreadCenter(th,c){const ms=wsThreadMoments(th,c&&c.from,c&&c.to);const words=n=>childLines(n.noticed,true).filter(childsWords).length;
   return ms.find(n=>n.id===(c&&c.center))||ms.find(words)||ms[0]||null}
-function threadCenterDoc(th,n){if(!th)return null;const mode=PRINT.names,blocks=[];let photos=[],details=[th.classroom?th.classroom+" class":"All classes"];
+function threadCenterDoc(th,n,raw){if(!th)return null;const mode=PRINT.names,blocks=[];let photos=[],details=[th.classroom?th.classroom+" class":"All classes"];
   if(n){photos=momentPhotos(n).slice(0,1);details=[momentRoomsText(n)||details[0],longDate(iso(new Date(n.at||Date.now())))];const all=String(n.noticed||"");
     const qs=uniqLines(childLines(n.noticed,true).filter(childsWords)).slice(0,2);
     if(qs.length)qs.forEach(q=>blocks.push({t:"quote",words:displayText(q.words,mode,all),by:credit(q.name,mode)}));
     else blocks.push({t:"para",text:displayText(firstLine(momentBody(n)||n.noticed,220),mode,all)})}
   const lr=threadLastRemarks(th);if(lr&&has(lr.text))blocks.push({t:"sect",label:"Where it is now",text:displayText(sentFit(lr.text,320),mode)});
   if(!has(th.question)&&!blocks.length)return null;
-  return {centered:true,display:true,onePage:true,capS:1.15,type:"report",acc:"story",title:displayText(th.name||"A thread",mode),intro:has(th.question)?displayText(th.question,mode):"",details,photos,blocks}}
-const wsOpening=x=>x&&x.wall?wallOpeningDoc(Object.assign({},x,{wall:Object.assign({},x.wall,{opening:true})})):null;
+  const d={centered:true,display:true,onePage:true,capS:1.15,type:"report",acc:"story",title:displayText(th.name||"A thread",mode),intro:has(th.question)?displayText(th.question,mode):"",details,photos,blocks};
+  return raw?d:dispApply("thread:"+th.id,d,n?n.id:"")}
+const wsOpening=(x,raw)=>x&&x.wall?wallOpeningDoc(Object.assign({},x,{wall:Object.assign({},x.wall,{opening:true})}),raw):null;
 const wsOrder=slots=>[...slots.filter(s=>s.lead),...slots.filter(s=>!s.lead&&!s.child).sort((a,b)=>b.top-a.top||a.x-b.x),...slots.filter(s=>s.child).sort((a,b)=>b.top-a.top||a.x-b.x)];
 // TREE's own picks, in date order. Child height holders take only photos of children, never written work or words alone,
 // and the adult rows leave enough of those photos for them. A choice made on the page comes first.
@@ -4138,7 +4174,9 @@ async function wsPrint(big){const place=wsPlaces().find(p=>p.id===wsPlaceId);if(
     const name=`Wall section ${place.name} ${big?"11 by 17 sheets":"on letter paper"}`;out.setTitle(name);out.setCreator("Fulton Community School");out.setProducer("TREE");
     await saveFile(new Blob([await out.save({useObjectStreams:false})],{type:"application/pdf"}),safeFile(name)+".pdf")}
   finally{wsBusy="";if(view==="wallsec")renderWallsec()}}
-function renderWallsec(){const m=$("#main");if(!m)return;const places=wsPlaces(),place=places.find(p=>p.id===wsPlaceId)||places[0];wsPlaceId=place.id;wsWatch(place.id);const c=wsCfg(place.id);
+function renderWallsec(){const m=$("#main");if(!m)return;
+  // the page is never drawn again while someone is writing in one of its boxes
+  if(wsTyping()){wsLater=true;return}wsLater=false;const places=wsPlaces(),place=places.find(p=>p.id===wsPlaceId)||places[0];wsPlaceId=place.id;wsWatch(place.id);const c=wsCfg(place.id);
   let ctl="",F=null,tiles={},notes=[],tray="";const open=place.slots.find(s=>s.id===wsOpen)||null;
   const opt=(list,v)=>list.map(([k,t])=>`<option value="${esc(k)}" ${k===v?"selected":""}>${esc(t)}</option>`).join("");
   const fld=(label,inner)=>`<label class="fld-label" style="display:grid;gap:4px;min-width:0">${esc(label)}${inner}</label>`;
@@ -4186,6 +4224,7 @@ function renderWallsec(){const m=$("#main");if(!m)return;const places=wsPlaces()
   const tile=s=>{const [w,h]=WS_SZ[s.k],t=tiles[s.id],on=wsOpen===s.id;
     return `<button data-wsslot="${esc(s.id)}" aria-pressed="${on}" aria-label="${esc(s.row+", "+WS_KIND[s.k]+(t?", "+t.label:", empty"))}" title="${esc(s.row+(t?", "+t.label:", empty"))}" style="position:absolute;left:${((s.x-w/2-x0)/W*100).toFixed(2)}%;top:${((y1-s.top)/H*100).toFixed(2)}%;width:${(w/W*100).toFixed(2)}%;height:${(h/H*100).toFixed(2)}%;padding:0;overflow:hidden;background:#fff;border-radius:4px;cursor:pointer;border:${on?"3px solid var(--accent,#8c4632)":t?"1px solid #9aa09d":"1px dashed #b9bfbc"};${s.k==="C"?"border-top:6px solid #a9805c;":""}">
       ${t&&t.thumb?`<img src="${esc(t.thumb)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`:`<span style="display:block;padding:4px;font-size:11px;line-height:1.25;color:${t?"var(--ink)":"#8a908d"};overflow:hidden">${esc(t?t.label:"Empty")}</span>`}</button>`};
+  const main=open?wsMain(place,c,open,F):null,mainAt=main?main.key+"@"+main.moment:"";
   m.innerHTML=`<div class="head"><span class="eyebrow">Documentation</span><h2 style="margin-top:4px">Wall sections</h2>
     <div class="sub">Fill a wall spot with what is already in TREE, exchange any holder, and print the set.</div></div>
     <section class="card" style="display:grid;gap:12px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">${fld("Place",`<select data-ws="place">${opt(places.map(p=>[p.id,p.name]),place.id)}</select>`)}${ctl}</div>
@@ -4193,13 +4232,17 @@ function renderWallsec(){const m=$("#main");if(!m)return;const places=wsPlaces()
     <div class="hint" style="margin:10px 0">${filled} of ${place.slots.length} holders filled${empty?`, ${empty} empty`:""}. ${esc(notes.join(" "))}</div>
     <section class="card"><div class="secthead"><h3 style="font-size:17px">The section as it hangs</h3><span class="cnt">Tap a holder to exchange it</span></div>
       <div style="position:relative;width:100%;max-width:${Math.round(Math.min(1100,W*15))}px;margin:8px auto 0;aspect-ratio:${W.toFixed(1)}/${H.toFixed(1)};background:#fff">${frames}${place.slots.map(tile).join("")}</div></section>
-    ${open?`<section class="card" style="border-color:var(--accent,#8c4632)"><div class="secthead"><h3 style="font-size:17px">${esc(open.row)}</h3><span class="cnt">${esc(WS_KIND[open.k])}${tiles[open.id]?" · "+esc(tiles[open.id].label):" · Empty"}</span></div>${tray}</section>`:""}
+    ${open?`<section class="card" style="border-color:var(--accent,#8c4632)"><div class="secthead"><h3 style="font-size:17px">${esc(open.row)}</h3><span class="cnt">${esc(WS_KIND[open.k])}${tiles[open.id]?" · "+esc(tiles[open.id].label):" · Empty"}</span></div>${main&&isDirector()?`<div class="actions" style="margin-top:8px"><button class="btn small" data-wswords="1" aria-expanded="${wsWordsOpen===mainAt}">${wsWordsOpen===mainAt?"Close the words":"Edit the words"}</button></div>${wsWordsOpen===mainAt?`<div id="wswords" data-at="${esc(mainAt)}" style="margin:10px 0 14px"><div class="cnt">Opening the words</div></div>`:""}`:""}${tray}</section>`:""}
     <section class="card"><div class="actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
       <button class="btn small" data-wsprint="letter" ${wsBusy?"disabled":""}>${wsBusy==="letter"?"Making the set":"Print the set on letter paper"}</button>
       ${count("PQ")?`<button class="btn small ghost" data-wsprint="big" ${wsBusy?"disabled":""}>${wsBusy==="big"?"Making the 11 by 17 sheets":"11 by 17 sheets for a print shop"}</button>`:""}
       ${Object.keys(c.picks).length?`<button class="btn small ghost" data-wsreset="1">Start over from TREE's picks</button>`:""}</div>
-      <div class="cnt" style="margin-top:6px">Everything prints on letter paper. Each 11 by 17 sheet prints as two halves to tape together along the dashed line. Each sheet carries a small mark for where it hangs. Choices are kept for the team.</div></section>`}
-document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset]");if(!t)return;
+      <div class="cnt" style="margin-top:6px">Everything prints on letter paper. Each 11 by 17 sheet prints as two halves to tape together along the dashed line. Each sheet carries a small mark for where it hangs. Choices are kept for the team.</div></section>`;
+  if(main&&wsWordsOpen===mainAt&&isDirector())wsWordsDraw(main).catch(e=>console.warn(e))}
+document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset],[data-wswords],[data-wswback]");if(!t)return;
+  if(t.dataset.wswords!=null){const b=document.getElementById("wswords");if(b){wsWordsOpen="";renderWallsec();return}
+    const place=wsPlaces().find(p=>p.id===wsPlaceId),c=wsCfg(wsPlaceId),s=place&&place.slots.find(x=>x.id===wsOpen),M=s?wsMain(place,c,s,place.type==="wall"?wsFillWall(place,c):{out:{}}):null;wsWordsOpen=M?M.key+"@"+M.moment:"";renderWallsec();return}
+  if(t.dataset.wswback!=null){if(VIEW_AS||!isDirector())return;const m=dispItems()[t.dataset.key];if(m)delete m[t.dataset.wswback];wsSave("words");renderWallsec();return}
   if(t.dataset.wsslot!=null){wsOpen=wsOpen===t.dataset.wsslot?"":t.dataset.wsslot;renderWallsec();return}
   const c=wsCfg(wsPlaceId);
   if(t.dataset.wspick!=null){if(VIEW_AS||!wsOpen)return;const v=t.dataset.wspick;if(v.startsWith("tcm:"))c.center=v.slice(4);else if(v)c.picks[wsOpen]=v;else{delete c.picks[wsOpen];delete c.center}wsSave(wsPlaceId);renderWallsec();return}
@@ -6282,7 +6325,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="22029d8be135";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="1e87d55773e9";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -16853,15 +16896,16 @@ function wallDocs(x){const seen=new Set([String(x.name||"").toLowerCase().replac
 function wallLand(x){return !!(x&&x.wall&&x.wall.page==="land")}
 // the sheet that opens a wall, when the team chooses it. It carries the project's name, the experience it grew from, what
 // may lie underneath and the team's intent, in the team's own words and a few lines each, with the first photo on the wall.
-function wallOpeningDoc(x){if(!x||!x.wall||!x.wall.opening)return null;
+function wallOpeningDoc(x,raw){if(!x||!x.wall||!x.wall.opening)return null;
   const mode=wallNames(x),under=sentFit(projUnder(x),220),exp=sentFit(x.experience||"",240),intent=sentFit(projIntent(x),220);
   if(!has(under)&&!has(exp)&&!has(intent))return null;
   const first=((x.wall.sheets||[]).filter(s=>s.include).map(sh=>wallPhotos(sh)[0]).find(Boolean));const n=first&&notices.get(first);
   const all=[under,exp,intent].join("\n");const blocks=[];
-  if(has(exp))blocks.push({t:"para",text:displayText(exp,mode,all)});
-  if(has(under))blocks.push({t:"box",text:displayText(under,mode,all)});
-  if(has(intent))blocks.push({t:"para",text:displayText(intent,mode,all)});
-  return Object.assign({centered:true,display:true,type:"report",acc:"story",title:x.name||"Our project",details:[roomsText(x),wallSpan(x)],photos:n?momentPhotos(n):[],blocks},wallLand(x)?{lp:true,pos:"left"}:{})}
+  if(has(exp))blocks.push({t:"para",wk:"exp",wl:"The experience it grew from",text:displayText(exp,mode,all)});
+  if(has(under))blocks.push({t:"box",wk:"under",wl:"What may lie underneath",text:displayText(under,mode,all)});
+  if(has(intent))blocks.push({t:"para",wk:"intent",wl:"Our intent",text:displayText(intent,mode,all)});
+  const d=Object.assign({centered:true,display:true,type:"report",acc:"story",title:x.name||"Our project",details:[roomsText(x),wallSpan(x)],photos:n?momentPhotos(n):[],blocks},wallLand(x)?{lp:true,pos:"left"}:{});
+  return raw?d:dispApply("project:"+x.id,d)}
 /* The wall at a readable size. Each sheet is measured before it prints, and while its words would be set smaller than
    their usual size a quote moves on to the next sheet. When the team's own words are still too long for one sheet, the
    sheet prints at its usual size over two and the educator hears which one to shorten, so type never shrinks. */
@@ -17955,13 +17999,14 @@ async function onePage(make,from,to){
   return make(to);
 }
 // the lens on 11 by 17 for display as a sheet, for the Lens page and for a wall section
-async function lensPosterDoc(room){const m=lensWallMoment(room);if(!m&&!has(LENS.description))return null;
+async function lensPosterDoc(room,raw){const m=lensWallMoment(room);if(!m&&!has(LENS.description))return null;
     const mode=PRINT.names,sects=[];let photos=[],details=[room==="All"?"All classes":room+" class"],quote=null;
     if(m){const n=lensWallPhoto(m),scan=lensScan(room)||{},qs=scan.questionsAsked||LENS.questions;if(n){photos=momentPhotos(n).slice(0,1);details=[momentRoomsText(n),longDate(iso(new Date(n.at||Date.now())))]}
       quote={t:"quote",words:displayText(m.quote,mode),by:""};
       qs.forEach((q,k)=>{const a=lensWallSeen((m.answers||[])[k]);if(has(a))sects.push({t:"sect",label:q,text:displayText(a,mode)})})}
-    const lq=lensQuote(LENS),tail=lq?[{t:"box",text:"\u201c"+wallWords(lq.text)+"\u201d",by:lq.by}]:[];
-    const make=(S,q)=>({centered:true,display:true,onePage:true,capS:1.15,type:"report",acc:"individual",title:LENS.name||"Our lens",intro:LENS.description||"",details,photos,blocks:[...(quote?[quote]:[]),...S,...(q?tail:[])]});
+    const lq=lensQuote(LENS),tail=lq?[{t:"box",wk:"skip",text:"\u201c"+wallWords(lq.text)+"\u201d",by:lq.by}]:[];
+    const make=(S,q)=>{const d={centered:true,display:true,onePage:true,capS:1.15,type:"report",acc:"individual",title:LENS.name||"Our lens",intro:LENS.description||"",details,photos,blocks:[...(quote?[quote]:[]),...S,...(q?tail:[])]};return raw?d:dispApply("lens:"+LENS.id,d,m?m.planId:"")};
+    if(raw)return make(sects);
     // the sheet is always one page. When the reading runs long, each answer keeps its first sentence, then the last
     // questions give way, so the photo and the child's words stay (December 21, 2026)
     const first=t=>(String(t).match(/^[^.!?]+[.!?]+["\u201d')]*/)||[t])[0].trim();
@@ -17969,7 +18014,7 @@ async function lensPosterDoc(room){const m=lensWallMoment(room);if(!m&&!has(LENS
     if(!window.jspdf)await TREE_KIT.loadScript(TREE_KIT.LIB.jspdf,"jspdf").catch(()=>{});await loadPrintFonts();if(photos.length)await loadPhotos([make([])]);let d=make(tries[tries.length-1]);for(const S of tries){const c=make(S);if(lensPosterFits(c)){d=c;break}}
     // the reading comes first. The inspiring quote goes in only when the sheet still has room for it, and is left off when
     // it would crowd the reading (December 21, 2026)
-    if(tail.length){const withQ=make(d.blocks.filter(b=>b.t==="sect"),true);if(lensPosterFits(withQ))d=withQ}
+    if(tail.length){const withQ=make((d.src||d).blocks.filter(b=>b.t==="sect"),true);if(lensPosterFits(withQ))d=withQ}
     return d}
 async function printsClick(t){
   if(t.dataset.word!=="1")pvLast=t;

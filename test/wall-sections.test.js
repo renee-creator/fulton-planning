@@ -77,3 +77,46 @@ test('the entry wall set and a classroom display print at their sizes', async t 
   assert.deepStrictEqual(s.errors, []);
   await s.close();
 });
+
+test('the director writes the words on a main sheet, and the project, thread and lens keep theirs', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const ph = await jpg(600, 800), day = 864e5, now = Date.now();
+  const fx = await start({ more: put => {
+    put('projects/p1.json', { id: 'p1', name: 'Kindness', status: 'active', classrooms: ['South'], threads: [], experience: 'Children were being destructive and it was hard on the group.', underneath: 'Perhaps children are working out belonging.', intent: 'We decided to live accountability.', wall: { sheets: [{ id: 's1', include: true, title: 'A start', photos: ['n1'] }] } });
+    put('threads/t1.json', { id: 't1', name: 'Creek walks', question: 'What does the creek hold?', classroom: 'South', createdAt: 1, updatedAt: 1 });
+    for (let i = 0; i < 6; i++) put(`notices/n${i}.json`, { id: 'n' + i, at: now - (10 - i) * day, classroom: 'South', by: 'Ann', threadId: 't1', children: [], noticed: `Moment ${i} at the creek.\nAva - "I see a duck ${i}"`, photo: { data: ph, w: 600, h: 800 } });
+  } });
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  await s.p.evaluate(async () => { wsPlaceId = 'O3'; goView('wallsec'); await new Promise(r => setTimeout(r, 500)); wsCfg('O3').src = 'project:p1'; renderWallsec(); });
+  const lead = await s.p.evaluate(() => wsPlaces().find(p => p.id === 'O3').slots.find(x => x.lead).id);
+  await s.p.click(`[data-wsslot="${lead}"]`); await s.p.click('[data-wswords]');
+  const box = s.p.locator('[data-wsw="exp"]'); await box.waitFor();
+  assert.match(await box.inputValue(), /destructive/);
+  await box.fill(''); await box.pressSequentially('Children were asking big questions about belonging.', { delay: 15 });
+  await s.p.evaluate(() => { window.__b = document.querySelector('[data-wsw="exp"]'); renderWallsec(); });
+  assert.ok(await s.p.evaluate(() => window.__b === document.querySelector('[data-wsw="exp"]') && document.activeElement === window.__b), 'the box is never replaced while she writes');
+  await s.p.locator('[data-wsw="t"]').fill('A community of kindness'); await s.p.locator('[data-wsw="intent"]').fill(''); await s.p.evaluate(() => document.activeElement.blur()); await s.p.waitForTimeout(1600);
+  if (process.env.SHOT) await s.p.screenshot({ path: process.env.SHOT, fullPage: true });
+  const r = await s.p.evaluate(async () => {
+    const x = projects.get('p1'), d = wsOpening(x), wall = wallOpeningDoc(Object.assign({}, x, { wall: Object.assign({}, x.wall, { opening: true }) }));
+    const saved = await new Promise(r => db.doc('settings/wallsec-words').onSnapshot(v => r(v.data())));
+    // a thread's words belong to the moment, its question to the thread
+    const th = threads.get('t1'), I = dispItems(), a = notices.get('n5'), c = notices.get('n4'), pr = dispParts(threadCenterDoc(th, a, true), 'n5');
+    I['thread:t1'] = { i: { v: 'What does the water tell us?' }, [pr.find(q => q.f === 'words').k]: { v: 'I see a duck by the bank' } };
+    const ta = threadCenterDoc(th, a), tc = threadCenterDoc(th, c);
+    // the lens, measured with her words
+    LENS.description = 'We see each child as capable.'; const lr = await lensPosterDoc('All', true); I['lens:' + LENS.id] = { i: { v: 'Each child arrives full of ideas.' } }; const lf = await lensPosterDoc('All');
+    return { title: d.title, texts: d.blocks.map(b => b.text), wall: wall.title, orig: [x.name, x.experience], items: Object.keys(saved.items['project:p1']), tai: ta.intro, tq: ta.blocks[0].words, tci: tc.intro, tcq: tc.blocks[0].words, lr: lr.intro, lf: lf.intro, name: LENS.description, back: document.querySelectorAll('[data-wswback]').length };
+  });
+  assert.strictEqual(r.title, 'A community of kindness'); assert.strictEqual(r.wall, r.title, 'the Project Wall prints the same words');
+  assert.deepStrictEqual(r.texts, ['Children were asking big questions about belonging.', 'Perhaps children are working out belonging.'], 'a blank passage comes off');
+  assert.deepStrictEqual(r.orig, ['Kindness', 'Children were being destructive and it was hard on the group.'], 'the project keeps its own words');
+  assert.deepStrictEqual(r.items.sort(), ['exp', 'intent', 't']); assert.strictEqual(r.back, 3);
+  assert.strictEqual(r.tai, 'What does the water tell us?'); assert.strictEqual(r.tq, 'I see a duck by the bank'); assert.strictEqual(r.tci, r.tai); assert.match(r.tcq, /duck 4/, 'a new moment starts with its own words');
+  assert.strictEqual(r.lr, 'We see each child as capable.'); assert.strictEqual(r.lf, 'Each child arrives full of ideas.'); assert.strictEqual(r.name, r.lr);
+  await s.p.click('[data-wswback="exp"]'); await s.p.waitForTimeout(400);
+  assert.match(await s.p.evaluate(() => wsOpening(projects.get('p1')).blocks[0].text), /destructive/, 'the original words come back');
+  assert.deepStrictEqual(s.errors, []);
+});
