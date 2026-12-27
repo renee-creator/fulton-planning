@@ -6416,7 +6416,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="e47167aff782";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="ea40641eefb9";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -17654,6 +17654,8 @@ function cPhotos(ps,x,y,W,H){
   return cands.reduce((m,c)=>area(c)>area(m)?c:m);
 }
 function cLayout(doc,md,A){
+  // on a wall, words already set as the title are not printed a second time below it, and the photo takes that room
+  if(md.noFoot&&has(md.title)){const t=x=>String(x||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(),k=t(md.title),b=(md.blocks||[]).filter(x=>!((x.t==="quote"||x.t==="para")&&!has(x.by)&&t(x.words||x.text)===k));if(b.length!==(md.blocks||[]).length)md=Object.assign({},md,{blocks:b})}
   const CM=cMar(md),wall=CM<54,ps=(md.photos||[]).filter(p=>p.w&&p.h).slice(0,3),pos=md.pos||(md.land?"left":"top"),sq=!!md.sq;
   const beside=(pos==="left"||pos==="right")&&ps.length>0,land=(beside||!!md.lp)&&!sq;
   const PWd=md.pw||(sq?PW:land?PH:PW),PHd=md.ph||(sq?PW:land?PW:PH),W=PWd-2*CM,ops=[];

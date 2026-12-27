@@ -207,6 +207,8 @@ test('photos already on a wall are offered last, and the children vary', async t
     const md = Object.assign({}, momentDoc(notices.get('n30')), { noFoot: true, sideHead: land, lp: land, pos: land ? 'left' : 'top', title: '', photos: [{ key: 'n30', src: '', w, h }] }), L = cLayout(doc, md, ACC.story), im = L.ops.find(o => o.t === 'img');
     out.push({ edge: Math.min(im.x, im.y, L.PW - im.x - im.w, L.PH - im.y - im.h), full: Math.max(im.w / (L.PW - 44), im.h / (L.PH - 44)), area: im.w * im.h / (L.PW * L.PH) }); } return out; });
   for (const x of room) { assert.ok(x.edge >= 18, 'inside the printer edge'); assert.ok(x.area > .42, 'the photo leads the sheet, ' + JSON.stringify(room)); }
+  const twice = await s.p.evaluate(() => { const doc = TREE_KIT.pdf({ unit: 'pt', format: 'letter' }), at = noFoot => cLayout(doc, { centered: true, display: true, noFoot, sideHead: true, lp: true, pos: 'left', title: '"Shake, shake"', details: ['West class'], photos: [{ key: 'n30', src: '', w: 800, h: 600 }], blocks: [{ t: 'quote', words: 'Shake, shake', by: '' }] }, ACC.story).ops.filter(o => o.t === 'text' && o.k === 'bm').length > 0; return [at(true), at(false)]; });
+  assert.deepStrictEqual(twice, [false, true], 'words that are the title print once on a wall');
   // a set marked before its pieces were kept in place still holds
   const kept = await s.p.evaluate(() => { const c = wsCfg('O3'), p = wsPlaces().find(x => x.id === 'O3'), l = ids('O3'); const F = wsFillAt(p, c); p.slots.forEach(x => F.out[x.id] && wsMark(p, x, F.out[x.id], true)); c.picks = {}; delete c.pins; renderWallsec(); return [l, ids('O3')]; });
   assert.deepStrictEqual(kept[1], kept[0], 'an earlier marked set does not change on the page');

@@ -16153,6 +16153,8 @@ function cPhotos(ps,x,y,W,H){
   return cands.reduce((m,c)=>area(c)>area(m)?c:m);
 }
 function cLayout(doc,md,A){
+  // on a wall, words already set as the title are not printed a second time below it, and the photo takes that room
+  if(md.noFoot&&has(md.title)){const t=x=>String(x||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(),k=t(md.title),b=(md.blocks||[]).filter(x=>!((x.t==="quote"||x.t==="para")&&!has(x.by)&&t(x.words||x.text)===k));if(b.length!==(md.blocks||[]).length)md=Object.assign({},md,{blocks:b})}
   const CM=cMar(md),wall=CM<54,ps=(md.photos||[]).filter(p=>p.w&&p.h).slice(0,3),pos=md.pos||(md.land?"left":"top"),sq=!!md.sq;
   const beside=(pos==="left"||pos==="right")&&ps.length>0,land=(beside||!!md.lp)&&!sq;
   const PWd=md.pw||(sq?PW:land?PH:PW),PHd=md.ph||(sq?PW:land?PW:PH),W=PWd-2*CM,ops=[];
