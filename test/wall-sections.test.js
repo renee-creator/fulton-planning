@@ -167,3 +167,43 @@ test('only the pieces marked as up count toward the children on display', async 
   await s.p.evaluate(() => { wsCfg('O3').src = 'thread:t1'; renderWallsec(); });
   assert.deepStrictEqual(s.errors, []);
 });
+
+test('photos already on a wall are offered last, and the children vary', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const ph = await jpg(600, 800), day = 864e5, now = Date.now();
+  const fx = await start({ more: put => {
+    put('threads/t1.json', { id: 't1', name: 'Creek walks', question: 'What does the creek hold?', classroom: 'South', createdAt: 1, updatedAt: 1 });
+    for (let i = 0; i < 10; i++) put(`children/k${i}.json`, { id: 'k' + i, first: 'Kid' + i, classroom: 'South', dob: '2022-05-01', status: 'active' });
+    // the earliest twenty are all of one child, and the rest are one each
+    for (let i = 0; i < 40; i++) put(`notices/n${i}.json`, { id: 'n' + i, at: now - (45 - i) * day, classroom: 'South', by: 'Ann', threadId: 't1', children: ['k' + (i < 20 ? 0 : i % 10)], noticed: `Moment ${i} at the creek.`, photo: { data: ph, w: 600, h: 800 } });
+  } });
+  const b = await chromium.launch(); t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  await s.p.evaluate(async () => { wsPlaceId = 'O3'; goView('wallsec'); await new Promise(r => setTimeout(r, 800)); wsCfg('O3').src = 'thread:t1'; renderWallsec();
+    window.ids = id => { const p = wsPlaces().find(x => x.id === id), F = wsFillAt(p, wsCfg(id)); return p.slots.map(x => F.out[x.id]).filter(Boolean).flatMap(i => wsPieceIds(i)); };
+    window.kids = l => { const n = {}; for (const i of l) for (const k of notices.get(i).children) n[k] = (n[k] || 0) + 1; return n; }; });
+  const one = await s.p.evaluate(() => { const l = ids('O3'), p = wsPlaces().find(x => x.id === 'O3'), F = wsFillAt(p, wsCfg('O3')), rows = [true, false].map(c => p.slots.filter(x => !x.lead && !!x.child === c).sort((a, b) => b.top - a.top || a.x - b.x).map(x => F.out[x.id].at)); return { l, n: kids(l), rows }; });
+  assert.strictEqual(one.l.length, 14); assert.strictEqual(Object.keys(one.n).length, 10, 'every child is in the set'); assert.ok(Math.max(...Object.values(one.n)) <= 2, 'no child is repeated while another waits');
+  for (const r of one.rows) assert.deepStrictEqual(r, r.slice().sort((x, y) => x - y), 'the rows still hang in date order');
+  await s.p.click('[data-wsmark="start"]'); await s.p.click('[data-wsmark="all"]'); await s.p.click('[data-wsmark="done"]'); await s.p.waitForTimeout(1200);
+  assert.deepStrictEqual(await s.p.evaluate(() => ids('O3')), one.l, 'a marked set stays as it hangs');
+  // another place with the same thread, and the same place after it starts over
+  const next = await s.p.evaluate(() => { wsCfg('O7').src = 'thread:t1'; const c = wsCfg('O3'); Object.assign(wsCfg('O7'), { from: c.from, to: c.to }); return ids('O7'); });
+  assert.deepStrictEqual(next.filter(i => one.l.includes(i)), [], 'another place gets other photos');
+  await s.p.click('[data-wsreset]'); const two = await s.p.evaluate(() => ids('O3'));
+  assert.strictEqual(two.length, 14); assert.deepStrictEqual(two.filter(i => one.l.includes(i)), [], 'starting over brings other photos');
+  // the choices for a holder put the used ones last, and say so
+  await s.p.evaluate(() => { const p = wsPlaces().find(x => x.id === 'O3'); wsOpen = p.slots.find(x => !x.lead && !x.child).id; renderWallsec(); });
+  const tray = await s.p.evaluate(() => [...document.querySelectorAll('[data-wspick^="n:"]')].map(x => /Already on a wall/.test(x.textContent)));
+  assert.ok(tray.includes(true) && tray.includes(false)); assert.strictEqual(tray.lastIndexOf(false) < tray.indexOf(true), true, 'the used ones come last');
+  // the printed set carries no footer, no page mark and no tape note
+  const text = await s.p.evaluate(async cap => { eval(cap); await wsPrint(false); const a = window.__got[0]; return { name: a.name, b64: a.b64 }; }, capture);
+  if (process.env.SHOT4) require('fs').writeFileSync(process.env.SHOT4, Buffer.from(text.b64, 'base64'));
+  assert.ok(sizes(text.b64).length === 15, 'the center sheet in two halves and thirteen letter sheets');
+  const foot = await s.p.evaluate(async () => { const o = displayFoot; let drew = 0; displayFoot = (doc, A, pi) => { if (!(pi && pi.noFoot)) drew++; o(doc, A, pi); }; try { await wsDocBlob(threadCenterDoc(threads.get('t1'), notices.get('n39')), 'P'); await wsDocBlob(momentDoc(notices.get('n30')), 'L'); } finally { displayFoot = o; } return drew; });
+  assert.strictEqual(foot, 0, 'no display sheet draws a footer');
+  // a set marked before its pieces were kept in place still holds
+  const kept = await s.p.evaluate(() => { const c = wsCfg('O3'), p = wsPlaces().find(x => x.id === 'O3'), l = ids('O3'); const F = wsFillAt(p, c); p.slots.forEach(x => F.out[x.id] && wsMark(p, x, F.out[x.id], true)); c.picks = {}; delete c.pins; renderWallsec(); return [l, ids('O3')]; });
+  assert.deepStrictEqual(kept[1], kept[0], 'an earlier marked set does not change on the page');
+  assert.deepStrictEqual(s.errors, []);
+});
