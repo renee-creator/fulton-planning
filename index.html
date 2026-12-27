@@ -4001,7 +4001,8 @@ function wsLensRun(id,fn){const l=LENSES.find(x=>x.id===id);if(!l)return fn();co
 const wsYearLens=()=>((LENSES.find(l=>l.year)||LENS||{}).id||"");
 let wsPlaceId=LS.get("tree.wsplace","entry"),wsOpen="",wsDocs=new Map(),wsSubs=new Map(),wsTimers={},wsBusy="";
 const wsDocId=id=>"wallsec-"+String(id).toLowerCase();
-function wsWatch(id){if(!db||wsSubs.has(id))return;wsSubs.set(id,db.doc("settings/"+wsDocId(id)).onSnapshot(snap=>{if(wsTimers[id])return;wsDocs.set(id,snap.exists?(snap.data()||{}):{});if(view==="wallsec"&&(wsPlaceId===id||id==="words")&&!wsBusy)renderWallsec()},()=>{}))}
+const wsGot=new Set(); // the kept records that have arrived, so nothing is written over one that has not
+function wsWatch(id){if(!db||wsSubs.has(id))return;wsSubs.set(id,db.doc("settings/"+wsDocId(id)).onSnapshot(snap=>{wsGot.add(id);if(wsTimers[id])return;wsDocs.set(id,snap.exists?(snap.data()||{}):{});if(view==="wallsec"&&(wsPlaceId===id||id==="words"||id===wsShownId())&&!wsBusy)renderWallsec()},()=>{}))}
 function wsCfg(id){let c=wsDocs.get(id);if(!c){c={};wsDocs.set(id,c)}if(!c.picks)c.picks={};return c}
 function wsSave(id){if(!db||VIEW_AS)return;clearTimeout(wsTimers[id]);wsTimers[id]=setTimeout(()=>{delete wsTimers[id];const c=wsCfg(id);
   db.doc("settings/"+wsDocId(id)).set(JSON.parse(JSON.stringify(Object.assign({},c,{id:wsDocId(id),place:id,updatedAt:Date.now()})))).catch(()=>toast("Could not save this wall section. Check your connection."))},700)}
@@ -4036,9 +4037,41 @@ async function wsWordsDraw(M){const at=M.key+"@"+M.moment,raw=await M.make(true)
       return `<div><label class="fld-label" style="display:grid;gap:4px">${esc(x.label)}<textarea data-wsw="${esc(x.k)}" data-key="${esc(M.key)}" data-was="${esc(x.text)}" rows="${Math.min(7,Math.max(x.title?1:2,Math.ceil(String(v).length/85)))}" style="width:100%">${esc(v)}</textarea></label>
         ${off?`<div class="cnt">Left off for now, since the sheet is full. Shorten another passage to make room.</div>`:""}
         ${own?`<div class="cnt" style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center"><button class="linkbtn" data-wswback="${esc(x.k)}" data-key="${esc(M.key)}">Use the original words</button><span>${e.was&&e.was!==x.text?"The original has changed since you wrote this. It now reads, ":"The original reads, "}“${esc(firstLine(x.text,240))}”</span></div>`:""}</div>`}).join("")}</div>`}
-document.addEventListener("input",e=>{const t=e.target;if(view!=="wallsec"||!isDirector()||VIEW_AS||!t.dataset||t.dataset.wsw==null)return;const I=dispItems(),m=I[t.dataset.key]||(I[t.dataset.key]={}),v=t.value.replace(/\s+/g," ").trim();
+document.addEventListener("input",e=>{const t=e.target;if(view!=="wallsec"||!isDirector()||VIEW_AS||!t.dataset||t.dataset.wsw==null)return;if(!wsGot.has("words")){toast("Still opening the kept words. Try again in a moment.");return}const I=dispItems(),m=I[t.dataset.key]||(I[t.dataset.key]={}),v=t.value.replace(/\s+/g," ").trim();
   if(v===t.dataset.was)delete m[t.dataset.wsw];else m[t.dataset.wsw]={v,was:t.dataset.was,at:Date.now()};wsLater=true;wsSave("words")});
 document.addEventListener("focusout",e=>{if(view!=="wallsec"||!e.target.dataset||e.target.dataset.wsw==null)return;setTimeout(()=>{if(view==="wallsec"&&wsLater&&!wsTyping())renderWallsec()},250)});
+/* Which children have been on display (December 27, 2026). Nothing counts by being looked at or printed. An educator marks the
+   pieces that went up, and each marked piece keeps the children named on its observations, for the school year, after the
+   wall changes. Class sheets and plans are left out, since they are the whole class. Kept in settings/wallsec-shown-<year>. */
+const wsShownId=()=>"shown-"+String(schoolYearStart()).slice(0,4);
+const wsShown=()=>{const c=wsCfg(wsShownId());if(!c.items)c.items={};return c.items};
+let wsMarking=false;
+function wsKidsOf(ids){const o=new Set();for(const id of ids)for(const k of ((notices.get(id)||{}).children||[]))if(children.get(k))o.add(k);return [...o]}
+// the children a piece shows, from the observations its photos came from
+function wsPieceKids(it){const k=String((it&&it.key)||""),ph=d=>((d&&d.photos)||[]).map(x=>x.key).filter(Boolean);if(!k)return [];
+  if(k.startsWith("kid:"))return [k.slice(4)];
+  if(k.startsWith("n:"))return wsKidsOf([k.slice(2)]);
+  if(k.startsWith("tcm:"))return wsKidsOf([k.slice(4)]);
+  if(k.startsWith("tc:"))return wsKidsOf(it.moment?[it.moment]:[]);
+  if(k.startsWith("s:")){const x=slides.get(k.slice(2));return x?[...new Set([...wsKidsOf(slidePhotos(x)),...(x.children||[]).filter(i=>children.get(i))])]:[]}
+  if(k.startsWith("w:open:"))return wsKidsOf(ph(wsOpening(projects.get(k.slice(7)))));
+  if(k.startsWith("w:")){const j=k.indexOf(":",2);return wsKidsOf(ph(wallDocs(projects.get(k.slice(j+1))||{})[+k.slice(2,j)]))}
+  if(k.startsWith("lens:")){const [lid,room]=k.slice(5).split("|"),m=wsLensRun(lid,()=>lensWallMoment(room||"All"));return m&&notices.get(m.planId)?wsKidsOf([m.planId]):[]}
+  return []}
+// the piece in a holder that can be marked, or nothing for a heading, a class sheet or a plan
+function wsPieceAt(place,c,s,F){if(place.type==="wall")return F.out[s.id]||null;
+  if(place.type==="entry")return s.role==="lens"?{key:"lens:"+c.lens+"|All",label:"The Lens"}:s.role==="kid"&&F.out[s.id]?{key:"kid:"+F.out[s.id].c.id,label:F.out[s.id].c.first,ym:F.ym}:null;
+  return s.role==="ev"?F.out[s.id]||null:null}
+const wsMarkId=(place,s,it)=>place.id+"|"+s.id+"|"+wsHash(it.key+(it.moment||"")+(it.ym||""));
+function wsMark(place,s,it,on){const I=wsShown(),id=wsMarkId(place,s,it);if(!on){delete I[id];return}
+  if(!I[id])I[id]={key:it.key,place:place.id,row:s.row,label:it.label||"",at:Date.now(),by:me(),kids:wsPieceKids(it)}}
+const wsFillAt=(place,c)=>place.type==="wall"?wsFillWall(place,c):place.type==="entry"?wsFillEntry(place,c):wsFillRoom(place,c);
+function wsShownCounts(){const n={};for(const x of Object.values(wsShown()))for(const k of x.kids||[])n[k]=(n[k]||0)+1;return n}
+function wsShownCard(){const n=wsShownCounts(),kids=kidsAt(),rooms=[...new Set(kids.map(c=>c.classroom||""))].sort(),top=Math.max(4,...kids.map(c=>n[c.id]||0)),none=kids.filter(c=>!n[c.id]).length;
+  return `<section class="card"><div class="secthead"><h3 style="font-size:17px">Children on display this school year</h3><span class="cnt">${none?`${none} of ${kids.length} not shown yet`:"Every child has been shown"}</span></div>
+    <div class="cnt" style="margin-top:4px">Counts the pieces marked as up. Class sheets and plans are left out, since they are the whole class.</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 28px;margin-top:12px">${rooms.map(r=>`<div><div class="lbl" style="margin-bottom:6px">${esc(r?r+" class":"No class yet")}</div>${kids.filter(c=>(c.classroom||"")===r).sort((a,b)=>(n[a.id]||0)-(n[b.id]||0)||a.first.localeCompare(b.first)).map(c=>{const v=n[c.id]||0;
+      return `<div style="display:grid;grid-template-columns:minmax(80px,1fr) 1.2fr 5.6em;gap:8px;align-items:center;padding:3px 0;font-size:14px"><span>${esc(c.first+(c.last?" "+c.last[0]:""))}</span><span aria-hidden="true" style="height:8px;border-radius:4px;background:#e8ebe9;overflow:hidden"><span style="display:block;height:100%;width:${Math.round(v/top*100)}%;background:#2b5b42"></span></span><span class="cnt" style="white-space:nowrap">${v||"Not yet"}</span></div>`}).join("")}</div>`).join("")}</div></section>`}
 // what can fill a hallway, door or piazza spot
 function wsSources(){const o=[];threadLiveList().slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))).forEach(t=>o.push(["thread:"+t.id,"Thread, "+(t.name||"untitled")]));
   LENSES.filter(l=>l&&has(l.name)).forEach(l=>["All",...CLASSROOMS].forEach(r=>{if(r==="All"||wsLensRun(l.id,()=>!!lensScan(r)))o.push(["lens:"+l.id+"|"+r,"Lens, "+l.name+(r==="All"?", all classes":", "+r+" class")])}));
@@ -4176,11 +4209,13 @@ async function wsPrint(big){const place=wsPlaces().find(p=>p.id===wsPlaceId);if(
   finally{wsBusy="";if(view==="wallsec")renderWallsec()}}
 function renderWallsec(){const m=$("#main");if(!m)return;
   // the page is never drawn again while someone is writing in one of its boxes
-  if(wsTyping()){wsLater=true;return}wsLater=false;const places=wsPlaces(),place=places.find(p=>p.id===wsPlaceId)||places[0];wsPlaceId=place.id;wsWatch(place.id);const c=wsCfg(place.id);
+  if(wsTyping()){wsLater=true;return}wsLater=false;const places=wsPlaces(),place=places.find(p=>p.id===wsPlaceId)||places[0];wsPlaceId=place.id;wsWatch(place.id);wsWatch(wsShownId());const shownN=wsShownCounts();const c=wsCfg(place.id);
   let ctl="",F=null,tiles={},notes=[],tray="";const open=place.slots.find(s=>s.id===wsOpen)||null;
   const opt=(list,v)=>list.map(([k,t])=>`<option value="${esc(k)}" ${k===v?"selected":""}>${esc(t)}</option>`).join("");
   const fld=(label,inner)=>`<label class="fld-label" style="display:grid;gap:4px;min-width:0">${esc(label)}${inner}</label>`;
-  const pickBtn=(key,thumb,label,sub)=>`<button class="linkbtn" data-wspick="${esc(key)}" style="padding:0;text-align:left;display:grid;gap:4px;align-content:start">${thumb?`<img src="${esc(thumb)}" alt="" loading="lazy" style="width:100%;aspect-ratio:5/4;object-fit:cover;border-radius:8px;display:block">`:`<span style="display:block;aspect-ratio:5/4;border:1px solid var(--line,#cfd3d1);border-radius:8px;padding:6px;font-size:12px;overflow:hidden;color:var(--ink)">${esc(label)}</span>`}<span class="cnt">${esc(thumb?label:"")}${sub?`${thumb?" · ":""}${esc(sub)}`:""}</span></button>`;
+  // a piece with a child who has not been on display this year says so, so it is easy to choose
+  const fresh=key=>{const ks=wsPieceKids({key:children.has(key)?"kid:"+key:key}).filter(k=>!shownN[k]);return ks.length?`<span class="cnt" style="display:block;color:#2b5b42;font-weight:600">Not shown yet, ${esc(ks.slice(0,3).map(k=>children.get(k).first).join(", "))}${ks.length>3?` and ${ks.length-3} more`:""}</span>`:""};
+  const pickBtn=(key,thumb,label,sub)=>`<button class="linkbtn" data-wspick="${esc(key)}" style="padding:0;text-align:left;display:grid;gap:4px;align-content:start">${thumb?`<img src="${esc(thumb)}" alt="" loading="lazy" style="width:100%;aspect-ratio:5/4;object-fit:cover;border-radius:8px;display:block">`:`<span style="display:block;aspect-ratio:5/4;border:1px solid var(--line,#cfd3d1);border-radius:8px;padding:6px;font-size:12px;overflow:hidden;color:var(--ink)">${esc(label)}</span>`}<span class="cnt">${esc(thumb?label:"")}${sub?`${thumb?" · ":""}${esc(sub)}`:""}${fresh(key)}</span></button>`;
   const grid=h=>`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:8px">${h}</div>`;
   const acts=`<div class="actions" style="margin-top:10px"><button class="btn small ghost" data-wspick="empty">Leave empty</button>${open&&c.picks[open.id]?`<button class="btn small ghost" data-wspick="">Back to TREE's pick</button>`:""}</div>`;
   if(place.type==="wall"){const srcs=wsSources();if(!c.src||!srcs.some(s=>s[0]===c.src))c.src=((place.prefer==="lens"&&srcs.find(s=>s[0]==="lens:"+wsYearLens()+"|All"))||srcs.find(s=>s[0].startsWith(place.prefer+":"))||srcs[0])[0];if(!c.to)c.to=iso(new Date());if(!c.from)c.from=addDays(c.to,-56);
@@ -4221,25 +4256,33 @@ function renderWallsec(){const m=$("#main");if(!m)return;
   // a Two per page sheet is one landscape letter sheet with two children, so its two halves sit inside one sheet outline
   const frames=[...new Set(place.slots.filter(s=>s.pair!=null).map(s=>s.pair))].map(i=>{const ps=place.slots.filter(s=>s.pair===i),cx=ps.reduce((n,s)=>n+s.x,0)/ps.length,top=ps[0].top;
     return `<div aria-hidden="true" style="position:absolute;left:${((cx-5.75-x0)/W*100).toFixed(2)}%;top:${((y1-top-.25)/H*100).toFixed(2)}%;width:${(11.5/W*100).toFixed(2)}%;height:${(9/H*100).toFixed(2)}%;border:2px solid #6f7673;border-radius:5px;background:#f4f5f4"></div>`}).join("");
-  const tile=s=>{const [w,h]=WS_SZ[s.k],t=tiles[s.id],on=wsOpen===s.id;
-    return `<button data-wsslot="${esc(s.id)}" aria-pressed="${on}" aria-label="${esc(s.row+", "+WS_KIND[s.k]+(t?", "+t.label:", empty"))}" title="${esc(s.row+(t?", "+t.label:", empty"))}" style="position:absolute;left:${((s.x-w/2-x0)/W*100).toFixed(2)}%;top:${((y1-s.top)/H*100).toFixed(2)}%;width:${(w/W*100).toFixed(2)}%;height:${(h/H*100).toFixed(2)}%;padding:0;overflow:hidden;background:#fff;border-radius:4px;cursor:pointer;border:${on?"3px solid var(--accent,#8c4632)":t?"1px solid #9aa09d":"1px dashed #b9bfbc"};${s.k==="C"?"border-top:6px solid #a9805c;":""}">
-      ${t&&t.thumb?`<img src="${esc(t.thumb)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`:`<span style="display:block;padding:4px;font-size:11px;line-height:1.25;color:${t?"var(--ink)":"#8a908d"};overflow:hidden">${esc(t?t.label:"Empty")}</span>`}</button>`};
+  const marks={};for(const s of place.slots){const it=wsPieceAt(place,c,s,F);if(it)marks[s.id]=!!wsShown()[wsMarkId(place,s,it)]}
+  const can=Object.keys(marks).length,up=Object.values(marks).filter(Boolean).length;
+  const tile=s=>{const [w,h]=WS_SZ[s.k],t=tiles[s.id],on=!wsMarking&&wsOpen===s.id,mk=marks[s.id];
+    return `<button data-wsslot="${esc(s.id)}" aria-pressed="${wsMarking?!!mk:on}" ${wsMarking&&mk==null?"disabled":""} aria-label="${esc(s.row+", "+WS_KIND[s.k]+(t?", "+t.label:", empty")+(mk?", marked as up":""))}" title="${esc(s.row+(t?", "+t.label:", empty"))}" style="position:absolute;left:${((s.x-w/2-x0)/W*100).toFixed(2)}%;top:${((y1-s.top)/H*100).toFixed(2)}%;width:${(w/W*100).toFixed(2)}%;height:${(h/H*100).toFixed(2)}%;padding:0;overflow:hidden;background:#fff;border-radius:4px;cursor:pointer;border:${on?"3px solid var(--accent,#8c4632)":t?"1px solid #9aa09d":"1px dashed #b9bfbc"};${s.k==="C"?"border-top:6px solid #a9805c;":""}">
+      ${t&&t.thumb?`<img src="${esc(t.thumb)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`:`<span style="display:block;padding:4px;font-size:11px;line-height:1.25;color:${t?"var(--ink)":"#8a908d"};overflow:hidden">${esc(t?t.label:"Empty")}</span>`}${mk!=null&&(mk||wsMarking)?`<span aria-hidden="true" style="position:absolute;right:4px;bottom:4px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;line-height:1;border:2px solid #2b5b42;background:${mk?"#2b5b42":"#fff"};color:#fff">${mk?"✓":""}</span>`:""}</button>`};
   const main=open?wsMain(place,c,open,F):null,mainAt=main?main.key+"@"+main.moment:"";
   m.innerHTML=`<div class="head"><span class="eyebrow">Documentation</span><h2 style="margin-top:4px">Wall sections</h2>
     <div class="sub">Fill a wall spot with what is already in TREE, exchange any holder, and print the set.</div></div>
     <section class="card" style="display:grid;gap:12px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end">${fld("Place",`<select data-ws="place">${opt(places.map(p=>[p.id,p.name]),place.id)}</select>`)}${ctl}</div>
       <div class="cnt">${place.job?`<b style="color:var(--ink)">What this spot is for.</b> ${esc(place.job)} `:""}${esc(shape)}.</div></section>
     <div class="hint" style="margin:10px 0">${filled} of ${place.slots.length} holders filled${empty?`, ${empty} empty`:""}. ${esc(notes.join(" "))}</div>
-    <section class="card"><div class="secthead"><h3 style="font-size:17px">The section as it hangs</h3><span class="cnt">Tap a holder to exchange it</span></div>
+    <section class="card"><div class="secthead"><h3 style="font-size:17px">The section as it hangs</h3><span class="cnt">${wsMarking?"Tap each piece that went up":"Tap a holder to exchange it"}</span></div>
+      <div class="actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0"><button class="btn small${wsMarking?"":" ghost"}" data-wsmark="${wsMarking?"done":"start"}">${wsMarking?"Done":"Mark what went up"}</button>${wsMarking?`<button class="btn small ghost" data-wsmark="all">Mark all</button><button class="btn small ghost" data-wsmark="none">Clear these</button>`:""}<span class="cnt">${up} of ${can} marked as up</span></div>
       <div style="position:relative;width:100%;max-width:${Math.round(Math.min(1100,W*15))}px;margin:8px auto 0;aspect-ratio:${W.toFixed(1)}/${H.toFixed(1)};background:#fff">${frames}${place.slots.map(tile).join("")}</div></section>
-    ${open?`<section class="card" style="border-color:var(--accent,#8c4632)"><div class="secthead"><h3 style="font-size:17px">${esc(open.row)}</h3><span class="cnt">${esc(WS_KIND[open.k])}${tiles[open.id]?" · "+esc(tiles[open.id].label):" · Empty"}</span></div>${main&&isDirector()?`<div class="actions" style="margin-top:8px"><button class="btn small" data-wswords="1" aria-expanded="${wsWordsOpen===mainAt}">${wsWordsOpen===mainAt?"Close the words":"Edit the words"}</button></div>${wsWordsOpen===mainAt?`<div id="wswords" data-at="${esc(mainAt)}" style="margin:10px 0 14px"><div class="cnt">Opening the words</div></div>`:""}`:""}${tray}</section>`:""}
+    ${open&&!wsMarking?`<section class="card" style="border-color:var(--accent,#8c4632)"><div class="secthead"><h3 style="font-size:17px">${esc(open.row)}</h3><span class="cnt">${esc(WS_KIND[open.k])}${tiles[open.id]?" · "+esc(tiles[open.id].label):" · Empty"}</span></div>${main&&isDirector()?`<div class="actions" style="margin-top:8px"><button class="btn small" data-wswords="1" aria-expanded="${wsWordsOpen===mainAt}">${wsWordsOpen===mainAt?"Close the words":"Edit the words"}</button></div>${wsWordsOpen===mainAt?`<div id="wswords" data-at="${esc(mainAt)}" style="margin:10px 0 14px"><div class="cnt">Opening the words</div></div>`:""}`:""}${tray}</section>`:""}
     <section class="card"><div class="actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
       <button class="btn small" data-wsprint="letter" ${wsBusy?"disabled":""}>${wsBusy==="letter"?"Making the set":"Print the set on letter paper"}</button>
       ${count("PQ")?`<button class="btn small ghost" data-wsprint="big" ${wsBusy?"disabled":""}>${wsBusy==="big"?"Making the 11 by 17 sheets":"11 by 17 sheets for a print shop"}</button>`:""}
       ${Object.keys(c.picks).length?`<button class="btn small ghost" data-wsreset="1">Start over from TREE's picks</button>`:""}</div>
-      <div class="cnt" style="margin-top:6px">Everything prints on letter paper. Each 11 by 17 sheet prints as two halves to tape together along the dashed line. Each sheet carries a small mark for where it hangs. Choices are kept for the team.</div></section>`;
+      <div class="cnt" style="margin-top:6px">Everything prints on letter paper. Each 11 by 17 sheet prints as two halves to tape together along the dashed line. Each sheet carries a small mark for where it hangs. Choices are kept for the team.</div></section>
+    ${wsShownCard()}`;
   if(main&&wsWordsOpen===mainAt&&isDirector())wsWordsDraw(main).catch(e=>console.warn(e))}
-document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset],[data-wswords],[data-wswback]");if(!t)return;
+document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset],[data-wswords],[data-wswback],[data-wsmark]");if(!t)return;
+  if(t.dataset.wsmark!=null||(wsMarking&&t.dataset.wsslot!=null)){if(VIEW_AS)return;const v=t.dataset.wsmark;if(v==="start"||v==="done"){wsMarking=v==="start";wsOpen="";renderWallsec();return}
+    if(!wsGot.has(wsShownId())){toast("Still opening the display record. Try again in a moment.");return}
+    const place=wsPlaces().find(p=>p.id===wsPlaceId),c=wsCfg(wsPlaceId),F=wsFillAt(place,c);for(const s of place.slots){if(!v&&s.id!==t.dataset.wsslot)continue;const it=wsPieceAt(place,c,s,F);if(it)wsMark(place,s,it,v==="all"||(!v&&!wsShown()[wsMarkId(place,s,it)]))}
+    wsSave(wsShownId());renderWallsec();return}
   if(t.dataset.wswords!=null){const b=document.getElementById("wswords");if(b){wsWordsOpen="";renderWallsec();return}
     const place=wsPlaces().find(p=>p.id===wsPlaceId),c=wsCfg(wsPlaceId),s=place&&place.slots.find(x=>x.id===wsOpen),M=s?wsMain(place,c,s,place.type==="wall"?wsFillWall(place,c):{out:{}}):null;wsWordsOpen=M?M.key+"@"+M.moment:"";renderWallsec();return}
   if(t.dataset.wswback!=null){if(VIEW_AS||!isDirector())return;const m=dispItems()[t.dataset.key];if(m)delete m[t.dataset.wswback];wsSave("words");renderWallsec();return}
@@ -6325,7 +6368,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="1e87d55773e9";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="2b2c9118f3af";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");

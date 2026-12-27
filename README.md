@@ -1370,6 +1370,14 @@ In Wall sections, the main sheet of a section has an Edit the words button for t
 - A lens sheet is measured with her words, so a passage with no room is marked in its box.
 - Kept in settings/wallsec-words. See dispApply and dispParts.
 
+## Children on display (December 27, 2026)
+
+In Wall sections, Mark what went up turns the section into a check. Each piece that hangs is tapped, or Mark all is used and the unused pieces are tapped off. Looking at or printing a section counts nothing. The page lists each child by class with the number of marked pieces this school year, fewest first, and the pieces to choose from say Not shown yet with the child's name.
+
+- A marked piece keeps the children tagged on its observations at that time, so it still counts after the wall changes.
+- Class sheets and plans are left out, since they are the whole class. Pieces printed outside Wall sections are not counted.
+- Kept in settings/wallsec-shown-<school year>. See wsPieceKids and wsMark.
+
 ## Tour flyer (December 21, 2026)
 
 Documentation has a Tour flyer page. It makes one sheet a family takes home from a tour. One side is Food at Fulton Community School as Farm to School makes it. The other side is about the school. It has three photos, how we see children, the answers families often wonder about, and a closing box with who to reach and a code to scan that opens the enrollment form.

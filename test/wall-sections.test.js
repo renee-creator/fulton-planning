@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { start, browser, signedIn } = require('./fixture.js');
-const jpg = async (w, h) => 'data:image/jpeg;base64,' + (await sharp({ create: { width: w, height: h, channels: 3, background: { r: 120, g: 160, b: 130 } } }).jpeg().toBuffer()).toString('base64');
+const jpg = async (w, h, c = [120, 160, 130]) => 'data:image/jpeg;base64,' + (await sharp({ create: { width: w, height: h, channels: 3, background: { r: c[0], g: c[1], b: c[2] } } }).jpeg().toBuffer()).toString('base64');
 const sizes = b64 => { const s = Buffer.from(b64, 'base64').toString('latin1'); return [...s.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)/g)].map(m => Math.round(+m[1]) + 'x' + Math.round(+m[2])); };
 const capture = `window.__got=[];window.saveFile=async(blob,name)=>{const a=new Uint8Array(await blob.arrayBuffer());let t='';for(let i=0;i<a.length;i+=8192)t+=String.fromCharCode.apply(null,a.subarray(i,i+8192));window.__got.push({name,b64:btoa(t)})};`;
 
@@ -118,5 +118,35 @@ test('the director writes the words on a main sheet, and the project, thread and
   assert.strictEqual(r.lr, 'We see each child as capable.'); assert.strictEqual(r.lf, 'Each child arrives full of ideas.'); assert.strictEqual(r.name, r.lr);
   await s.p.click('[data-wswback="exp"]'); await s.p.waitForTimeout(400);
   assert.match(await s.p.evaluate(() => wsOpening(projects.get('p1')).blocks[0].text), /destructive/, 'the original words come back');
+  assert.deepStrictEqual(s.errors, []);
+});
+
+test('only the pieces marked as up count toward the children on display', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const day = 864e5, now = Date.now(), names = ['Ava', 'Ben', 'Cleo', 'Dov', 'Elsie', 'Finn'], hue = [[150, 180, 140], [200, 160, 120], [120, 150, 180]], shots = [];
+  for (const c of hue) shots.push(await jpg(600, 800, c));
+  const fx = await start({ more: put => {
+    put('threads/t1.json', { id: 't1', name: 'Creek walks', question: 'What does the creek hold?', classroom: 'South', createdAt: 1, updatedAt: 1 });
+    names.forEach((n, i) => put(`children/k${i}.json`, { id: 'k' + i, first: n, last: 'T', classroom: i < 3 ? 'South' : 'North', dob: '2022-05-01', status: 'active' }));
+    for (let i = 0; i < 9; i++) put(`notices/n${i}.json`, { id: 'n' + i, at: now - (12 - i) * day, classroom: 'South', by: 'Ann', threadId: 't1', children: i === 4 ? ['k0', 'k1'] : ['k' + (i % 5)], noticed: `Moment ${i} at the creek.`, photo: { data: shots[i % 3], w: 600, h: 800 } });
+  } });
+  const b = await chromium.launch();
+  t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  await s.p.evaluate(async () => { wsPlaceId = 'O3'; goView('wallsec'); await new Promise(r => setTimeout(r, 600)); wsCfg('O3').src = 'thread:t1'; renderWallsec(); });
+  const read = () => s.p.evaluate(() => ({ n: wsShownCounts(), items: Object.values(wsShown()), can: Object.values(wsFillWall(wsPlaces().find(p => p.id === 'O3'), wsCfg('O3')).out).filter(Boolean).length }));
+  assert.deepStrictEqual((await read()).n, {}, 'looking at a section counts nothing');
+  await s.p.click('[data-wsmark="start"]'); await s.p.click('[data-wsmark="all"]');
+  const all = await read(); assert.strictEqual(all.items.length, all.can);
+  const n6 = await s.p.evaluate(() => { const F = wsFillWall(wsPlaces().find(p => p.id === 'O3'), wsCfg('O3')); return Object.keys(F.out).find(k => F.out[k] && F.out[k].key === 'n:n6'); });
+  await s.p.click(`[data-wsslot="${n6}"]`); const less = await read();
+  assert.strictEqual(less.items.length, all.can - 1, 'a piece not used is left out'); assert.strictEqual(less.n.k1, all.n.k1 - 1);
+  if (process.env.SHOT2) await s.p.addStyleTag({ content: "header,.fab,[class*=fab]{visibility:hidden!important;position:static!important}" }), await s.p.locator('#main').screenshot({ path: process.env.SHOT2 });
+  await s.p.click('[data-wsmark="done"]'); await s.p.waitForTimeout(1500);
+  const r = await s.p.evaluate(async () => { const saved = await new Promise(q => db.doc('settings/wallsec-' + wsShownId()).onSnapshot(v => q(v.data())));
+    const before = JSON.stringify(wsShownCounts()); wsCfg('O3').picks = {}; wsCfg('O3').src = 'slides'; renderWallsec();
+    return { saved: Object.keys(saved.items).length, same: before === JSON.stringify(wsShownCounts()), text: document.querySelector('#main').textContent }; });
+  assert.strictEqual(r.saved, less.items.length); assert.ok(r.same, 'a piece still counts after the wall changes'); assert.match(r.text, /Finn[^]*Not yet/); assert.match(r.text, /2 of 6 not shown yet/);
+  await s.p.evaluate(() => { wsCfg('O3').src = 'thread:t1'; renderWallsec(); });
   assert.deepStrictEqual(s.errors, []);
 });
