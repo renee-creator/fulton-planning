@@ -4001,11 +4001,15 @@ function wsLensRun(id,fn){const l=LENSES.find(x=>x.id===id);if(!l)return fn();co
 const wsYearLens=()=>((LENSES.find(l=>l.year)||LENS||{}).id||"");
 let wsPlaceId=LS.get("tree.wsplace","entry"),wsOpen="",wsDocs=new Map(),wsSubs=new Map(),wsTimers={},wsBusy="";
 const wsDocId=id=>"wallsec-"+String(id).toLowerCase();
+const wsBase=new Map(); // each record as it last came, so a save sends only what changed here
 const wsGot=new Set(); // the kept records that have arrived, so nothing is written over one that has not
-function wsWatch(id){if(!db||wsSubs.has(id))return;wsSubs.set(id,db.doc("settings/"+wsDocId(id)).onSnapshot(snap=>{wsGot.add(id);if(wsTimers[id])return;wsDocs.set(id,snap.exists?(snap.data()||{}):{});if(view==="wallsec"&&(wsPlaceId===id||id==="words"||id===wsShownId())&&!wsBusy)renderWallsec()},()=>{}))}
+function wsWatch(id){if(!db||wsSubs.has(id))return;wsSubs.set(id,db.doc("settings/"+wsDocId(id)).onSnapshot(snap=>{wsGot.add(id);if(wsTimers[id])return;const v=snap.exists?(snap.data()||{}):null;if(v)wsBase.set(id,jclone(v));else wsBase.delete(id);wsDocs.set(id,v||{});if(view==="wallsec"&&(wsPlaceId===id||id==="words"||id===wsShownId())&&!wsBusy)renderWallsec()},()=>{}))}
 function wsCfg(id){let c=wsDocs.get(id);if(!c){c={};wsDocs.set(id,c)}if(!c.picks)c.picks={};return c}
 function wsSave(id){if(!db||VIEW_AS)return;clearTimeout(wsTimers[id]);wsTimers[id]=setTimeout(()=>{delete wsTimers[id];const c=wsCfg(id);
-  db.doc("settings/"+wsDocId(id)).set(JSON.parse(JSON.stringify(Object.assign({},c,{id:wsDocId(id),place:id,updatedAt:Date.now()})))).catch(()=>toast("Could not save this wall section. Check your connection."))},700)}
+  // what was taken off is sent as taken off. A whole record without it reads as an older copy when another page saved in
+  // the last ten minutes, and the server puts the piece back, so a check taken off returned (December 27, 2026)
+  const next=jclone(Object.assign({},c,{id:wsDocId(id),place:id,updatedAt:Date.now()})),base=wsBase.get(id),ref=db.doc("settings/"+wsDocId(id));wsBase.set(id,jclone(next));
+  (base?ref.update(pdiff(base,next)):ref.set(next)).catch(()=>{if(base)wsBase.set(id,base);else wsBase.delete(id);toast("Could not save this wall section. Check your connection.")})},700)}
 /* The words on a main sheet, for display (December 27, 2026). The director can write her own words for the title and any
    passage of a project's opening sheet, a lens sheet or a thread's centerpiece. They are kept apart, in settings/wallsec-words,
    so the project, the lens and the observations stay as the team wrote them. A passage that belongs to one moment is kept
@@ -6389,7 +6393,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="d5b1f621ddf4";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="f089be3cf2e2";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");

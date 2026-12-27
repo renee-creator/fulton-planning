@@ -156,6 +156,14 @@ test('only the pieces marked as up count toward the children on display', async 
   const off = await read(); assert.strictEqual(off.n.k0 || 0, had - 1); assert.strictEqual(off.n.k1, less.n.k1, 'another child in the same photo still counts'); assert.strictEqual(await rows.count(), had, 'the piece stays in the record');
   await s.p.waitForTimeout(1500); assert.deepStrictEqual(await s.p.evaluate(m => new Promise(q => db.doc('settings/wallsec-' + wsShownId()).onSnapshot(v => q(v.data().items[m].off))), mark), ['k0']);
   await box.check(); assert.strictEqual((await read()).n.k0, had);
+  // a second page, open at the same time, takes every mark off, one of them made moments before. They stay off for both
+  await s.p.evaluate(async () => { wsCfg('O3').src = 'thread:t1'; const pl = wsPlaces().find(p => p.id === 'O3'), F = wsFillWall(pl, wsCfg('O3')), sl = pl.slots.find(x => F.out[x.id] && F.out[x.id].key === 'n:n6'); wsMark(pl, sl, F.out[sl.id], true); wsSave(wsShownId()); await new Promise(r => setTimeout(r, 1500)); });
+  const s2 = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  await s2.p.evaluate(async () => { wsPlaceId = 'O3'; goView('wallsec'); await new Promise(r => setTimeout(r, 1200)); });
+  assert.strictEqual(await s2.p.evaluate(() => Object.keys(wsShown()).length), less.items.length + 1);
+  await s2.p.evaluate(async () => { wsCfg(wsShownId()).items = {}; wsSave(wsShownId()); await new Promise(r => setTimeout(r, 1800)); });
+  await s2.p.reload(); await s2.p.waitForFunction(() => typeof db !== 'undefined' && db);
+  assert.deepStrictEqual(await s2.p.evaluate(async () => { goView('wallsec'); await new Promise(r => setTimeout(r, 1500)); return [wsGot.has(wsShownId()), Object.keys(wsShown()).length]; }), [true, 0], 'a mark taken off does not come back');
   await s.p.evaluate(() => { wsCfg('O3').src = 'thread:t1'; renderWallsec(); });
   assert.deepStrictEqual(s.errors, []);
 });
