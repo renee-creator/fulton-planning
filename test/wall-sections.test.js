@@ -200,6 +200,7 @@ test('photos already on a wall are offered last, and the children vary', async t
   const text = await s.p.evaluate(async cap => { eval(cap); await wsPrint(false); const a = window.__got[0]; return { name: a.name, b64: a.b64 }; }, capture);
   if (process.env.SHOT4) require('fs').writeFileSync(process.env.SHOT4, Buffer.from(text.b64, 'base64'));
   assert.ok(sizes(text.b64).length === 15, 'the center sheet in two halves and thirteen letter sheets');
+  { const raw = Buffer.from(text.b64, 'base64').toString('latin1'); assert.strictEqual((raw.match(/\/Subtype\s*\/Image/g) || []).length, 15, 'one plain picture a page'); assert.ok(!/\/Subtype\s*\/Form/.test(raw) && !/\/FontFile/.test(raw), 'nothing a printer can stall on'); }
   const foot = await s.p.evaluate(async () => { const o = displayFoot; let drew = 0; displayFoot = (doc, A, pi) => { if (!(pi && pi.noFoot)) drew++; o(doc, A, pi); }; try { await wsDocBlob(threadCenterDoc(threads.get('t1'), notices.get('n39')), 'P'); await wsDocBlob(momentDoc(notices.get('n30')), 'L'); } finally { displayFoot = o; } return drew; });
   assert.strictEqual(foot, 0, 'no display sheet draws a footer');
   // the sheet is used almost to its edge, inside what the printer can reach

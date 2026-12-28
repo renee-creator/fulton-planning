@@ -3986,7 +3986,7 @@ function wsRoom(){const s=[{id:"cp",k:"Q",x:0,top:67,row:"Classroom plan",role:"
     [[-4.75,37.5],[4.75,37.5],[-4.75,24],[4.75,24]].forEach(([dx,top],i)=>s.push({id:"e"+(j+1)+(i+1),k:"U",x:x+dx,top,row:"Evidence "+(j+1)+", "+(i+1),role:"ev",g:j}))});return s}
 function wsPlaces(){const H=[["O2","Hallway, office door",wsDoor(1)],["O3","Hallway, office door to adult bathroom",wsSection(5,1)],["O4","Hallway, adult bathroom door",wsDoor(1)],["O5","Hallway, adult bathroom to mop sink",wsSection(2,0)],["O6","Hallway, mop sink door",wsDoor(1)],["O7","Hallway, mop sink to toilet half door",wsSection(1,0)],["O8","Hallway, toilet half door",wsDoor(0)],["O9","Hallway, classroom door, office side",wsDoor(0)],
     ["K1","Hallway, entry to kitchen door",wsSection(3,1)],["K2","Hallway, kitchen door",wsDoor(0)],["K3","Hallway, kitchen door to toilet door",wsSection(5,1)],["K4","Hallway, toilet door, kitchen side",wsDoor(1)],["K5","Hallway, toilet door to first classroom door",wsSection(5,1)],["K6","Hallway, first classroom door",wsDoor(0)],["K7","Hallway, second classroom door",wsDoor(0)],["K8","Hallway, second to third classroom door",wsSection(5,1)],["K9","Hallway, third classroom door",wsDoor(0)],["K10","Hallway, third classroom door to the exit",wsSection(5,1)],
-    ];
+    ].filter(h=>!h[2].some(x=>/^Door/.test(x.row))); // the doors stay bare for now, so they are not offered (December 27, 2026)
   // what each spot is for, from the hallway plan, so the hall reads as the school's story and each spot starts from the
   // source that suits it (December 21, 2026). Farm to School moved to the piazza, where its prints come from Kitchen.
   const JOB={O1:["One project told in four parts, the first thing seen from the piazza.","project"],O3:["A school-wide project.","project"],O5:["Open, for a thread or studio documentation.","thread"],O7:["Open, for a thread or studio documentation.","thread"],
@@ -4260,6 +4260,14 @@ async function wsJobs(place,c){const jobs=[],add=(s,blob,x)=>{if(blob)jobs.push(
 // the set on letter paper, with no footer or mark on a sheet (December 27, 2026). An 11 by 17 sheet prints as its two halves to
 // tape together, since the school's printer takes letter paper. The whole 11 by 17 sheets can also print for a print shop.
 // A plan on a clipboard keeps every page.
+/* A file any printer takes (December 27, 2026). A set is sheets laid inside sheets, with the school's typefaces, and Adobe
+   started such a job without printing it. Each page is drawn as one picture at print quality, so the printer gets one plain
+   image a page. If a page cannot be drawn, the file is saved as it was. */
+async function flatPdf(bytes,title){try{const lib=await pdfLib(),L=await TREE_KIT.pdfLib(),src=await lib.getDocument({data:new Uint8Array(bytes)}).promise,out=await L.PDFDocument.create();
+    for(let i=1;i<=src.numPages;i++){progress(`Getting page ${i} of ${src.numPages} ready to print`);const pg=await src.getPage(i),v1=pg.getViewport({scale:1}),sc=Math.min(300/72,Math.sqrt(12e6/(v1.width*v1.height))),v=pg.getViewport({scale:sc});
+      const cv=document.createElement("canvas");cv.width=Math.round(v.width);cv.height=Math.round(v.height);const g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:g,viewport:v}).promise;
+      const jpg=await new Promise(r=>cv.toBlob(r,"image/jpeg",.92)),im=await out.embedJpg(await jpg.arrayBuffer());out.addPage([v1.width,v1.height]).drawImage(im,{x:0,y:0,width:v1.width,height:v1.height});cv.width=cv.height=0}
+    src.destroy();out.setTitle(title);out.setCreator("Fulton Community School");out.setProducer("TREE");return await out.save({useObjectStreams:false})}catch(e){console.warn(e);return bytes}}
 async function wsPrint(big){const place=wsPlaces().find(p=>p.id===wsPlaceId);if(!place||wsBusy)return;const c=wsCfg(place.id);if(!VIEW_AS){wsPin(place,c,wsFillAt(place,c));wsSave(place.id)}wsBusy=big?"big":"letter";renderWallsec();
   try{progress("Making the sheets");const jobs=(await wsJobs(place,c)).filter(j=>!big||j.k==="P"||j.k==="Q");
     if(!jobs.length){toast(big?"This spot has no 11 by 17 sheets to print yet.":"This spot has nothing to print yet.");return}
@@ -4272,7 +4280,7 @@ async function wsPrint(big){const place=wsPlaces().find(p=>p.id===wsPlaceId);if(
             const a=up?(i?{x:0,y:hh-.5}:{x:0,y:.5}):(i?{x:.5,y:0}:{x:hw-.5,y:0}),b=up?{x:hw,y:a.y}:{x:a.x,y:hh};sh.drawLine({start:a,end:b,thickness:.6,color:L.rgb(.6,.62,.61),dashArray:[4,4]})})}
         else{const sh=out.addPage([W,H]);sh.drawPage(pg,{x:ox,y:oy,xScale:s,yScale:s})}}}
     const name=`Wall section ${place.name} ${big?"11 by 17 sheets":"on letter paper"}`;out.setTitle(name);out.setCreator("Fulton Community School");out.setProducer("TREE");
-    await saveFile(new Blob([await out.save({useObjectStreams:false})],{type:"application/pdf"}),safeFile(name)+".pdf")}
+    await saveFile(new Blob([await flatPdf(await out.save({useObjectStreams:false}),name)],{type:"application/pdf"}),safeFile(name)+".pdf")}
   finally{wsBusy="";if(view==="wallsec")renderWallsec()}}
 function renderWallsec(){const m=$("#main");if(!m)return;
   // the page is never drawn again while someone is writing in one of its boxes
@@ -6442,7 +6450,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="512368085a5b";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="46ba4ed9cdc6";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
