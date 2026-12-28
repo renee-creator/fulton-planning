@@ -1392,6 +1392,9 @@ When Wall sections fills a spot, a photo that is already on a wall is offered af
 - Printing a set, or opening Mark what went up, keeps its pieces in place. Start over from TREE's picks brings new ones.
 - The center sheet of a lens, project or thread stays the first choice for its holder. Moments of the month keep each child's own photo for the month, and the children shown least come first.
 - A set marked before its pieces were kept in place takes them from its marks (wsAdopt).
+- The entry wall and the hallway are taken in their order, and a place leaves alone every moment another place shows, printed or not. The photos of one moment count as one. When a source runs out, the holder is left for a person to fill and the page says why. See wsHallOf and wsMoment.
+- Within a section, a child and a class not yet there come first. One child already in the section counts for a whole group photo.
+- A title that is only the start of a longer sentence becomes the whole sentence when it is short, or comes off when the words are printed below. Long titles shrink and are never cut. See wholeTitle.
 - See wsChooser and wsPin.
 
 ## Tour flyer (December 21, 2026)

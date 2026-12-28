@@ -217,5 +217,30 @@ test('photos already on a wall are offered last, and the children vary', async t
   // a set marked before its pieces were kept in place still holds
   const kept = await s.p.evaluate(() => { const c = wsCfg('O3'), p = wsPlaces().find(x => x.id === 'O3'), l = ids('O3'); const F = wsFillAt(p, c); p.slots.forEach(x => F.out[x.id] && wsMark(p, x, F.out[x.id], true)); c.picks = {}; delete c.pins; renderWallsec(); return [l, ids('O3')]; });
   assert.deepStrictEqual(kept[1], kept[0], 'an earlier marked set does not change on the page');
+  const ti = await s.p.evaluate(() => { const L = 'NovaLee helps to collect items from our garden to add into the creations being made in the mud kitchen.', cut = 'NovaLee helps to collect items from our', S = 'I know the boys put a stool on the creek to represent a bridge.';
+    const doc = TREE_KIT.pdf({ unit: 'pt', format: 'letter' }), long = 'The children carried every bucket from the creek to the garden beds and back again before the rain came in the afternoon', h = cLayout(doc, { centered: true, display: true, noFoot: true, sideHead: true, lp: true, pos: 'left', title: long, details: [], photos: [{ key: 'n30', src: '', w: 600, h: 800 }], blocks: [] }, ACC.story).ops.filter(o => o.t === 'text' && o.k === 'bs').map(o => o.txt).join(' ');
+    return [wholeTitle(cut, [L], []), wholeTitle(cut, [L], [L]), wholeTitle('I know the boys put a stool on the creek', [S], []), wholeTitle('Rhythm Sticks', ['Rhythm sticks have become a fixture.'], []), wholeTitle('From bunnies to goats, a morning', ['From bunnies to goats, a morning\nFrom bunnies to goats, a morning of care.'], []), h === long, obsLabel({ noticed: 'They walked to the creek and looked for the place where the water turns around the stones. Then lunch.', photo: {} })]; });
+  assert.deepStrictEqual(ti, ['', '', 'I know the boys put a stool on the creek to represent a bridge', 'Rhythm Sticks', 'From bunnies to goats, a morning', true, 'They walked to the creek and looked for the place where the water turns around the stones.'], 'no title stops in the middle');
+  assert.deepStrictEqual(s.errors, []);
+});
+
+test('two displays never offer the same moment, and children and classes vary', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const ph = await jpg(600, 800), day = 864e5, now = Date.now(), R = ['South', 'North', 'West'];
+  const fx = await start({ more: put => {
+    for (const id of ['t1', 't2']) put(`threads/${id}.json`, { id, name: 'Thread ' + id, question: 'What is here?', classroom: '', createdAt: 1, updatedAt: 1 });
+    for (let i = 0; i < 12; i++) put(`children/k${i}.json`, { id: 'k' + i, first: 'Kid' + i, classroom: R[i % 3], dob: '2022-05-01', status: 'active' });
+    // most moments are South's, and every fourth is a second photo of the moment before it
+    for (let i = 0; i < 44; i++) { const g = i % 4 === 3 ? i - 1 : i, k = (i >> 2) % 2 ? (g * 5) % 12 : (g % 4) * 3; put(`notices/n${i}.json`, { id: 'n' + i, at: now - (50 - g) * day, classroom: R[k % 3], by: 'Ann', threadId: 't1', threadIds: ['t1', 't2'], children: ['k' + k], noticed: `Moment ${g} at the creek, where the water moved over the stones.`, photo: { data: ph, w: 600, h: 800 } }); }
+  } });
+  const b = await chromium.launch(); t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  const r = await s.p.evaluate(async () => { wsPlaceId = 'O3'; goView('wallsec'); await new Promise(r => setTimeout(r, 800));
+    for (const id of ['O3', 'K3']) Object.assign(wsCfg(id), { src: 'thread:t1', from: '2020-01-01', to: '2030-01-01', picks: {} });
+    const ids = id => { const p = wsPlaces().find(x => x.id === id), F = wsFillAt(p, wsCfg(id)); return p.slots.map(x => F.out[x.id]).filter(Boolean).flatMap(i => wsPieceIds(i)); };
+    await null; const a = ids('O3'); await null; const c = ids('K3'); const cnt = (l, f) => l.reduce((n, i) => { const k = f(notices.get(i)); n[k] = (n[k] || 0) + 1; return n; }, {});
+    return { a: a.map(wsMoment), c: c.map(wsMoment), kids: cnt(a, n => n.children[0]), rooms: cnt(a, n => n.classroom) }; });
+  assert.strictEqual(r.a.length, 14); assert.strictEqual(new Set(r.a).size, 14, 'no moment twice in a section'); assert.ok(r.c.length > 8); assert.deepStrictEqual(r.c.filter(m => r.a.includes(m)), [], 'nor in two displays, though neither is printed or marked');
+  assert.ok(Math.max(...Object.values(r.kids)) <= 2, JSON.stringify(r.kids)); assert.strictEqual(Object.keys(r.rooms).length, 3); assert.ok(Math.max(...Object.values(r.rooms)) - Math.min(...Object.values(r.rooms)) <= 3, JSON.stringify(r.rooms));
   assert.deepStrictEqual(s.errors, []);
 });

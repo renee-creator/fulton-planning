@@ -3566,7 +3566,7 @@ let wsKidOpen="";
 function wsKidRecord(id){const names=new Map(wsPlaces().map(p=>[p.id,p.name])),c=children.get(id),first=c?c.first:"This child",list=Object.entries(wsShown()).filter(([k,x])=>(x.kids||[]).includes(id)).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
   if(!list.length)return `<div class="cnt" style="padding:4px 0 12px">${esc(first)} has not been in a marked piece yet this school year.</div>`;
   return `<div style="display:grid;gap:8px;padding:6px 0 14px">${list.map(([k,x])=>{const on=!(x.off||[]).includes(id),ns=(x.ids||wsPieceIds(x)).map(i=>notices.get(i)).filter(n=>n&&n.photo),n=ns.find(y=>(y.children||[]).includes(id))||ns[0],src=n?photoThumb(n):"";
-    return `<label style="display:grid;grid-template-columns:22px 64px 1fr;gap:10px;align-items:center;cursor:pointer;font-size:14px"><input type="checkbox" data-wsup="${esc(k)}" data-kid="${esc(id)}" ${on?"checked":""} style="width:20px;height:20px;margin:0">${src?`<img src="${esc(src)}" alt="" loading="lazy" style="width:64px;height:52px;object-fit:cover;border-radius:6px;display:block;${on?"":"opacity:.4"}">`:`<span></span>`}<span style="min-width:0"><span style="display:block">${esc(x.key.startsWith("kid:")?"Moment of the month":x.label||"A display piece")}</span><span class="cnt">${esc(names.get(x.place)||"Display")} · ${shortDate(x.at)}${on?"":" · Not displayed"}</span></span></label>`}).join("")}</div>`}
+    return `<label style="display:grid;grid-template-columns:22px 64px 1fr;gap:10px;align-items:center;cursor:pointer;font-size:14px"><input type="checkbox" data-wsup="${esc(k)}" data-kid="${esc(id)}" ${on?"checked":""} style="width:20px;height:20px;margin:0">${src?`<img src="${esc(src)}" alt="" loading="lazy" style="width:64px;height:52px;object-fit:cover;border-radius:6px;display:block;${on?"":"opacity:.4"}">`:`<span></span>`}<span style="min-width:0"><span style="display:block">${esc(x.key.startsWith("kid:")?"Moment of the month":x.key.startsWith("n:")&&notices.get(x.key.slice(2))&&obsLabel(notices.get(x.key.slice(2)))||x.label||"A display piece")}</span><span class="cnt">${esc(names.get(x.place)||"Display")} · ${shortDate(x.at)}${on?"":" · Not displayed"}</span></span></label>`}).join("")}</div>`}
 function wsShownCard(){const n=wsShownCounts(),kids=kidsAt(),rooms=[...new Set(kids.map(c=>c.classroom||""))].sort(),top=Math.max(4,...kids.map(c=>n[c.id]||0)),none=kids.filter(c=>!n[c.id]).length;
   return `<section class="card"><div class="secthead"><h3 style="font-size:17px">Children on display this school year</h3><span class="cnt">${none?`${none} of ${kids.length} not shown yet`:"Every child has been shown"}</span></div>
     <div class="cnt" style="margin-top:4px">Counts the pieces marked as up. Tap a name to see each piece and take off any that did not go up. Class sheets and plans are left out, since they are the whole class.</div>
@@ -3576,17 +3576,32 @@ function wsShownCard(){const n=wsShownCounts(),kids=kidsAt(),rooms=[...new Set(k
    for another place whose set is not marked yet, is offered after the others. Among the rest, the piece whose children have been
    on display least comes first, counting the pieces already chosen for this section. Nothing is taken away, so a photo can
    still be chosen again by hand. */
-function wsChooser(c){const used=new Set(),year=wsShownCounts(),here={},items=Object.values(wsShown());
-  for(const x of items)if(!(x.kids||[]).length||x.kids.some(k=>!(x.off||[]).includes(k)))for(const i of x.ids||wsPieceIds(x))used.add(i);
+// the photos of one moment share a key, the ones kept as a group and older ones that share their words and their day
+function wsMoment(id){const n=notices.get(id);if(!n)return id;if(n.group)return "g"+n.group;const w=String(n.noticed||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();return w.length>24?"w"+wsHash(w)+"|"+new Date(n.at||0).toDateString()+(n.classroom||""):id}
+/* What hangs, or is set to hang, in the other places. The entry wall and the hallway are taken in their order, each place
+   leaving alone what the ones before it show, so two places never offer the same moment (December 27, 2026). It is worked out
+   once for each drawing of the page. */
+let wsHall=null;
+function wsHallOf(id){if(!wsHall){wsHall=new Map();Promise.resolve().then(()=>{wsHall=null})}if(wsHall.has(id))return wsHall.get(id);wsHall.set(id,[]);
+  const p=wsPlaces().find(x=>x.id===id),c=wsDocs.get(id);let l=[];if(p&&c&&(p.type==="wall"?c.src:p.type==="entry"&&c.month)){if(!c.picks)c.picks={};const F=wsFillAt(p,c);l=p.slots.map(s=>wsPieceAt(p,c,s,F)).filter(Boolean).map(it=>({ids:wsPieceIds(it),kids:wsPieceKids(it)}))}
+  wsHall.set(id,l);return l}
+function wsChooser(c){const used=new Set(),now=new Set(),year=wsShownCounts(),here={},rooms={},taken=new Set(),items=Object.values(wsShown());let self="";for(const [id,d] of wsDocs)if(d===c)self=id;
+  for(const x of items)if(!(x.kids||[]).length||x.kids.some(k=>!(x.off||[]).includes(k)))for(const i of x.ids||wsPieceIds(x))used.add(wsMoment(i));
   for(const [id,d] of wsDocs){if(d===c||!d.picks)continue;const ks=Object.entries(d.picks).filter(([,k])=>k&&k!=="empty"),up=new Set(items.filter(x=>x.place===id).map(x=>x.key.replace(/^kid:/,"")));
-    if(ks.some(([,k])=>up.has(k)))continue;for(const [sl,k] of ks){const pin=(d.pins||{})[sl];for(const i of pin&&pin.key===k?pin.ids||[]:/^(n|s|w):/.test(k)?wsPieceIds({key:k}):[])used.add(i)}}
-  const memo=new Map(),of=it=>{const k=it.key+"|"+(it.moment||"");if(!memo.has(k))memo.set(k,{ids:wsPieceIds(it),kids:wsPieceKids(it)});return memo.get(k)};
-  const was=it=>of(it).ids.some(i=>used.has(i)),score=it=>{const ks=of(it).kids;return ks.length?ks.reduce((n,k)=>n+(year[k]||0)+2*(here[k]||0),0)/ks.length:1};
-  return {was,add:it=>{if(it)for(const k of of(it).kids)here[k]=(here[k]||0)+1},
+    if(ks.some(([,k])=>up.has(k)))continue;for(const [sl,k] of ks){const pin=(d.pins||{})[sl];for(const i of pin&&pin.key===k?pin.ids||[]:/^(n|s|w):/.test(k)?wsPieceIds({key:k}):[])now.add(wsMoment(i))}}
+  // the places before this one, as they stand, and the children they show
+  for(const p of wsPlaces()){if(p.id===self)break;if(p.type==="room")continue;const up=items.some(x=>x.place===p.id);for(const x of wsHallOf(p.id)){x.ids.forEach(i=>now.add(wsMoment(i)));if(!up)x.kids.forEach(k=>{year[k]=(year[k]||0)+1})}}
+  const memo=new Map(),of=it=>{const k=it.key+"|"+(it.moment||"");if(!memo.has(k)){const ids=wsPieceIds(it);memo.set(k,{ids,ms:ids.map(wsMoment),kids:wsPieceKids(it),room:ids.length?(notices.get(ids[0])||{}).classroom||"":""})}return memo.get(k)};
+  const other=it=>of(it).ms.some(i=>now.has(i)),was=it=>other(it)||of(it).ms.some(i=>used.has(i)),again=it=>of(it).ms.some(i=>taken.has(i));
+  // the children on display least, then a child and a class not yet in this section. One child already here counts for the
+  // whole photo, so a group photo does not hide a repeat
+  const score=it=>{const o=of(it),ks=o.kids,r=o.room&&rooms[o.room]?rooms[o.room]-Math.min(...CLASSROOMS.map(x=>rooms[x]||0)):0;return (ks.length?ks.reduce((n,k)=>n+(year[k]||0)+(here[k]||0),0)/ks.length+2*Math.max(...ks.map(k=>here[k]||0)):1)+.7*r};
+  return {was,other,add:it=>{if(!it)return;const o=of(it);o.ms.forEach(m=>taken.add(m));o.kids.forEach(k=>{here[k]=(here[k]||0)+1});if(o.room)rooms[o.room]=(rooms[o.room]||0)+1},
     // the best of a list, the earlier one when two are even. A photo that suits the holder's shape fills more of its sheet, so
-    // among pieces close in turn it goes first
-    best:(l,up)=>{let b=null,bs=null;for(const it of l){let off=0;if(up!=null){const n=notices.get(of(it).ids[0]),r=n&&n.photo&&n.photo.w?n.photo.h/n.photo.w:0;if(r&&(up?r<.95:r>1.05))off=.6}const v=[was(it)?1:0,score(it)+off];if(!b||v[0]<bs[0]||(v[0]===bs[0]&&v[1]<bs[1]-1e-9)){b=it;bs=v}}return b},
-    sort:l=>l.map((it,i)=>[it,was(it)?1:0,score(it),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]||a[3]-b[3]).map(x=>x[0])}}
+    // among pieces close in turn it goes first. A moment in another place now, or already in this section, is left for a
+    // person to choose, unless any is asked for
+    best:(l,up,any)=>{let b=null,bs=null;for(const it of l){if(!any&&(other(it)||again(it)))continue;let off=0;if(up!=null){const n=notices.get(of(it).ids[0]),r=n&&n.photo&&n.photo.w?n.photo.h/n.photo.w:0;if(r&&(up?r<.95:r>1.05))off=.6}const v=[was(it)?1:0,score(it)+off];if(!b||v[0]<bs[0]||(v[0]===bs[0]&&v[1]<bs[1]-1e-9)){b=it;bs=v}}return b},
+    sort:l=>l.map((it,i)=>[it,was(it)||again(it)?1:0,score(it),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]||a[3]-b[3]).map(x=>x[0]),again}}
 // a set that is printed or marked keeps its pieces, so what is on the page stays what is on the wall
 function wsPin(place,c,F){if(!c.pins)c.pins={};for(const s of place.slots){if(place.type==="entry"&&s.role!=="kid")continue;const it=wsPieceAt(place,c,s,F);if(!it)continue;
     const key=it.key.replace(/^kid:/,"");c.picks[s.id]=key;c.pins[s.id]={key,ids:wsPieceIds(it),ym:it.ym||""};if(it.center)c.center=it.moment}}
@@ -3598,7 +3613,17 @@ function wsSources(){const o=[];threadLiveList().slice().sort((a,b)=>String(a.na
   LENSES.filter(l=>l&&has(l.name)).forEach(l=>["All",...CLASSROOMS].forEach(r=>{if(r==="All"||wsLensRun(l.id,()=>!!lensScan(r)))o.push(["lens:"+l.id+"|"+r,"Lens, "+l.name+(r==="All"?", all classes":", "+r+" class")])}));
   [...projects.values()].filter(x=>x&&!x.deleted&&x.wall&&(x.wall.sheets||[]).some(s=>s.include)).forEach(x=>o.push(["project:"+x.id,"Project Wall, "+(x.name||"untitled")]));
   o.push(["slides:all","Slides"]);return o}
-function wsObsItem(n,more){return Object.assign({key:"n:"+n.id,at:n.at||0,photo:!!(n.photo&&n.photo.w),childOk:!!(n.photo&&n.photo.w)&&!isSample(n),thumb:n.photo?photoThumb(n):"",label:firstLine(momentTitle(n)||n.noticed||"Observation",60)},more||{})}
+/* A display never carries a title cut in the middle of a sentence (December 27, 2026). A title that is only the start of a
+   longer sentence, and is not a heading of its own, gives way to the whole sentence when that is short, or comes off when the
+   sheet already prints the sentence below. */
+function wholeTitle(title,texts,below){const nz=v=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(),k=nz(title);if(k.length<24)return title;
+  const all=texts.map(x=>String(x||"")),line=all.some(x=>x.split("\n").some(l=>nz(l)===k));if(line)return title;
+  for(const x of all)for(const sn of x.split("\n").flatMap(l=>l.match(/[^.!?]+(?:[.!?]+["'”’)]*|$)/g)||[])){const z=nz(sn);if(z.startsWith(k)&&z.length>k.length){if((below||[]).some(b=>nz(b).includes(z)))return "";return sn.trim().length<=90?sn.trim().replace(/[.]$/,""):""}}
+  return title}
+const wholeDoc=d=>{if(!d||!has(d.title))return d;const below=(d.blocks||[]).flatMap(b=>[b.text,b.words,...(b.lines||[])]).filter(has),t=wholeTitle(d.title,[...(d.photos||[]).map(p=>(notices.get(p.key)||{}).noticed),...below],below);return t===d.title?d:Object.assign({},d,{title:t})};
+// what a piece is called on the page, its own heading or its first whole sentence
+const obsLabel=n=>momentHeading(n)||firstLine(n&&n.noticed,60)||"";
+function wsObsItem(n,more){return Object.assign({key:"n:"+n.id,at:n.at||0,photo:!!(n.photo&&n.photo.w),childOk:!!(n.photo&&n.photo.w)&&!isSample(n),thumb:n.photo?photoThumb(n):"",label:obsLabel(n)||"Observation"},more||{})}
 function wsPool(src,from,to,c){if(!src)return [];const i=String(src).indexOf(":"),t=String(src).slice(0,i),id=String(src).slice(i+1);
   const a=from?parseIso(from).getTime():0,b=to?parseIso(addDays(to,1)).getTime():Infinity,inR=x=>(x||0)>=a&&(x||0)<b;
   if(t==="thread"){const th=threads.get(id),seen=new Set(),cm=th?wsThreadCenter(th,Object.assign({},c,{from,to,self:c})):null,cd=th?threadCenterDoc(th,cm):null;
@@ -3654,8 +3679,8 @@ function wsFillEntry(place,c){const ym=c.month||motmDefault();const kids=kidsAt(
   // a face first, the classes taken in turn, and a different run of children each month
   const face=r=>motmFace(motmDoc(r.p.ym).faces[r.p.n.id])===1?0:1,rooms=[...new Set(kids.map(r=>r.c.classroom||""))].sort(),ch=wsChooser(c),as=r=>({key:"kid:"+r.c.id,ids:[r.p.n.id]});let ri=0;
   for(const s of slots){if(s.id in out)continue;let pick=null;for(let k=0;k<rooms.length&&!pick;k++){const room=rooms[(ri+k)%rooms.length];
-      const l=kids.filter(r=>!used.has(r.c.id)&&(r.c.classroom||"")===room).sort((x,y)=>face(x)-face(y)||wsHash(x.c.id+ym)-wsHash(y.c.id+ym)).map(r=>Object.assign(as(r),{r})),b=ch.best(l);pick=b?b.r:null}
-    ri++;out[s.id]=pick;if(pick)used.add(pick.c.id)}
+      const l=kids.filter(r=>!used.has(r.c.id)&&(r.c.classroom||"")===room).sort((x,y)=>face(x)-face(y)||wsHash(x.c.id+ym)-wsHash(y.c.id+ym)).map(r=>Object.assign(as(r),{r})),b=ch.best(l,null,true);pick=b?b.r:null}
+    ri++;out[s.id]=pick;if(pick){used.add(pick.c.id);ch.add(as(pick))}}
   return {ym,kids,out,used,ch,as}}
 function wsRoomWeeks(room){return [...new Set([...plans.values()].filter(p=>p&&!p.blank&&!p.deleted&&p.weekOf&&p.classroom===room&&PLAN_TYPES.includes(p.type)).map(p=>p.weekOf))].sort().reverse()}
 // a plan's own observations first, the ones it grew from and the ones made in its week and group, then the rest of the
@@ -3675,7 +3700,7 @@ function wsFillRoom(place,c){const weeks=wsRoomWeeks(place.room),week=weeks.incl
   const usedN=new Set(),pools={};for(const s of bs)pools[s.g]=out[s.id]?wsPlanObs(out[s.id],place.room,week):[];
   for(const s of evs){const p=c.picks[s.id],it=p&&p!=="empty"&&pools[s.g].find(i=>i.key===p);if(p==="empty")out[s.id]=null;else if(it&&!usedN.has(p)){out[s.id]=it;usedN.add(p)}}
   const ch=wsChooser(c);for(const s of evs)if(out[s.id])ch.add(out[s.id]);
-  for(const s of evs){if(s.id in out)continue;const l=pools[s.g].filter(i=>i.linked&&!usedN.has(i.key)),it=ch.best(l.filter(i=>i.photo),true)||ch.best(l);out[s.id]=it;if(it){usedN.add(it.key);ch.add(it)}}
+  for(const s of evs){if(s.id in out)continue;const l=pools[s.g].filter(i=>i.linked&&!usedN.has(i.key)),it=ch.best(l.filter(i=>i.photo),true,true)||ch.best(l,null,true);out[s.id]=it;if(it){usedN.add(it.key);ch.add(it)}}
   return {weeks,week,others,out,pools,usedN,usedP,ch}}
 // the sheet for a holder, from the print the source already has, turned upright or sideways to suit the holder
 async function wsItemDoc(it,slot){const k=it.key;let d=null;
@@ -3692,7 +3717,7 @@ async function wsItemDoc(it,slot){const k=it.key;let d=null;
   else if(k.startsWith("tc:")){const th=threads.get(k.slice(3));d=threadCenterDoc(th,it.moment?notices.get(it.moment):null)}
   else if(k.startsWith("w:")){const j=k.indexOf(":",2);d=wallDocs(projects.get(k.slice(j+1))||{})[+k.slice(2,j)]}
   else if(k.startsWith("s:")){const s=slides.get(k.slice(2));d=s?slideDoc(s):null}
-  if(!d)return null;const land=slot.k==="L"||slot.k==="Q",ph=(d.photos||[]).length;
+  if(!d)return null;d=wholeDoc(d);const land=slot.k==="L"||slot.k==="Q",ph=(d.photos||[]).length;
   return Object.assign({},d,land&&slot.k==="L"?{tsize:"l"}:{},land&&ph?{sideHead:true}:{},{sq:false,flow:false,onePage:true,land:false,lp:land,pos:land?(ph?(d.pos==="right"?"right":"left"):"top"):(d.pos==="left"||d.pos==="right"||!d.pos?"top":d.pos)})}
 async function wsCapture(fn){const real=window.saveFile;let got=null;window.saveFile=async b=>{got=b};try{await fn()}finally{window.saveFile=real}return got}
 async function wsDocBlob(d,k){if(!d)return null;d=Object.assign({},d,{noFoot:true});if(k==="P"||k==="Q")return wsCapture(()=>wallPoster([d],"sheet"));if((d.photos||[]).length)await loadPhotos([d],true);return (await makePdf([d],"",'quiet'))||null}
@@ -3737,8 +3762,8 @@ function renderWallsec(){const m=$("#main");if(!m)return;
   const fld=(label,inner)=>`<label class="fld-label" style="display:grid;gap:4px;min-width:0">${esc(label)}${inner}</label>`;
   // a piece with a child who has not been on display this year says so, so it is easy to choose
   const fresh=key=>{const ks=wsPieceKids({key:children.has(key)?"kid:"+key:key}).filter(k=>!shownN[k]);return ks.length?`<span class="cnt" style="display:block;color:#2b5b42;font-weight:600">Not shown yet, ${esc(ks.slice(0,3).map(k=>children.get(k).first).join(", "))}${ks.length>3?` and ${ks.length-3} more`:""}</span>`:""};
-  const again=(key,ids)=>F&&F.ch&&F.ch.was({key:children.has(key)?"kid:"+key:key,ids})?`<span class="cnt" style="display:block">Already on a wall</span>`:"";
-  const pickBtn=(key,thumb,label,sub,ids)=>`<button class="linkbtn" data-wspick="${esc(key)}" style="padding:0;text-align:left;display:grid;gap:4px;align-content:start">${thumb?`<img src="${esc(thumb)}" alt="" loading="lazy" style="width:100%;aspect-ratio:5/4;object-fit:cover;border-radius:8px;display:block">`:`<span style="display:block;aspect-ratio:5/4;border:1px solid var(--line,#cfd3d1);border-radius:8px;padding:6px;font-size:12px;overflow:hidden;color:var(--ink)">${esc(label)}</span>`}<span class="cnt">${esc(thumb?label:"")}${sub?`${thumb?" · ":""}${esc(sub)}`:""}${again(key,ids)||fresh(key)}</span></button>`;
+  const again=(key,ids)=>F&&F.ch&&F.ch.was({key:children.has(key)?"kid:"+key:key,ids})?`<span class="cnt" style="display:block">${F.ch.other({key:children.has(key)?"kid:"+key:key,ids})?"On another display now":"Already on a wall"}</span>`:F&&F.ch&&F.ch.again({key:children.has(key)?"kid:"+key:key,ids})?`<span class="cnt" style="display:block">The same moment is in this section</span>`:"";
+  const pickBtn=(key,thumb,label,sub,ids)=>`<button class="linkbtn" data-wspick="${esc(key)}" style="padding:0;text-align:left;display:grid;gap:4px;align-content:start">${thumb?`<img src="${esc(thumb)}" alt="" loading="lazy" style="width:100%;aspect-ratio:5/4;object-fit:cover;border-radius:8px;display:block">`:`<span style="display:block;aspect-ratio:5/4;border:1px solid var(--line,#cfd3d1);border-radius:8px;padding:6px;font-size:${label.length>150?9:label.length>90?10.5:12}px;line-height:1.25;overflow:hidden;color:var(--ink);aspect-ratio:auto;min-height:92px">${esc(label)}</span>`}<span class="cnt">${esc(thumb?label:"")}${sub?`${thumb?" · ":""}${esc(sub)}`:""}${again(key,ids)||fresh(key)}</span></button>`;
   const grid=h=>`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:8px">${h}</div>`;
   const acts=`<div class="actions" style="margin-top:10px"><button class="btn small ghost" data-wspick="empty">Leave empty</button>${open&&c.picks[open.id]?`<button class="btn small ghost" data-wspick="">Back to TREE's pick</button>`:""}</div>`;
   if(place.type==="wall"){const srcs=wsSources();if(!c.src||!srcs.some(s=>s[0]===c.src))c.src=((place.prefer==="lens"&&srcs.find(s=>s[0]==="lens:"+wsYearLens()+"|All"))||srcs.find(s=>s[0].startsWith(place.prefer+":"))||srcs[0])[0];if(!c.to)c.to=iso(new Date());if(!c.from)c.from=addDays(c.to,-56);
@@ -3747,9 +3772,10 @@ function renderWallsec(){const m=$("#main");if(!m)return;
       +fld("From",`<input type="date" data-ws="from" value="${esc(c.from)}">`)+fld("To",`<input type="date" data-ws="to" value="${esc(c.to)}">`);
     const work=place.slots.filter(s=>!s.child&&F.out[s.id]&&F.out[s.id].photo&&!F.out[s.id].childOk&&!F.out[s.id].lens).length;if(work)notes.push(`${work===1?"One photo in the adult rows shows":`${work} photos in the adult rows show`} written work.`);
     if(place.slots.some(s=>s.child))notes.push("Child height holders take photos only.");
+    {const bare=place.slots.some(s=>!F.out[s.id]&&c.picks[s.id]!=="empty"),held=F.pool.filter(i=>!F.used.has(i.key)&&(F.ch.other(i)||F.ch.again(i))).length;if(bare&&held)notes.push(`${held===1?"One more moment":held+" more moments"} from this source ${held===1?"is":"are"} already in a display, so the holder${place.slots.filter(s=>!F.out[s.id]).length===1?" is":"s are"} left for you. Add a second source or widen the dates.`)}
     const cen=open&&F.out[open.id]&&F.out[open.id].center?F.out[open.id]:null;
     if(cen){const th=threads.get(cen.key.slice(3)),ms=F.ch.sort(wsThreadMoments(th,c.from,c.to).filter(n=>n.id!==cen.moment).map(n=>({key:"n:"+n.id,n}))).slice(0,24).map(x=>x.n);
-      tray=`<div class="cnt" style="margin-top:8px">The centerpiece carries the thread's name, the question we are following, one moment and Where it is now. Choose the moment it shows.</div>`+(ms.length?grid(ms.map(n=>pickBtn("tcm:"+n.id,photoThumb(n),firstLine(momentTitle(n)||n.noticed||"",60),shortDate(n.at),[n.id])).join("")):"")+acts}
+      tray=`<div class="cnt" style="margin-top:8px">The centerpiece carries the thread's name, the question we are following, one moment and Where it is now. Choose the moment it shows.</div>`+(ms.length?grid(ms.map(n=>pickBtn("tcm:"+n.id,photoThumb(n),obsLabel(n),shortDate(n.at),[n.id])).join("")):"")+acts}
     else if(open){const list=F.ch.sort(F.pool.filter(i=>!F.used.has(i.key)&&(!open.child||i.childOk)&&(!i.lens||open.k==="P")&&(!i.open||open.lead))).slice(0,36);
       tray=(list.length?grid(list.map(i=>pickBtn(i.key,i.thumb,i.label,i.at>1e9?shortDate(i.at):"",i.ids)).join("")):`<div class="cnt" style="margin-top:8px">Nothing else from ${c.src2?"these sources":"this source"} fits this holder${open.child?", since child height holders take photos of children only":""}. Widen the dates or add a second source.</div>`)+acts}}
   else if(place.type==="entry"){const t=new Date(),months=[];for(let i=0;i<13;i++)months.push(motmYm(new Date(t.getFullYear(),t.getMonth()-i,1)));if(!c.month)c.month=motmDefault();if(!LENSES.some(l=>l.id===c.lens))c.lens=wsYearLens();
@@ -3783,7 +3809,7 @@ function renderWallsec(){const m=$("#main");if(!m)return;
   const can=Object.keys(marks).length,up=Object.values(marks).filter(Boolean).length;
   const tile=s=>{const [w,h]=WS_SZ[s.k],t=tiles[s.id],on=!wsMarking&&wsOpen===s.id,mk=marks[s.id];
     return `<button data-wsslot="${esc(s.id)}" aria-pressed="${wsMarking?!!mk:on}" ${wsMarking&&mk==null?"disabled":""} aria-label="${esc(s.row+", "+WS_KIND[s.k]+(t?", "+t.label:", empty")+(mk?", marked as up":""))}" title="${esc(s.row+(t?", "+t.label:", empty"))}" style="position:absolute;left:${((s.x-w/2-x0)/W*100).toFixed(2)}%;top:${((y1-s.top)/H*100).toFixed(2)}%;width:${(w/W*100).toFixed(2)}%;height:${(h/H*100).toFixed(2)}%;padding:0;overflow:hidden;background:#fff;border-radius:4px;cursor:pointer;border:${on?"3px solid var(--accent,#8c4632)":t?"1px solid #9aa09d":"1px dashed #b9bfbc"};${s.k==="C"?"border-top:6px solid #a9805c;":""}">
-      ${t&&t.thumb?`<img src="${esc(t.thumb)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`:`<span style="display:block;padding:4px;font-size:11px;line-height:1.25;color:${t?"var(--ink)":"#8a908d"};overflow:hidden">${esc(t?t.label:"Empty")}</span>`}${mk!=null&&(mk||wsMarking)?`<span aria-hidden="true" style="position:absolute;right:4px;bottom:4px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;line-height:1;border:2px solid #2b5b42;background:${mk?"#2b5b42":"#fff"};color:#fff">${mk?"✓":""}</span>`:""}</button>`};
+      ${t&&t.thumb?`<img src="${esc(t.thumb)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`:`<span style="display:block;padding:4px;font-size:${t&&t.label.length>170?8:t&&t.label.length>100?9.5:11}px;line-height:1.25;color:${t?"var(--ink)":"#8a908d"};overflow:hidden">${esc(t?t.label:"Empty")}</span>`}${mk!=null&&(mk||wsMarking)?`<span aria-hidden="true" style="position:absolute;right:4px;bottom:4px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;line-height:1;border:2px solid #2b5b42;background:${mk?"#2b5b42":"#fff"};color:#fff">${mk?"✓":""}</span>`:""}</button>`};
   const main=open?wsMain(place,c,open,F):null,mainAt=main?main.key+"@"+main.moment:"";
   m.innerHTML=`<div class="head"><span class="eyebrow">Documentation</span><h2 style="margin-top:4px">Wall sections</h2>
     <div class="sub">Fill a wall spot with what is already in TREE, exchange any holder, and print the set.</div></div>
@@ -15483,7 +15509,7 @@ function wallSheetDoc(x,sh,part,used){
 }
 // the months a wall covers, from the first photo on it to the last, so the opening and closing sheets match the sheets between
 function wallSpan(x){const ats=((x.wall&&x.wall.sheets)||[]).filter(s=>s.include).flatMap(sh=>wallPhotos(sh).map(id=>(notices.get(id)||{}).at));return monthSpan(ats)||weeksSpan(projWeeks(x))||""}
-function wallDocs(x){const seen=new Set([String(x.name||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()].filter(Boolean));const ss=((x.wall&&x.wall.sheets)||[]).filter(s=>s.include).flatMap(sh=>wallSheetDoc(x,sh,true,seen));if(!ss.length)return ss;const op=wallOpeningDoc(x);return (op?[op,...ss]:ss).map(d=>Object.assign(d,{noFoot:true}))}
+function wallDocs(x){const seen=new Set([String(x.name||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()].filter(Boolean));const ss=((x.wall&&x.wall.sheets)||[]).filter(s=>s.include).flatMap(sh=>wallSheetDoc(x,sh,true,seen));if(!ss.length)return ss;const op=wallOpeningDoc(x);return (op?[op,...ss]:ss).map(d=>wholeDoc(Object.assign(d,{noFoot:true})))}
 // a wall can hang sideways, every sheet the same way so the run lines up
 function wallLand(x){return !!(x&&x.wall&&x.wall.page==="land")}
 // the sheet that opens a wall, when the team chooses it. It carries the project's name, the experience it grew from, what
@@ -16096,7 +16122,7 @@ function cHead(doc,md,A,PWd,ops,y0){
   if(md.brand!==undefined?md.brand:PRINT.schoolDocs){ops.push({t:"text",x,y:y+8,k:"fs",s:9.5,c:deep(A.c),txt:"Fulton Community School"});y+=24}else y+=4;
   if(md.over){ops.push({t:"text",x,y:y+9,k:"fs",s:11,c:deep(A.c),txt:ct(doc,md.over)});y+=22}
   // a sign's title is sign size, 72 points down to no less than 48
-  let ts=md.sign?72:md.bigType?80:md.card?30:36,tl;for(;;){tl=cwrap(doc,"bs",ts,md.title||"",W);if(tl.length<=2||ts<=(md.sign?48:22))break;ts-=2}tl=tl.slice(0,md.sign?3:2);
+  let ts=md.sign?72:md.bigType?80:md.card?30:36,tl;for(;;){tl=cwrap(doc,"bs",ts,md.title||"",W);if(tl.length<=2||ts<=(md.sign?48:22))break;ts-=2}if(CM<54)while(tl.length>3&&ts>15){ts-=1;tl=cwrap(doc,"bs",ts,md.title||"",W)}else tl=tl.slice(0,md.sign?3:2);
   tl.forEach((l,i)=>ops.push({t:"text",x,y:y+ts*.82+i*ts*1.08,k:"bs",s:ts,c:D_INK,txt:l}));y+=tl.length*ts*1.08+8;
   // a card's second line names the work or where it comes from, set smaller under the title
   if(md.card&&has(md.sub)){cwrap(doc,"fr",14,md.sub,W).slice(0,2).forEach(l=>{ops.push({t:"text",x,y:y+13,k:"fr",s:14,c:D_MUTED,txt:l});y+=19});y+=4}
@@ -16191,7 +16217,7 @@ function cLayout(doc,md,A){
     // the title, the class and the date, for a column of a given width
     const headFor=ww=>{const head=[];let hh=0;
       if(md.brand!==undefined?md.brand:PRINT.schoolDocs){head.push({k:"fs",s:9.5,c:deep(A.c),txt:"Fulton Community School",dy:8});hh+=24}
-      if(has(md.title)){let ts=34,tl;for(;;){tl=cwrap(doc,"bs",ts,md.title,ww);if(tl.length<=3||ts<=20)break;ts-=2}tl=tl.slice(0,3);tl.forEach((l,i)=>head.push({k:"bs",s:ts,c:D_INK,txt:l,dy:hh+ts*.82+i*ts*1.1}));hh+=tl.length*ts*1.1+8}
+      if(has(md.title)){let ts=34,tl;for(;;){tl=cwrap(doc,"bs",ts,md.title,ww);if(tl.length<=3||ts<=(wall?14:20))break;ts-=wall?1:2}if(!wall)tl=tl.slice(0,3);tl.forEach((l,i)=>head.push({k:"bs",s:ts,c:D_INK,txt:l,dy:hh+ts*.82+i*ts*1.1}));hh+=tl.length*ts*1.1+8}
       const dt=(md.details||[]).filter(has).join("   ·   ");if(dt){const dl=wall&&cwrap(doc,"fr",11,dt,ww).length>1?(md.details||[]).filter(has).map(x=>cwrap(doc,"fr",11,x,ww)[0]||""):[cwrap(doc,"fr",11,dt,ww)[0]||""];dl.forEach((l,i)=>head.push({k:"fr",s:11,c:D_MUTED,txt:l,dy:hh+11+i*15}));hh+=24+(dl.length-1)*15}
       const rule=hh;return {head,rule,hh:hh+18}};
     const side=(f,min)=>{const l=cPhotos(ps,0,top,W*f,H),x0=Math.min(...l.items.map(o=>o.x)),pw=Math.max(...l.items.map(o=>o.x+o.w))-x0,ww=W-pw-gp,h=headFor(ww),k=(!wall||ww>=168)&&grow.find(k=>(!wall||k<=2.6)&&whole(k,ww)&&meas(k,ww*(wall?1:.92))<=(H-h.hh)*(wall?.98:.9));
