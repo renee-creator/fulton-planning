@@ -3608,6 +3608,10 @@ function wsPin(place,c,F){if(!c.pins)c.pins={};for(const s of place.slots){if(pl
 // a set marked before its pieces were kept in place takes them from its latest marks, so it does not change on the page
 function wsAdopt(place,c){if(c.pins||!wsGot.has(wsShownId())||!wsGot.has(place.id))return;const last={};for(const [id,x] of Object.entries(wsShown()))if(x.place===place.id){const sl=id.split("|")[1];if(!last[sl]||x.at>last[sl].at)last[sl]=x}
   if(!Object.keys(last).length)return;c.pins={};for(const [sl,x] of Object.entries(last)){if(c.picks[sl]||x.key.startsWith("lens:")&&place.type==="entry")continue;const key=x.key.replace(/^kid:/,"");c.picks[sl]=key;c.pins[sl]={key,ids:x.ids||[],ym:x.ym||""};if(key.startsWith("tc:")&&x.moment)c.center=x.moment}}
+// exchanging one holder changes that holder alone. The rest of the set is held where it is first, since TREE's own choice
+// for one holder depends on the others (December 27, 2026). Shuffle lets go of what was held this way.
+function wsKeepSet(place,c,F){if(!c.pins)c.pins={};for(const s of place.slots){if(c.picks[s.id]||(place.type==="entry"&&s.role!=="kid"))continue;const it=wsPieceAt(place,c,s,F);if(!it)continue;
+    const key=it.key.replace(/^kid:/,"");c.picks[s.id]=key;c.pins[s.id]={key,ids:wsPieceIds(it),ym:it.ym||"",soft:true};if(it.center&&!c.center)c.center=it.moment}}
 // what can fill a hallway, door or piazza spot
 function wsSources(){const o=[];threadLiveList().slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))).forEach(t=>o.push(["thread:"+t.id,"Thread, "+(t.name||"untitled")]));
   LENSES.filter(l=>l&&has(l.name)).forEach(l=>["All",...CLASSROOMS].forEach(r=>{if(r==="All"||wsLensRun(l.id,()=>!!lensScan(r)))o.push(["lens:"+l.id+"|"+r,"Lens, "+l.name+(r==="All"?", all classes":", "+r+" class")])}));
@@ -3864,7 +3868,7 @@ function renderWallsec(){const m=$("#main");if(!m)return;
     ${wsShownCard()}`;
   if(main&&wsWordsOpen===mainAt&&isDirector())wsWordsDraw(main).catch(e=>console.warn(e))}
 document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset],[data-wswords],[data-wswback],[data-wsmark],[data-wskid],[data-wsshuffle]");if(!t)return;
-  if(t.dataset.wsshuffle!=null){if(VIEW_AS)return;const c=wsCfg(wsPlaceId);c.seed=(c.seed||0)+1;wsOpen="";wsSave(wsPlaceId);renderWallsec();return}
+  if(t.dataset.wsshuffle!=null){if(VIEW_AS)return;const c=wsCfg(wsPlaceId);for(const [k,v] of Object.entries(c.pins||{}))if(v&&v.soft){delete c.pins[k];delete c.picks[k]}c.seed=(c.seed||0)+1;wsOpen="";wsSave(wsPlaceId);renderWallsec();return}
   if(t.dataset.wskid!=null){const id=t.dataset.wskid;wsKidOpen=wsKidOpen===id?"":id;renderWallsec();const b=document.querySelector(`[data-wskid="${CSS.escape(id)}"]`);if(b)b.focus({preventScroll:true});return}
   if(t.dataset.wsmark!=null||(wsMarking&&t.dataset.wsslot!=null)){if(VIEW_AS)return;const v=t.dataset.wsmark;if(v==="start"||v==="done"){wsMarking=v==="start";wsOpen="";if(wsMarking){const pl=wsPlaces().find(p=>p.id===wsPlaceId),cc=wsCfg(wsPlaceId);wsPin(pl,cc,wsFillAt(pl,cc));wsSave(wsPlaceId)}renderWallsec();return}
     if(!wsGot.has(wsShownId())){toast("Still opening the display record. Try again in a moment.");return}
@@ -3875,7 +3879,7 @@ document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.targe
   if(t.dataset.wswback!=null){if(VIEW_AS||!isDirector())return;const m=dispItems()[t.dataset.key];if(m)delete m[t.dataset.wswback];wsSave("words");renderWallsec();return}
   if(t.dataset.wsslot!=null){wsOpen=wsOpen===t.dataset.wsslot?"":t.dataset.wsslot;renderWallsec();return}
   const c=wsCfg(wsPlaceId);
-  if(t.dataset.wspick!=null){if(VIEW_AS||!wsOpen)return;const v=t.dataset.wspick;if(v.startsWith("tcm:"))c.center=v.slice(4);else if(v){c.picks[wsOpen]=v;if(c.pins)delete c.pins[wsOpen]}else{delete c.picks[wsOpen];if(c.pins)delete c.pins[wsOpen];const sl=wsPlaces().find(p=>p.id===wsPlaceId).slots.find(x=>x.id===wsOpen);if(sl&&sl.lead)delete c.center}wsSave(wsPlaceId);renderWallsec();return}
+  if(t.dataset.wspick!=null){if(VIEW_AS||!wsOpen)return;const v=t.dataset.wspick;{const pl=wsPlaces().find(p=>p.id===wsPlaceId);if(pl&&pl.type!=="room")wsKeepSet(pl,c,wsFillAt(pl,c))}if(v.startsWith("tcm:"))c.center=v.slice(4);else if(v){c.picks[wsOpen]=v;if(c.pins)delete c.pins[wsOpen]}else{delete c.picks[wsOpen];if(c.pins)delete c.pins[wsOpen];const sl=wsPlaces().find(p=>p.id===wsPlaceId).slots.find(x=>x.id===wsOpen);if(sl&&sl.lead)delete c.center}wsSave(wsPlaceId);renderWallsec();return}
   if(t.dataset.wsreset!=null){if(VIEW_AS)return;c.picks={};c.pins={};delete c.center;wsOpen="";wsSave(wsPlaceId);renderWallsec();return}
   if(t.dataset.wsprint!=null)wsPrint(t.dataset.wsprint==="big").catch(er=>{console.warn(er);wsBusy="";toast("The set could not be made. Try again.");if(view==="wallsec")renderWallsec()})});
 document.addEventListener("change",e=>{const t=e.target;if(view!=="wallsec"||!t.dataset||t.dataset.wsup==null)return;const x=wsShown()[t.dataset.wsup],id=t.dataset.kid;if(!x||VIEW_AS)return;

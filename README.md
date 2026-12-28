@@ -1407,6 +1407,7 @@ When Wall sections fills a spot, a photo that is already on a wall is offered af
 - The entry wall and the hallway are taken in their order, and a place leaves alone every moment another place shows, printed or not. The photos of one moment count as one. When a source runs out, the holder is left for a person to fill and the page says why. See wsHallOf and wsMoment.
 - Within a section, a child and a class not yet there come first. One child already in the section counts for a whole group photo.
 - A title that is only the start of a longer sentence becomes the whole sentence when it is short, or comes off when the words are printed below. Long titles shrink and are never cut. See wholeTitle.
+- Exchanging one holder changes that holder alone. The rest of the set is held in place first (wsKeepSet), and Shuffle lets go of what was held that way.
 - See wsChooser and wsPin.
 
 ## Tour flyer (December 21, 2026)

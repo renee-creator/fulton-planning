@@ -242,6 +242,13 @@ test('two displays never offer the same moment, and children and classes vary', 
     await null; const a = ids('O3'); await null; const c = ids('K3'); const cnt = (l, f) => l.reduce((n, i) => { const k = f(notices.get(i)); n[k] = (n[k] || 0) + 1; return n; }, {});
     return { a: a.map(wsMoment), c: c.map(wsMoment), kids: cnt(a, n => n.children[0]), rooms: cnt(a, n => n.classroom) }; });
   assert.strictEqual(r.a.length, 14); assert.strictEqual(new Set(r.a).size, 14, 'no moment twice in a section'); assert.ok(r.c.length > 8); assert.deepStrictEqual(r.c.filter(m => r.a.includes(m)), [], 'nor in two displays, though neither is printed or marked');
+  // exchanging one holder leaves every other holder as it was, and Shuffle still brings a new set after
+  const at = () => s.p.evaluate(() => { const p = wsPlaces().find(x => x.id === 'O3'), F = wsFillAt(p, wsCfg('O3')); return Object.fromEntries(p.slots.map(x => [x.id, F.out[x.id] ? F.out[x.id].key : ''])); });
+  await s.p.evaluate(() => { wsPlaceId = 'O3'; renderWallsec(); }); const b0 = await at();
+  for (const id of ['c2', 't1']) { const was = await at(); await s.p.click(`[data-wsslot="${id}"]`); await s.p.click('[data-wspick^="n:"]'); const now2 = await at();
+    assert.notStrictEqual(now2[id], was[id]); assert.deepStrictEqual(Object.keys(was).filter(k => k !== id && was[k] !== now2[k]), [], 'only the holder exchanged changes'); }
+  await s.p.click('[data-wsslot="m1"]'); await s.p.click('[data-wspick="empty"]'); const e1 = await at(); assert.strictEqual(e1.m1, ''); assert.strictEqual(Object.keys(b0).filter(k => e1[k] !== b0[k]).length, 3);
+  await s.p.click('[data-wsshuffle]'); const sh = await at(); assert.ok(Object.keys(sh).filter(k => sh[k] !== e1[k]).length > 3, 'Shuffle still changes the rest'); assert.strictEqual(sh.m1, '');
   assert.ok(Math.max(...Object.values(r.kids)) <= 2, JSON.stringify(r.kids)); assert.strictEqual(Object.keys(r.rooms).length, 3); assert.ok(Math.max(...Object.values(r.rooms)) - Math.min(...Object.values(r.rooms)) <= 3, JSON.stringify(r.rooms));
   assert.deepStrictEqual(s.errors, []);
 });
