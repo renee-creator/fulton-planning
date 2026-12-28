@@ -269,10 +269,21 @@ test('TREE suggests related moments, then a mix, for holders a source cannot fil
   const r = await s.p.evaluate(async () => { wsPlaceId = 'O3'; goView('wallsec'); await new Promise(r => setTimeout(r, 800)); const c = wsCfg('O3'); Object.assign(c, { src: 'thread:t1', from: '2020-01-01', to: '2030-01-01', picks: {} }); renderWallsec();
     const P = wsPlaces().find(x => x.id === 'O3'), look = () => { const F = wsFillWall(P, c), l = P.slots.map(x => F.out[x.id]).filter(Boolean); return { n: l.length, tiers: l.map(i => i.tier || 0).sort().join(''), rel: l.filter(i => i.tier === 1).every(i => /creek/.test(notices.get(i.key.slice(2)).noticed)), keys: l.map(i => i.key).sort().join(), dup: new Set(l.flatMap(i => wsPieceIds(i))).size }; };
     const note = document.querySelector('#main .hint').textContent, menu = [...document.querySelectorAll('[data-ws="src"] option')].map(o => o.textContent).filter(x => /mix/.test(x)).length, a = look();
-    document.querySelector('[data-wsshuffle]').click(); const sh = look(); c.src2 = 'none'; const none = look(); c.src2 = ''; c.src = 'mix:North'; c.picks = {}; const F = wsFillWall(P, c), mix = P.slots.map(x => F.out[x.id]).filter(Boolean);
+    document.querySelector('[data-wsshuffle]').click(); const sh = look(); c.src2 = 'none'; const none = look(); c.src2 = ''; c.src = 'mix:North'; c.picks = {}; c.pins = {}; const F = wsFillWall(P, c), mix = P.slots.map(x => F.out[x.id]).filter(Boolean);
     return { a, sh, none, note, menu, mix: mix.length, north: mix.every(i => notices.get(i.key.slice(2)).classroom === 'North'), linked: [...notices.values()].filter(n => n.threadId === 't1').length }; });
   assert.strictEqual(r.a.n, 14, 'every holder is filled'); assert.strictEqual(r.a.dup, 14); assert.match(r.a.tiers, /^0{4,5}1{8}2+$/, 'its own moments, then the related ones, then a mix'); assert.ok(r.a.rel, 'related moments share the source\'s words');
   assert.match(r.note, /TREE filled 8 with related moments and \d from a mix of the year/); assert.strictEqual(r.menu, 4);
+  // a source named for cooking reads baking and chopping as its own, and the find box reaches any moment of the year
+  const kin = await s.p.evaluate(() => { const Y = wsYearPool(); Y.rel.clear(); threads.set('tc', { id: 'tc', name: 'Cooking with tools they are trusted with', question: 'What can they do by themselves?' });
+    const mk = (id, text) => notices.set(id, Object.assign({}, notices.get('n20'), { id, noticed: text, group: '', at: Date.now() - 5 * 864e5 })); mk('x1', 'Ben was chopping apples and baking muffins with the small knife.'); mk('x2', 'Tools for the sand, a shovel and a sieve, were trusted to the group.'); wsYear = null;
+    const r = wsRelated('thread:tc', []).map(i => i.key); return [r[0], r.includes('n:x2') ? r.indexOf('n:x2') > 0 : true, wsFind('muffin').map(i => i.key), wsFind('purple sponge').length, [wsStem('cooking'), wsStem('baked'), wsStem('eggs'), wsStem('chopping')]]; });
+  assert.deepStrictEqual(kin, ['n:x1', true, ['n:x1'], 28, ['cook', 'bak', 'egg', 'chop']]);
+  await s.p.evaluate(() => { const c = wsCfg('O3'); c.src = 'thread:t1'; c.src2 = ''; c.picks = {}; c.pins = {}; wsOpen = 'm2'; renderWallsec(); });
+  const before = await s.p.evaluate(() => { const p = wsPlaces().find(x => x.id === 'O3'), F = wsFillAt(p, wsCfg('O3')); return Object.fromEntries(p.slots.map(x => [x.id, (F.out[x.id] || {}).key])); });
+  await s.p.locator('[data-wsfind]').pressSequentially('muffin', { delay: 20 }); await s.p.waitForSelector('#wsfound [data-wspick="n:x1"]');
+  assert.ok(await s.p.evaluate(() => document.activeElement.dataset.wsfind != null && document.activeElement.value === 'muffin'), 'typing is not interrupted');
+  await s.p.click('#wsfound [data-wspick="n:x1"]'); const after = await s.p.evaluate(() => { const p = wsPlaces().find(x => x.id === 'O3'), F = wsFillAt(p, wsCfg('O3')); return Object.fromEntries(p.slots.map(x => [x.id, (F.out[x.id] || {}).key])); });
+  assert.strictEqual(after.m2, 'n:x1'); assert.deepStrictEqual(Object.keys(before).filter(k => k !== 'm2' && before[k] !== after[k]), [], 'a found moment goes in its holder and nothing else moves');
   assert.strictEqual(r.sh.n, 14); assert.notStrictEqual(r.sh.keys, r.a.keys, 'Shuffle brings a different set'); assert.ok(r.none.n <= 5, 'None leaves them empty');
   assert.strictEqual(r.mix, 13, 'every North moment there is'); assert.ok(r.north); assert.strictEqual(r.linked, 4, 'nothing is added to the thread');
   assert.deepStrictEqual(s.errors, []);

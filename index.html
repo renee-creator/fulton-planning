@@ -4030,8 +4030,12 @@ function wsMain(place,c,slot,F){if(!slot)return null;const k=slot.role==="lens"?
   if(k.startsWith("w:open:")){const id=k.slice(7);return {key:"project:"+id,moment:"",make:async raw=>wsOpening(projects.get(id),raw)}}
   if(k.startsWith("tc:")){const id=k.slice(3),mo=F.out[slot.id].moment||"";return {key:"thread:"+id,moment:mo,make:async raw=>threadCenterDoc(threads.get(id),mo?notices.get(mo):null,raw)}}
   return null}
-let wsWordsOpen="",wsLater=false;
-const wsTyping=()=>{const a=document.activeElement;return !!(a&&a.dataset&&a.dataset.wsw!=null&&a.closest("#main"))};
+let wsWordsOpen="",wsLater=false,wsFindCtx=null,wsFindT=0;
+const wsTyping=()=>{const a=document.activeElement;return !!(a&&a.dataset&&(a.dataset.wsw!=null||(a.dataset.wsfind!=null&&a.value))&&a.closest("#main"))};
+// the find box fills its own list as a word is typed, and the page around it stays still
+document.addEventListener("input",e=>{const t=e.target;if(view!=="wallsec"||!t.dataset||t.dataset.wsfind==null)return;clearTimeout(wsFindT);wsFindT=setTimeout(()=>{const box=document.getElementById("wsfound"),X=wsFindCtx;if(!box||!X)return;
+    const q=t.value.trim();if(q.length<2){box.innerHTML="";return}const all=wsFind(q).filter(i=>!X.F.used.has(i.key)),l=X.F.ch.sort(all).slice(0,60);
+    box.innerHTML=`<div class="cnt" style="margin-top:8px">${all.length?`${all.length} ${all.length===1?"moment":"moments"} this school year${all.length>60?", the first 60 shown":""}`:"No moment this school year has that word. Try another."}</div>`+(l.length?X.grid(l.map(i=>X.btn(i.key,i.thumb,i.label,shortDate(i.at),[i.key.slice(2)])).join("")):"")},180)});
 async function wsWordsDraw(M){const at=M.key+"@"+M.moment,raw=await M.make(true),fin=await M.make(false),box=document.getElementById("wswords");
   if(!box||box.dataset.at!==at||wsTyping())return;if(!raw){box.innerHTML=`<div class="cnt">This sheet has no words yet.</div>`;return}
   const mine=dispItems()[M.key]||{},now=new Map(dispParts(fin&&fin.src?Object.assign({},fin.src,{title:fin.title,intro:fin.intro}):fin||raw,M.moment).map(x=>[x.k,x])),shown=new Set((fin?fin.blocks:[]).map(b=>b.label||""));
@@ -4189,22 +4193,35 @@ const wsOrder=slots=>[...slots.filter(s=>s.lead),...slots.filter(s=>!s.lead&&!s.
    often fewer than its display has holders, while the school year holds a couple of thousand. Holders its source cannot fill
    take moments whose words are close to the source's own, and then a mix from the whole year. Words are matched here, with
    no writing help, and no moment is added to the thread or project. A mix can also be chosen as the source. */
-const WS_STOP=new Set("that this with they them their then there were have from when what into about after some very also said your would could more each other children child kids today time began started wanted went came back down over just like looked look while where which been being were will around another together through before because using used gets took take".split(" "));
-const wsToks=t=>{const o=new Set();for(let w of String(t||"").toLowerCase().split(/[^a-z]+/)){if(w.length<4||WS_STOP.has(w))continue;if(w.length>5)w=w.replace(/(ing|ed|es|s)$/,"");o.add(w)}return o};
+const WS_STOP=new Set("that this with they them their then there were have from when what into about after some very also said your would could more each other children child kids today time began started wanted went came back down over just like looked look while where which been being will around another together through before because using used gets took take the and was for are but not you all can her his one our out day get has him how its new now old see two way who did let put say she too use had may ask asking themselves work".split(" "));
+// a word's stem, so cooking, cooked and cooks are one word, and chopping is chop
+const wsStem=w=>{if(w.length>4)w=w.replace(/(ing|ed|es)$/,"");if(w.length>3&&/[^s]s$/.test(w))w=w.slice(0,-1);if(/(.)\1$/.test(w)&&w.length>3&&!/(ll|ss|ee|oo)$/.test(w))w=w.slice(0,-1);return w.length>3?w.replace(/e$/,""):w};
+const wsToks=t=>{const o=new Set();for(const w of String(t||"").toLowerCase().split(/[^a-z]+/)){if(w.length<3||WS_STOP.has(w))continue;o.add(wsStem(w))}return o};
+// words that belong together. A source named for one of them is read as being about all of them, so a thread about cooking
+// finds the baking, the chopping and the soup (December 27, 2026)
+const WS_KIN=["cook bake recipe stir chop dough muffin bread soup mash whisk knead peel pancake salad knife oven grate slice pizza butter flour egg smoothie applesauce juice blender",
+  "garden plant seed soil harvest sprout compost weed flower leaf bean tomato herb pumpkin squash","animal goat chicken bunny rabbit tortoise hen coop feed",
+  "music song sing drum rhythm instrument shake dance sound beat maraca","build block tower ramp bridge construct stack balance structure","paint brush easel color draw crayon marker clay collage",
+  "water pour splash creek puddle rain float sink","story book read tell puppet pretend","write letter name mark pencil sign","wood log stick stump saw hammer nail branch"].map(l=>new Set(l.split(" ").map(wsStem)));
 let wsYear=null;
 // this school year's moments with a photo, one for each moment, with their words counted once
 function wsYearPool(){if(wsYear&&wsYear.n===notices.size)return wsYear;const t0=parseIso(String(schoolYearStart()).slice(0,10)).getTime(),seen=new Set(),list=[],df=new Map();
   for(const n of [...notices.values()].sort((a,b)=>(a.at||0)-(b.at||0))){if(!n||n.deleted||!(n.photo&&n.photo.w)||isSample(n)||(n.at||0)<t0||inqHolds(n.id))continue;const m=wsMoment(n.id);if(seen.has(m))continue;seen.add(m);
     const tok=wsToks(n.noticed);for(const w of tok)df.set(w,(df.get(w)||0)+1);list.push({n,m,tok})}
   return wsYear={n:notices.size,list,df,rel:new Map()}}
-// the moments closest to a source's own words, the closest first
-function wsRelated(src,pool){const Y=wsYearPool();if(Y.rel.has(src))return Y.rel.get(src);const i=String(src).indexOf(":"),t=src.slice(0,i),id=src.slice(i+1),own=new Set(),w=new Map(),N=Y.list.length||1;
+// the moments closest to a source, the closest first. The source's name counts most, then the words that belong with it,
+// then its question and the words of its own moments. A moment with none of the name's words falls far back.
+function wsRelated(src,pool){const Y=wsYearPool();if(Y.rel.has(src))return Y.rel.get(src);const i=String(src).indexOf(":"),t=src.slice(0,i),id=src.slice(i+1),own=new Set(),w=new Map(),N=Y.list.length||1,strong=new Set();
   const x=t==="thread"?threads.get(id):t==="project"?projects.get(id):t==="lens"?LENSES.find(l=>l.id===id.split("|")[0]):null;
-  const add=(text,k)=>{for(const z of wsToks(text))w.set(z,(w.get(z)||0)+k)},ids=pool.flatMap(it=>wsPieceIds(it));
-  if(x)add([x.name,x.question,x.experience,x.underneath,x.intent,x.description].filter(has).join(" "),2);
-  for(const i2 of ids){const n=notices.get(i2);if(n){own.add(wsMoment(i2));add(n.noticed,1/Math.max(1,ids.length)*3)}}
-  const out=[];for(const c of Y.list){if(own.has(c.m))continue;let sc=0;for(const z of c.tok){const k=w.get(z);if(k)sc+=Math.min(k,2)*Math.log(N/(Y.df.get(z)||1))}sc/=Math.sqrt(c.tok.size+6);if(sc>.9)out.push([sc,c.n])}
-  const r=out.sort((a,b)=>b[0]-a[0]).slice(0,70).map(x=>wsObsItem(x[1],{tier:1}));Y.rel.set(src,r);return r}
+  const add=(text,k)=>{for(const z of wsToks(text))w.set(z,(w.get(z)||0)+k)},ids=pool.flatMap(it=>wsPieceIds(it)),rare=z=>(Y.df.get(z)||0)<N*.2;
+  if(x){add(x.name,6);add([x.question,x.experience,x.underneath,x.intent,x.description].filter(has).join(" "),1.5);for(const z of wsToks(x.name))if(rare(z))strong.add(z);
+    for(const kin of WS_KIN)if([...wsToks(x.name)].some(z=>kin.has(z))||[...kin].filter(z=>(w.get(z)||0)>=1.5).length>1)for(const z of kin){w.set(z,Math.max(w.get(z)||0,4));strong.add(z)}}
+  for(const i2 of ids){const n=notices.get(i2);if(n){own.add(wsMoment(i2));add(n.noticed,3/Math.max(1,ids.length))}}
+  const out=[];for(const c of Y.list){if(own.has(c.m))continue;let sc=0,hit=!strong.size;for(const z of c.tok){const k=w.get(z);if(k){sc+=Math.min(k,6)*Math.log(N/(Y.df.get(z)||1));if(strong.has(z))hit=true}}sc/=Math.sqrt(c.tok.size+6);if(!hit)sc*=.2;if(sc>.9)out.push([sc,c.n])}
+  const r=out.sort((a,b)=>b[0]-a[0]).slice(0,300).map((x,k)=>wsObsItem(x[1],{tier:1,rank:k}));Y.rel.set(src,r);return r}
+// the year's moments whose words hold every word typed
+function wsFind(q){const ws=String(q||"").toLowerCase().split(/[^a-z']+/).filter(x=>x.length>1);if(!ws.length)return [];const st=ws.map(wsStem);
+  return wsYearPool().list.filter(c=>{const t=String(c.n.noticed||"").toLowerCase();return ws.every((x,k)=>t.includes(x)||c.tok.has(st[k]))}).map(c=>wsObsItem(c.n,{tier:2})).reverse()}
 // a mix from the whole year or one class, in an order that Shuffle changes
 function wsMix(room,seed,tier){const Y=wsYearPool();return Y.list.filter(c=>!room||room==="All"||c.n.classroom===room).map(c=>[wsHash(c.n.id+"|"+(seed||0)),c.n]).sort((a,b)=>a[0]-b[0]).slice(0,90).map(x=>wsObsItem(x[1],{tier}))}
 function wsFillWall(place,c){const pool=[],seen=new Set();for(const s of [c.src,c.src2==="none"?"":c.src2])for(const it of wsPool(s,c.from,c.to,c))if(!seen.has(it.key)){seen.add(it.key);pool.push(it)}
@@ -4212,7 +4229,7 @@ function wsFillWall(place,c){const pool=[],seen=new Set();for(const s of [c.src,
   if(c.src&&!c.src2&&!String(c.src).startsWith("mix:")){const more=String(c.src).startsWith("slides")?[]:wsRelated(c.src,pool.slice());for(const it of [...more,...wsMix("All",c.seed,2)])if(!seen.has(it.key)){seen.add(it.key);pool.push(it)}}
   // a piece chosen or kept in place earlier stays, whatever the mix holds now
   for(const k of Object.values(c.picks||{}))if(/^n:/.test(k)&&!seen.has(k)&&notices.get(k.slice(2))){seen.add(k);pool.push(wsObsItem(notices.get(k.slice(2)),{tier:2}))}
-  const by=new Map(pool.map(i=>[i.key,i])),out={},used=new Set(),tiers=(f,fn)=>fn(f.filter(i=>!i.tier))||fn(f.filter(i=>i.tier===1))||fn(f.filter(i=>i.tier===2));
+  const by=new Map(pool.map(i=>[i.key,i])),out={},used=new Set(),tiers=(f,fn)=>fn(f.filter(i=>!i.tier))||fn(f.filter(i=>i.tier===1&&i.rank<36))||fn(f.filter(i=>i.tier===1))||fn(f.filter(i=>i.tier===2));
   for(const s of place.slots){const p=c.picks[s.id];if(p==="empty")out[s.id]=null;else if(p&&by.has(p)&&!used.has(p)&&(!s.child||by.get(p).childOk)&&(s.lead||!by.get(p).open)){out[s.id]=by.get(p);used.add(p)}}
   const ch=wsChooser(c),free=()=>pool.filter(i=>!used.has(i.key)),take=(s,it)=>{out[s.id]=it||null;if(it){used.add(it.key);ch.add(it)}};
   for(const it of Object.values(out))ch.add(it);
@@ -4336,8 +4353,9 @@ function renderWallsec(){const m=$("#main");if(!m)return;
     const cen=open&&F.out[open.id]&&F.out[open.id].center?F.out[open.id]:null;
     if(cen){const th=threads.get(cen.key.slice(3)),ms=F.ch.sort(wsThreadMoments(th,c.from,c.to).filter(n=>n.id!==cen.moment).map(n=>({key:"n:"+n.id,n}))).slice(0,24).map(x=>x.n);
       tray=`<div class="cnt" style="margin-top:8px">The centerpiece carries the thread's name, the question we are following, one moment and Where it is now. Choose the moment it shows.</div>`+(ms.length?grid(ms.map(n=>pickBtn("tcm:"+n.id,photoThumb(n),obsLabel(n),shortDate(n.at),[n.id])).join("")):"")+acts}
-    else if(open){const fits=F.pool.filter(i=>!F.used.has(i.key)&&(!open.child||i.childOk)&&(!i.lens||open.k==="P")&&(!i.open||open.lead)),list=[0,1,2].flatMap(t=>F.ch.sort(fits.filter(i=>(i.tier||0)===t)).slice(0,t?12:36));
-      tray=(list.length?grid(list.map(i=>pickBtn(i.key,i.thumb,i.label,(i.tier===1?"Related, ":i.tier===2&&!String(c.src).startsWith("mix:")?"From the year, ":"")+(i.at>1e9?shortDate(i.at):""),i.ids)).join("")):`<div class="cnt" style="margin-top:8px">Nothing else from ${c.src2?"these sources":"this source"} fits this holder${open.child?", since child height holders take photos of children only":""}. Widen the dates or add a second source.</div>`)+acts}}
+    else if(open){const fits=F.pool.filter(i=>!F.used.has(i.key)&&(!open.child||i.childOk)&&(!i.lens||open.k==="P")&&(!i.open||open.lead)),list=[...F.ch.sort(fits.filter(i=>!i.tier)).slice(0,36),...fits.filter(i=>i.tier===1&&!F.ch.other(i)&&!F.ch.again(i)).slice(0,72),...F.ch.sort(fits.filter(i=>i.tier===2)).slice(0,12)];
+      wsFindCtx={F,child:!!open.child,btn:pickBtn,grid};
+      tray=`<label class="fld-label" style="display:grid;gap:4px;margin-top:10px;max-width:420px">Find a moment by a word<input data-wsfind="1" type="search" placeholder="such as cooking, goats or bridge" autocomplete="off"></label><div id="wsfound"></div>`+(list.length?grid(list.map(i=>pickBtn(i.key,i.thumb,i.label,(i.tier===1?"Related, ":i.tier===2&&!String(c.src).startsWith("mix:")?"From the year, ":"")+(i.at>1e9?shortDate(i.at):""),i.ids)).join("")):`<div class="cnt" style="margin-top:8px">Nothing else from ${c.src2?"these sources":"this source"} fits this holder${open.child?", since child height holders take photos of children only":""}. Widen the dates or add a second source.</div>`)+acts}}
   else if(place.type==="entry"){const t=new Date(),months=[];for(let i=0;i<13;i++)months.push(motmYm(new Date(t.getFullYear(),t.getMonth()-i,1)));if(!c.month)c.month=motmDefault();if(!LENSES.some(l=>l.id===c.lens))c.lens=wsYearLens();
     motmWatch(c.month);motmYearMonths(c.month).forEach(motmWatch);F=wsFillEntry(place,c);
     for(const s of place.slots){if(s.role==="heading")tiles[s.id]=wsHeading(c)?{label:wsHeading(c),fixed:true}:null;
@@ -6483,7 +6501,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="2b3716c638db";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="7641760aefdb";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
