@@ -1393,6 +1393,10 @@ Adobe started a Wall sections set and did not print it. The set file is now one 
 
 The ten hallway doors stay bare for now, so Wall sections no longer lists them as places. The door layout stays in the code (wsDoor), behind one filter in wsPlaces.
 
+## TREE suggests, and a mix of moments (December 27, 2026)
+
+A thread, a lens or a project offers only the moments linked to it, often fewer than its display has holders. Holders the source cannot fill now take moments from this school year whose words are close to the source's own, then a mix from the whole year. The page says how many were filled each way. Second source set to None leaves them empty. A mix of moments, for all classes or one class, can also be the source. Shuffle brings a different set, and pieces chosen, printed or marked stay. Words are matched in the browser with no writing help, and no moment is added to the thread or project. See wsRelated, wsMix and wsYearPool.
+
 ## Fresh photos first, and varied children (December 27, 2026)
 
 When Wall sections fills a spot, a photo that is already on a wall is offered after the others. A photo counts as on a wall when it was marked as up this school year, or was printed or chosen for another place whose set is not marked yet. Among the rest, the piece whose children have been on display least comes first, counting the pieces already chosen for this section. Each row still hangs in date order, and any photo can be chosen again by hand, where it says Already on a wall.

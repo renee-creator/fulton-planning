@@ -179,7 +179,7 @@ test('photos already on a wall are offered last, and the children vary', async t
   } });
   const b = await chromium.launch(); t.after(async () => { await b.close(); await fx.stop(); });
   const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
-  await s.p.evaluate(async () => { wsPlaceId = 'O3'; goView('wallsec'); await new Promise(r => setTimeout(r, 800)); wsCfg('O3').src = 'thread:t1'; renderWallsec();
+  await s.p.evaluate(async () => { wsPlaceId = 'O3'; goView('wallsec'); await new Promise(r => setTimeout(r, 800)); wsCfg('O3').src = 'thread:t1'; wsCfg('O3').src2 = 'none'; wsCfg('O7').src2 = 'none'; renderWallsec();
     window.ids = id => { const p = wsPlaces().find(x => x.id === id), F = wsFillAt(p, wsCfg(id)); return p.slots.map(x => F.out[x.id]).filter(Boolean).flatMap(i => wsPieceIds(i)); };
     window.kids = l => { const n = {}; for (const i of l) for (const k of notices.get(i).children) n[k] = (n[k] || 0) + 1; return n; }; });
   const one = await s.p.evaluate(() => { const l = ids('O3'), p = wsPlaces().find(x => x.id === 'O3'), F = wsFillAt(p, wsCfg('O3')), rows = [true, false].map(c => p.slots.filter(x => !x.lead && !!x.child === c).sort((a, b) => b.top - a.top || a.x - b.x).map(x => F.out[x.id].at)); return { l, n: kids(l), rows }; });
@@ -243,5 +243,30 @@ test('two displays never offer the same moment, and children and classes vary', 
     return { a: a.map(wsMoment), c: c.map(wsMoment), kids: cnt(a, n => n.children[0]), rooms: cnt(a, n => n.classroom) }; });
   assert.strictEqual(r.a.length, 14); assert.strictEqual(new Set(r.a).size, 14, 'no moment twice in a section'); assert.ok(r.c.length > 8); assert.deepStrictEqual(r.c.filter(m => r.a.includes(m)), [], 'nor in two displays, though neither is printed or marked');
   assert.ok(Math.max(...Object.values(r.kids)) <= 2, JSON.stringify(r.kids)); assert.strictEqual(Object.keys(r.rooms).length, 3); assert.ok(Math.max(...Object.values(r.rooms)) - Math.min(...Object.values(r.rooms)) <= 3, JSON.stringify(r.rooms));
+  assert.deepStrictEqual(s.errors, []);
+});
+
+test('TREE suggests related moments, then a mix, for holders a source cannot fill', async t => {
+  const chromium = await browser(); if (!chromium) { t.skip('Playwright is not installed here'); return; }
+  const ph = await jpg(600, 800), day = 864e5, now = Date.now(), R = ['South', 'North', 'West'];
+  const fx = await start({ more: put => {
+    put('threads/t1.json', { id: 't1', name: 'Creek walks', question: 'What does the creek water carry?', classroom: 'South', createdAt: 1, updatedAt: 1 });
+    for (let i = 0; i < 12; i++) put(`children/k${i}.json`, { id: 'k' + i, first: 'Kid' + i, classroom: R[i % 3], dob: '2022-05-01', status: 'active' });
+    const N = (i, text, th) => put(`notices/n${i}.json`, Object.assign({ id: 'n' + i, at: now - (60 - i) * day, classroom: R[i % 3], by: 'Ann', children: ['k' + i % 12], noticed: text, photo: { data: ph, w: 600, h: 800 } }, th ? { threadId: 't1' } : {}));
+    for (let i = 0; i < 4; i++) N(i, `Walk ${i}. The creek water carried leaves past the stones and under the bridge.`, true);
+    for (let i = 4; i < 12; i++) N(i, `Day ${i}. Buckets of creek water were carried to the stones by the garden bridge.`);
+    for (let i = 12; i < 40; i++) N(i, `Easel ${i}. Thick purple paint covered the paper with a wide brush and a sponge.`);
+  } });
+  const b = await chromium.launch(); t.after(async () => { await b.close(); await fx.stop(); });
+  const s = await signedIn(fx, b, 'Dee', 'director-pass-1', 1280);
+  const r = await s.p.evaluate(async () => { wsPlaceId = 'O3'; goView('wallsec'); await new Promise(r => setTimeout(r, 800)); const c = wsCfg('O3'); Object.assign(c, { src: 'thread:t1', from: '2020-01-01', to: '2030-01-01', picks: {} }); renderWallsec();
+    const P = wsPlaces().find(x => x.id === 'O3'), look = () => { const F = wsFillWall(P, c), l = P.slots.map(x => F.out[x.id]).filter(Boolean); return { n: l.length, tiers: l.map(i => i.tier || 0).sort().join(''), rel: l.filter(i => i.tier === 1).every(i => /creek/.test(notices.get(i.key.slice(2)).noticed)), keys: l.map(i => i.key).sort().join(), dup: new Set(l.flatMap(i => wsPieceIds(i))).size }; };
+    const note = document.querySelector('#main .hint').textContent, menu = [...document.querySelectorAll('[data-ws="src"] option')].map(o => o.textContent).filter(x => /mix/.test(x)).length, a = look();
+    document.querySelector('[data-wsshuffle]').click(); const sh = look(); c.src2 = 'none'; const none = look(); c.src2 = ''; c.src = 'mix:North'; c.picks = {}; const F = wsFillWall(P, c), mix = P.slots.map(x => F.out[x.id]).filter(Boolean);
+    return { a, sh, none, note, menu, mix: mix.length, north: mix.every(i => notices.get(i.key.slice(2)).classroom === 'North'), linked: [...notices.values()].filter(n => n.threadId === 't1').length }; });
+  assert.strictEqual(r.a.n, 14, 'every holder is filled'); assert.strictEqual(r.a.dup, 14); assert.match(r.a.tiers, /^0{4,5}1{8}2+$/, 'its own moments, then the related ones, then a mix'); assert.ok(r.a.rel, 'related moments share the source\'s words');
+  assert.match(r.note, /TREE filled 8 with related moments and \d from a mix of the year/); assert.strictEqual(r.menu, 4);
+  assert.strictEqual(r.sh.n, 14); assert.notStrictEqual(r.sh.keys, r.a.keys, 'Shuffle brings a different set'); assert.ok(r.none.n <= 5, 'None leaves them empty');
+  assert.strictEqual(r.mix, 13, 'every North moment there is'); assert.ok(r.north); assert.strictEqual(r.linked, 4, 'nothing is added to the thread');
   assert.deepStrictEqual(s.errors, []);
 });

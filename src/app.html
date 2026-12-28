@@ -3595,7 +3595,7 @@ function wsChooser(c){const used=new Set(),now=new Set(),year=wsShownCounts(),he
   const other=it=>of(it).ms.some(i=>now.has(i)),was=it=>other(it)||of(it).ms.some(i=>used.has(i)),again=it=>of(it).ms.some(i=>taken.has(i));
   // the children on display least, then a child and a class not yet in this section. One child already here counts for the
   // whole photo, so a group photo does not hide a repeat
-  const score=it=>{const o=of(it),ks=o.kids,r=o.room&&rooms[o.room]?rooms[o.room]-Math.min(...CLASSROOMS.map(x=>rooms[x]||0)):0;return (ks.length?ks.reduce((n,k)=>n+(year[k]||0)+(here[k]||0),0)/ks.length+2*Math.max(...ks.map(k=>here[k]||0)):1)+.7*r};
+  const score=it=>{const o=of(it),ks=o.kids,r=o.room&&rooms[o.room]?rooms[o.room]-Math.min(...CLASSROOMS.map(x=>rooms[x]||0)):0;return (ks.length?ks.reduce((n,k)=>n+(year[k]||0)+(here[k]||0),0)/ks.length+2*Math.max(...ks.map(k=>here[k]||0)):1)+.7*r+(c&&c.seed?wsHash(it.key+"|"+c.seed)%1000/700:0)};
   return {was,other,add:it=>{if(!it)return;const o=of(it);o.ms.forEach(m=>taken.add(m));o.kids.forEach(k=>{here[k]=(here[k]||0)+1});if(o.room)rooms[o.room]=(rooms[o.room]||0)+1},
     // the best of a list, the earlier one when two are even. A photo that suits the holder's shape fills more of its sheet, so
     // among pieces close in turn it goes first. A moment in another place now, or already in this section, is left for a
@@ -3612,7 +3612,7 @@ function wsAdopt(place,c){if(c.pins||!wsGot.has(wsShownId())||!wsGot.has(place.i
 function wsSources(){const o=[];threadLiveList().slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))).forEach(t=>o.push(["thread:"+t.id,"Thread, "+(t.name||"untitled")]));
   LENSES.filter(l=>l&&has(l.name)).forEach(l=>["All",...CLASSROOMS].forEach(r=>{if(r==="All"||wsLensRun(l.id,()=>!!lensScan(r)))o.push(["lens:"+l.id+"|"+r,"Lens, "+l.name+(r==="All"?", all classes":", "+r+" class")])}));
   [...projects.values()].filter(x=>x&&!x.deleted&&x.wall&&(x.wall.sheets||[]).some(s=>s.include)).forEach(x=>o.push(["project:"+x.id,"Project Wall, "+(x.name||"untitled")]));
-  o.push(["slides:all","Slides"]);return o}
+  o.push(["slides:all","Slides"]);["All",...CLASSROOMS].forEach(r=>o.push(["mix:"+r,"A mix of moments, "+(r==="All"?"all classes":r+" class")]));return o}
 /* A display never carries a title cut in the middle of a sentence (December 27, 2026). A title that is only the start of a
    longer sentence, and is not a heading of its own, gives way to the whole sentence when that is short, or comes off when the
    sheet already prints the sentence below. */
@@ -3639,6 +3639,7 @@ function wsPool(src,from,to,c){if(!src)return [];const i=String(src).indexOf(":"
     // underneath and the team's intent, so the center of a section carries the message (December 21, 2026)
     return [...(op?[{key:"w:open:"+id,at:-1,photo:!!(op.photos||[]).length,childOk:false,ids:(op.photos||[]).map(y=>y.key).filter(Boolean),thumb:((op.photos||[])[0]||{}).src||"",label:"Opening sheet, "+(x.name||"the project"),open:true}]:[]),
       ...wallDocs(x).map((d,k)=>({key:"w:"+k+":"+id,at:k,photo:!!(d.photos||[]).length,childOk:!!(d.photos||[]).length,ids:(d.photos||[]).map(y=>y.key).filter(Boolean),thumb:((d.photos||[])[0]||{}).src||"",label:d.title||"Wall sheet"})).slice(on?1:0)]}
+  if(t==="mix")return wsMix(id,c&&c.seed,0);
   if(t==="slides")return [...slides.values()].filter(s=>s&&!s.deleted&&!slideBare(s)&&inR(s.at)).sort((x,y)=>(x.at||0)-(y.at||0)).map(s=>{const n=notices.get(slidePhotos(s)[0]);return {key:"s:"+s.id,at:s.at||0,photo:!!n,childOk:!!n&&!isSample(n),thumb:n?photoThumb(n):"",label:s.title||"Slide"}});
   return []}
 // a thread's centerpiece, in the shape of the Lens sheet. The thread's name, the question we are following, one moment
@@ -3660,17 +3661,43 @@ const wsOpening=(x,raw)=>x&&x.wall?wallOpeningDoc(Object.assign({},x,{wall:Objec
 const wsOrder=slots=>[...slots.filter(s=>s.lead),...slots.filter(s=>!s.lead&&!s.child).sort((a,b)=>b.top-a.top||a.x-b.x),...slots.filter(s=>s.child).sort((a,b)=>b.top-a.top||a.x-b.x)];
 // TREE's own picks, in date order. Child height holders take only photos of children, never written work or words alone,
 // and the adult rows leave enough of those photos for them. A choice made on the page comes first.
-function wsFillWall(place,c){const pool=[],seen=new Set();for(const s of [c.src,c.src2])for(const it of wsPool(s,c.from,c.to,c))if(!seen.has(it.key)){seen.add(it.key);pool.push(it)}
-  const by=new Map(pool.map(i=>[i.key,i])),out={},used=new Set();
+/* TREE suggests, and a mix of moments (December 27, 2026). A thread, a lens or a project holds only the moments linked to it,
+   often fewer than its display has holders, while the school year holds a couple of thousand. Holders its source cannot fill
+   take moments whose words are close to the source's own, and then a mix from the whole year. Words are matched here, with
+   no writing help, and no moment is added to the thread or project. A mix can also be chosen as the source. */
+const WS_STOP=new Set("that this with they them their then there were have from when what into about after some very also said your would could more each other children child kids today time began started wanted went came back down over just like looked look while where which been being were will around another together through before because using used gets took take".split(" "));
+const wsToks=t=>{const o=new Set();for(let w of String(t||"").toLowerCase().split(/[^a-z]+/)){if(w.length<4||WS_STOP.has(w))continue;if(w.length>5)w=w.replace(/(ing|ed|es|s)$/,"");o.add(w)}return o};
+let wsYear=null;
+// this school year's moments with a photo, one for each moment, with their words counted once
+function wsYearPool(){if(wsYear&&wsYear.n===notices.size)return wsYear;const t0=parseIso(String(schoolYearStart()).slice(0,10)).getTime(),seen=new Set(),list=[],df=new Map();
+  for(const n of [...notices.values()].sort((a,b)=>(a.at||0)-(b.at||0))){if(!n||n.deleted||!(n.photo&&n.photo.w)||isSample(n)||(n.at||0)<t0||inqHolds(n.id))continue;const m=wsMoment(n.id);if(seen.has(m))continue;seen.add(m);
+    const tok=wsToks(n.noticed);for(const w of tok)df.set(w,(df.get(w)||0)+1);list.push({n,m,tok})}
+  return wsYear={n:notices.size,list,df,rel:new Map()}}
+// the moments closest to a source's own words, the closest first
+function wsRelated(src,pool){const Y=wsYearPool();if(Y.rel.has(src))return Y.rel.get(src);const i=String(src).indexOf(":"),t=src.slice(0,i),id=src.slice(i+1),own=new Set(),w=new Map(),N=Y.list.length||1;
+  const x=t==="thread"?threads.get(id):t==="project"?projects.get(id):t==="lens"?LENSES.find(l=>l.id===id.split("|")[0]):null;
+  const add=(text,k)=>{for(const z of wsToks(text))w.set(z,(w.get(z)||0)+k)},ids=pool.flatMap(it=>wsPieceIds(it));
+  if(x)add([x.name,x.question,x.experience,x.underneath,x.intent,x.description].filter(has).join(" "),2);
+  for(const i2 of ids){const n=notices.get(i2);if(n){own.add(wsMoment(i2));add(n.noticed,1/Math.max(1,ids.length)*3)}}
+  const out=[];for(const c of Y.list){if(own.has(c.m))continue;let sc=0;for(const z of c.tok){const k=w.get(z);if(k)sc+=Math.min(k,2)*Math.log(N/(Y.df.get(z)||1))}sc/=Math.sqrt(c.tok.size+6);if(sc>.9)out.push([sc,c.n])}
+  const r=out.sort((a,b)=>b[0]-a[0]).slice(0,70).map(x=>wsObsItem(x[1],{tier:1}));Y.rel.set(src,r);return r}
+// a mix from the whole year or one class, in an order that Shuffle changes
+function wsMix(room,seed,tier){const Y=wsYearPool();return Y.list.filter(c=>!room||room==="All"||c.n.classroom===room).map(c=>[wsHash(c.n.id+"|"+(seed||0)),c.n]).sort((a,b)=>a[0]-b[0]).slice(0,90).map(x=>wsObsItem(x[1],{tier}))}
+function wsFillWall(place,c){const pool=[],seen=new Set();for(const s of [c.src,c.src2==="none"?"":c.src2])for(const it of wsPool(s,c.from,c.to,c))if(!seen.has(it.key)){seen.add(it.key);pool.push(it)}
+  // what the source cannot fill, TREE suggests, unless the second source is set to None
+  if(c.src&&!c.src2&&!String(c.src).startsWith("mix:")){const more=String(c.src).startsWith("slides")?[]:wsRelated(c.src,pool.slice());for(const it of [...more,...wsMix("All",c.seed,2)])if(!seen.has(it.key)){seen.add(it.key);pool.push(it)}}
+  // a piece chosen or kept in place earlier stays, whatever the mix holds now
+  for(const k of Object.values(c.picks||{}))if(/^n:/.test(k)&&!seen.has(k)&&notices.get(k.slice(2))){seen.add(k);pool.push(wsObsItem(notices.get(k.slice(2)),{tier:2}))}
+  const by=new Map(pool.map(i=>[i.key,i])),out={},used=new Set(),tiers=(f,fn)=>fn(f.filter(i=>!i.tier))||fn(f.filter(i=>i.tier===1))||fn(f.filter(i=>i.tier===2));
   for(const s of place.slots){const p=c.picks[s.id];if(p==="empty")out[s.id]=null;else if(p&&by.has(p)&&!used.has(p)&&(!s.child||by.get(p).childOk)&&(s.lead||!by.get(p).open)){out[s.id]=by.get(p);used.add(p)}}
   const ch=wsChooser(c),free=()=>pool.filter(i=>!used.has(i.key)),take=(s,it)=>{out[s.id]=it||null;if(it){used.add(it.key);ch.add(it)}};
   for(const it of Object.values(out))ch.add(it);
   const open=wsOrder(place.slots).filter(s=>!(s.id in out)),at=new Map(pool.map((i,k)=>[i.key,k]));
-  for(const s of open.filter(s=>s.lead)){const f=free();take(s,(s.k==="P"&&f.find(i=>i.lens))||f.find(i=>i.open)||ch.best(f.filter(i=>i.childOk).reverse())||ch.best(f.filter(i=>i.photo&&!i.lens))||f.find(i=>!i.lens&&!i.words))}
+  for(const s of open.filter(s=>s.lead)){const f=free();take(s,(s.k==="P"&&f.find(i=>i.lens))||f.find(i=>i.open)||tiers(f,g=>ch.best(g.filter(i=>i.childOk).reverse()))||f.find(i=>!i.lens&&!i.words))}
   // the child height row chooses first, then the adult rows, and each row then hangs in date order
   const row=(slots,pick)=>{const got=[];for(let i=0;i<slots.length;i++){const it=pick(free());if(!it)break;used.add(it.key);ch.add(it);got.push(it)}got.sort((x,y)=>at.get(x.key)-at.get(y.key));slots.forEach((s,i)=>{out[s.id]=got[i]||null})};
-  row(open.filter(s=>!s.lead&&s.child),f=>ch.best(f.filter(i=>i.childOk),true));
-  row(open.filter(s=>!s.lead&&!s.child),f=>ch.best(f.filter(i=>!i.lens&&!i.open&&!i.words),false)||f.find(i=>i.words));
+  row(open.filter(s=>!s.lead&&s.child),f=>tiers(f,g=>ch.best(g.filter(i=>i.childOk),true)));
+  row(open.filter(s=>!s.lead&&!s.child),f=>tiers(f,g=>ch.best(g.filter(i=>!i.lens&&!i.open&&!i.words),false))||f.find(i=>i.words));
   return {pool,out,used,ch}}
 function wsHash(s){let h=0;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return h}
 function wsFillEntry(place,c){const ym=c.month||motmDefault();const kids=kidsAt().map(k=>({c:k,p:motmPickAny(k,ym)})).filter(r=>r.p);
@@ -3776,16 +3803,17 @@ function renderWallsec(){const m=$("#main");if(!m)return;
   const acts=`<div class="actions" style="margin-top:10px"><button class="btn small ghost" data-wspick="empty">Leave empty</button>${open&&c.picks[open.id]?`<button class="btn small ghost" data-wspick="">Back to TREE's pick</button>`:""}</div>`;
   if(place.type==="wall"){const srcs=wsSources();if(!c.src||!srcs.some(s=>s[0]===c.src))c.src=((place.prefer==="lens"&&srcs.find(s=>s[0]==="lens:"+wsYearLens()+"|All"))||srcs.find(s=>s[0].startsWith(place.prefer+":"))||srcs[0])[0];if(!c.to)c.to=iso(new Date());if(!c.from)c.from=addDays(c.to,-56);
     F=wsFillWall(place,c);for(const s of place.slots){const it=F.out[s.id];tiles[s.id]=it?{thumb:it.thumb,label:it.label}:null}
-    ctl=fld("Source",`<select data-ws="src">${opt(srcs,c.src)}</select>`)+fld("Second source, to fill what is left",`<select data-ws="src2">${opt([["","None"],...srcs.filter(s=>s[0]!==c.src)],c.src2||"")}</select>`)
+    ctl=fld("Source",`<select data-ws="src">${opt(srcs,c.src)}</select>`)+fld("Second source, to fill what is left",`<select data-ws="src2">${opt([["","TREE suggests, related moments and then a mix"],["none","None, leave them empty"],...srcs.filter(s=>s[0]!==c.src)],c.src2||"")}</select>`)
       +fld("From",`<input type="date" data-ws="from" value="${esc(c.from)}">`)+fld("To",`<input type="date" data-ws="to" value="${esc(c.to)}">`);
     const work=place.slots.filter(s=>!s.child&&F.out[s.id]&&F.out[s.id].photo&&!F.out[s.id].childOk&&!F.out[s.id].lens).length;if(work)notes.push(`${work===1?"One photo in the adult rows shows":`${work} photos in the adult rows show`} written work.`);
     if(place.slots.some(s=>s.child))notes.push("Child height holders take photos only.");
-    {const bare=place.slots.some(s=>!F.out[s.id]&&c.picks[s.id]!=="empty"),held=F.pool.filter(i=>!F.used.has(i.key)&&(F.ch.other(i)||F.ch.again(i))).length;if(bare&&held)notes.push(`${held===1?"One more moment":held+" more moments"} from this source ${held===1?"is":"are"} already in a display, so the holder${place.slots.filter(s=>!F.out[s.id]).length===1?" is":"s are"} left for you. Add a second source or widen the dates.`)}
+    {const sg=place.slots.map(s=>F.out[s.id]).filter(i=>i&&i.tier),a=sg.filter(i=>i.tier===1).length,b=sg.length-a;if(sg.length)notes.push(`TREE filled ${[a?`${a} with related moments`:"",b?`${b} from a mix of the year`:""].filter(Boolean).join(" and ")}. Look them over before you print.`)}
+    {const bare=place.slots.some(s=>!F.out[s.id]&&c.picks[s.id]!=="empty"),held=F.pool.filter(i=>!i.tier&&!F.used.has(i.key)&&(F.ch.other(i)||F.ch.again(i))).length;if(bare&&held)notes.push(`${held===1?"One more moment":held+" more moments"} from this source ${held===1?"is":"are"} already in a display, so the holder${place.slots.filter(s=>!F.out[s.id]).length===1?" is":"s are"} left for you. Add a second source or widen the dates.`)}
     const cen=open&&F.out[open.id]&&F.out[open.id].center?F.out[open.id]:null;
     if(cen){const th=threads.get(cen.key.slice(3)),ms=F.ch.sort(wsThreadMoments(th,c.from,c.to).filter(n=>n.id!==cen.moment).map(n=>({key:"n:"+n.id,n}))).slice(0,24).map(x=>x.n);
       tray=`<div class="cnt" style="margin-top:8px">The centerpiece carries the thread's name, the question we are following, one moment and Where it is now. Choose the moment it shows.</div>`+(ms.length?grid(ms.map(n=>pickBtn("tcm:"+n.id,photoThumb(n),obsLabel(n),shortDate(n.at),[n.id])).join("")):"")+acts}
-    else if(open){const list=F.ch.sort(F.pool.filter(i=>!F.used.has(i.key)&&(!open.child||i.childOk)&&(!i.lens||open.k==="P")&&(!i.open||open.lead))).slice(0,36);
-      tray=(list.length?grid(list.map(i=>pickBtn(i.key,i.thumb,i.label,i.at>1e9?shortDate(i.at):"",i.ids)).join("")):`<div class="cnt" style="margin-top:8px">Nothing else from ${c.src2?"these sources":"this source"} fits this holder${open.child?", since child height holders take photos of children only":""}. Widen the dates or add a second source.</div>`)+acts}}
+    else if(open){const fits=F.pool.filter(i=>!F.used.has(i.key)&&(!open.child||i.childOk)&&(!i.lens||open.k==="P")&&(!i.open||open.lead)),list=[0,1,2].flatMap(t=>F.ch.sort(fits.filter(i=>(i.tier||0)===t)).slice(0,t?12:36));
+      tray=(list.length?grid(list.map(i=>pickBtn(i.key,i.thumb,i.label,(i.tier===1?"Related, ":i.tier===2&&!String(c.src).startsWith("mix:")?"From the year, ":"")+(i.at>1e9?shortDate(i.at):""),i.ids)).join("")):`<div class="cnt" style="margin-top:8px">Nothing else from ${c.src2?"these sources":"this source"} fits this holder${open.child?", since child height holders take photos of children only":""}. Widen the dates or add a second source.</div>`)+acts}}
   else if(place.type==="entry"){const t=new Date(),months=[];for(let i=0;i<13;i++)months.push(motmYm(new Date(t.getFullYear(),t.getMonth()-i,1)));if(!c.month)c.month=motmDefault();if(!LENSES.some(l=>l.id===c.lens))c.lens=wsYearLens();
     motmWatch(c.month);motmYearMonths(c.month).forEach(motmWatch);F=wsFillEntry(place,c);
     for(const s of place.slots){if(s.role==="heading")tiles[s.id]=wsHeading(c)?{label:wsHeading(c),fixed:true}:null;
@@ -3825,7 +3853,7 @@ function renderWallsec(){const m=$("#main");if(!m)return;
       <div class="cnt">${place.job?`<b style="color:var(--ink)">What this spot is for.</b> ${esc(place.job)} `:""}${esc(shape)}.</div></section>
     <div class="hint" style="margin:10px 0">${filled} of ${place.slots.length} holders filled${empty?`, ${empty} empty`:""}. ${esc(notes.join(" "))}</div>
     <section class="card"><div class="secthead"><h3 style="font-size:17px">The section as it hangs</h3><span class="cnt">${wsMarking?"Tap each piece that went up":"Tap a holder to exchange it"}</span></div>
-      <div class="actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0"><button class="btn small${wsMarking?"":" ghost"}" data-wsmark="${wsMarking?"done":"start"}">${wsMarking?"Done":"Mark what went up"}</button>${wsMarking?`<button class="btn small ghost" data-wsmark="all">Mark all</button><button class="btn small ghost" data-wsmark="none">Clear these</button>`:""}<span class="cnt">${up} of ${can} marked as up</span></div>
+      <div class="actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0"><button class="btn small${wsMarking?"":" ghost"}" data-wsmark="${wsMarking?"done":"start"}">${wsMarking?"Done":"Mark what went up"}</button>${wsMarking?`<button class="btn small ghost" data-wsmark="all">Mark all</button><button class="btn small ghost" data-wsmark="none">Clear these</button>`:""}${!wsMarking&&place.type==="wall"?`<button class="btn small ghost" data-wsshuffle="1" title="A different set. Pieces you chose, printed or marked stay.">Shuffle</button>`:""}<span class="cnt">${up} of ${can} marked as up</span></div>
       <div style="position:relative;width:100%;max-width:${Math.round(Math.min(1100,W*15))}px;margin:8px auto 0;aspect-ratio:${W.toFixed(1)}/${H.toFixed(1)};background:#fff">${frames}${place.slots.map(tile).join("")}</div></section>
     ${open&&!wsMarking?`<section class="card" style="border-color:var(--accent,#8c4632)"><div class="secthead"><h3 style="font-size:17px">${esc(open.row)}</h3><span class="cnt">${esc(WS_KIND[open.k])}${tiles[open.id]?" · "+esc(tiles[open.id].label):" · Empty"}</span></div>${main&&isDirector()?`<div class="actions" style="margin-top:8px"><button class="btn small" data-wswords="1" aria-expanded="${wsWordsOpen===mainAt}">${wsWordsOpen===mainAt?"Close the words":"Edit the words"}</button></div>${wsWordsOpen===mainAt?`<div id="wswords" data-at="${esc(mainAt)}" style="margin:10px 0 14px"><div class="cnt">Opening the words</div></div>`:""}`:""}${tray}</section>`:""}
     <section class="card"><div class="actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
@@ -3835,7 +3863,8 @@ function renderWallsec(){const m=$("#main");if(!m)return;
       <div class="cnt" style="margin-top:6px">Everything prints on letter paper. Each 11 by 17 sheet prints as two halves to tape together along the dashed line. ${place.type==="wall"?"They print with the center sheet first, then each row from the top, left to right. ":""}Choices are kept for the team.</div></section>
     ${wsShownCard()}`;
   if(main&&wsWordsOpen===mainAt&&isDirector())wsWordsDraw(main).catch(e=>console.warn(e))}
-document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset],[data-wswords],[data-wswback],[data-wsmark],[data-wskid]");if(!t)return;
+document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.target.closest("[data-wsslot],[data-wspick],[data-wsprint],[data-wsreset],[data-wswords],[data-wswback],[data-wsmark],[data-wskid],[data-wsshuffle]");if(!t)return;
+  if(t.dataset.wsshuffle!=null){if(VIEW_AS)return;const c=wsCfg(wsPlaceId);c.seed=(c.seed||0)+1;wsOpen="";wsSave(wsPlaceId);renderWallsec();return}
   if(t.dataset.wskid!=null){const id=t.dataset.wskid;wsKidOpen=wsKidOpen===id?"":id;renderWallsec();const b=document.querySelector(`[data-wskid="${CSS.escape(id)}"]`);if(b)b.focus({preventScroll:true});return}
   if(t.dataset.wsmark!=null||(wsMarking&&t.dataset.wsslot!=null)){if(VIEW_AS)return;const v=t.dataset.wsmark;if(v==="start"||v==="done"){wsMarking=v==="start";wsOpen="";if(wsMarking){const pl=wsPlaces().find(p=>p.id===wsPlaceId),cc=wsCfg(wsPlaceId);wsPin(pl,cc,wsFillAt(pl,cc));wsSave(wsPlaceId)}renderWallsec();return}
     if(!wsGot.has(wsShownId())){toast("Still opening the display record. Try again in a moment.");return}
@@ -3855,7 +3884,7 @@ document.addEventListener("change",e=>{const t=e.target;if(view!=="wallsec"||!t.
   if(b){window.scrollBy(0,b.getBoundingClientRect().top-y0);b.focus({preventScroll:true})}});
 document.addEventListener("change",e=>{if(view!=="wallsec")return;const t=e.target,k=t.dataset&&t.dataset.ws;if(!k)return;
   if(k==="place"){wsPlaceId=t.value;LS.set("tree.wsplace",wsPlaceId);wsOpen="";renderWallsec();return}
-  if(VIEW_AS)return;const c=wsCfg(wsPlaceId);c[k]=t.value;if(k==="src"||k==="week"||k==="month"){c.picks={};wsOpen=""}if(k==="src"&&c.src2===c.src)c.src2="";wsSave(wsPlaceId);renderWallsec()});
+  if(VIEW_AS)return;const c=wsCfg(wsPlaceId);c[k]=t.value;if(k==="src"||k==="week"||k==="month"){c.picks={};c.pins={};delete c.center;wsOpen=""}if(k==="src"&&c.src2===c.src)c.src2="";wsSave(wsPlaceId);renderWallsec()});
 /* ---------- Tour flyer ----------
    One sheet a touring family takes home (December 21, 2026). The food side is Food at Fulton Community School as Farm to
    School makes it. The school side has three photos with no face in them, how we see children, the answers families
