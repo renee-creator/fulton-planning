@@ -4125,6 +4125,8 @@ function wsChooser(c){const used=new Set(),now=new Set(),year=wsShownCounts(),he
     // among pieces close in turn it goes first. A moment in another place now, or already in this section, is left for a
     // person to choose, unless any is asked for
     best:(l,up,any)=>{let b=null,bs=null;for(const it of l){if(!any&&(other(it)||again(it)))continue;let off=0;if(up!=null){const n=notices.get(of(it).ids[0]),r=n&&n.photo&&n.photo.w?n.photo.h/n.photo.w:0;if(r&&(up?r<.95:r>1.05))off=.6}const v=[was(it)?1:0,score(it)+off];if(!b||v[0]<bs[0]||(v[0]===bs[0]&&v[1]<bs[1]-1e-9)){b=it;bs=v}}return b},
+    // how many times the child most seen in this section is already in it
+    rep:it=>Math.max(0,...of(it).kids.map(k=>here[k]||0)),
     sort:l=>l.map((it,i)=>[it,was(it)||again(it)?1:0,score(it),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]||a[3]-b[3]).map(x=>x[0]),again}}
 // a set that is printed or marked keeps its pieces, so what is on the page stays what is on the wall
 function wsPin(place,c,F){if(!c.pins)c.pins={};for(const s of place.slots){if(place.type==="entry"&&s.role!=="kid")continue;const it=wsPieceAt(place,c,s,F);if(!it)continue;
@@ -4229,7 +4231,13 @@ function wsFillWall(place,c){const pool=[],seen=new Set();for(const s of [c.src,
   if(c.src&&!c.src2&&!String(c.src).startsWith("mix:")){const more=String(c.src).startsWith("slides")?[]:wsRelated(c.src,pool.slice());for(const it of [...more,...wsMix("All",c.seed,2)])if(!seen.has(it.key)){seen.add(it.key);pool.push(it)}}
   // a piece chosen or kept in place earlier stays, whatever the mix holds now
   for(const k of Object.values(c.picks||{}))if(/^n:/.test(k)&&!seen.has(k)&&notices.get(k.slice(2))){seen.add(k);pool.push(wsObsItem(notices.get(k.slice(2)),{tier:2}))}
-  const by=new Map(pool.map(i=>[i.key,i])),out={},used=new Set(),tiers=(f,fn)=>fn(f.filter(i=>!i.tier))||fn(f.filter(i=>i.tier===1&&i.rank<36))||fn(f.filter(i=>i.tier===1))||fn(f.filter(i=>i.tier===2));
+  const by=new Map(pool.map(i=>[i.key,i])),out={},used=new Set(),tiers=(f,fn)=>{const T=[f.filter(i=>!i.tier),f.filter(i=>i.tier===1&&i.rank<36),f.filter(i=>i.tier===1),f.filter(i=>i.tier===2)],cap=(n,l)=>fn(l.filter(i=>ch.rep(i)<=n));
+    // a child is in a section once before anyone is in it twice, and twice at most while any other moment is left. The
+    // source's own moments and the related ones are tried first each time, then the mix (December 29, 2026)
+    // a photo not yet on a wall always goes before one that has been
+    const U=T.map(l=>l.filter(i=>!ch.was(i)));
+    return cap(0,U[0])||cap(0,U[1])||cap(0,U[2])||cap(1,U[0])||cap(1,U[1])||cap(1,U[2])||cap(0,U[3])||cap(1,U[3])||fn(U[0])||fn(U[1])||fn(U[2])||fn(U[3])
+      ||cap(0,T[0])||cap(0,T[1])||cap(0,T[2])||cap(1,T[0])||cap(1,T[1])||cap(1,T[2])||cap(0,T[3])||cap(1,T[3])||fn(T[0])||fn(T[1])||fn(T[2])||fn(T[3])};
   for(const s of place.slots){const p=c.picks[s.id];if(p==="empty")out[s.id]=null;else if(p&&by.has(p)&&!used.has(p)&&(!s.child||by.get(p).childOk)&&(s.lead||!by.get(p).open)){out[s.id]=by.get(p);used.add(p)}}
   const ch=wsChooser(c),free=()=>pool.filter(i=>!used.has(i.key)),take=(s,it)=>{out[s.id]=it||null;if(it){used.add(it.key);ch.add(it)}};
   for(const it of Object.values(out))ch.add(it);
@@ -6501,7 +6509,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="7641760aefdb";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="222e38e8bc25";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
