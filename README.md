@@ -1468,3 +1468,7 @@ Wall sections, for the director.
 - **What a draft may draw on.** The sheet, its linked observations, and one or two sentences of general early childhood understanding on why the learning matters. It names no study, author or statistic. When the records have nothing more to say, it says so.
 - **Checked quotes.** A draft never writes a quotation. It may point to one from a short checked list, shown with its source, and Add this quote to the passage puts it in. The list holds Malaguzzi (two), Rachel Carson, John Dewey and Lev Vygotsky. Each was read in its source before it went in. Add to the list only after reading the source.
 - **Cost.** Each draft is one request through TREE's writing help. It runs only when Draft it is pressed.
+
+## Checked quotes (December 29, 2026)
+
+A slide quote now carries its source as a third part once it has been read in that source. Write more with TREE offers only the lens quotes and the slide quotes that carry a source. `docs/quote-check.md` lists every slide quote with its status. Checked, removed, searched with no source found yet, or not yet checked. Add a source to a quote only after reading the quote there.

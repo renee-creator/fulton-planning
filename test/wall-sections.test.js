@@ -106,13 +106,13 @@ test('the director writes the words on a main sheet, and the project, thread and
   assert.ok(await s.p.evaluate(() => window.__b === document.querySelector('[data-wsw="exp"]') && document.activeElement === window.__b), 'the box is never replaced while she writes');
   await s.p.locator('[data-wsw="t"]').fill('A community of kindness'); await s.p.locator('[data-wsw="intent"]').fill(''); await s.p.evaluate(() => document.activeElement.blur()); await s.p.waitForTimeout(1600);
   // Write more with TREE drafts one passage, and nothing changes until she chooses Use this
-  await s.p.evaluate(() => { window.__asked = []; window.askRead = async (pr, o) => { window.__asked.push({ pr, o }); return { text: 'Children were asking big questions about belonging \u2014 and they kept returning to them.', enough: true, quote: 3, note: 'Added what the children returned to.' }; }; });
+  await s.p.evaluate(() => { window.__asked = []; window.askRead = async (pr, o) => { window.__asked.push({ pr, o }); return { text: 'Children were asking big questions about belonging \u2014 and they kept returning to them.', enough: true, quote: wallQuotes().findIndex(q => /Rachel Carson/.test(q.by)) + 1, note: 'Added what the children returned to.' }; }; });
   await s.p.click('[data-wsmore="under"]'); await s.p.locator('[data-wsmoreq="under"]').fill('say why it matters'); await s.p.evaluate(() => renderWallsec());
   assert.strictEqual(await s.p.locator('[data-wsmoreq="under"]').inputValue(), 'say why it matters', 'the page stays still while she asks');
   const before = await s.p.locator('[data-wsw="under"]').inputValue(); await s.p.click('[data-wsmorego="under"]'); await s.p.locator('[data-wsmoreuse="under"]').waitFor();
   assert.strictEqual(await s.p.locator('[data-wsw="under"]').inputValue(), before, 'a draft changes nothing by itself');
   const more = await s.p.evaluate(() => ({ pr: window.__asked[0].pr, o: window.__asked[0].o, box: document.querySelector('[data-wsmorebox="under"]').textContent }));
-  assert.match(more.pr, /say why it matters/); assert.match(more.pr, /Checked quotations/); assert.match(more.pr, /Rachel Carson, The Sense of Wonder, 1965/); assert.strictEqual(more.o.purpose, 'wallwords');
+  assert.match(more.pr, /say why it matters/); assert.match(more.pr, /Checked quotations/); assert.match(more.pr, /Rachel Carson, The Sense of Wonder, 1965/); assert.ok(!/Maya Angelou|Shakespeare|African Proverb/.test(more.pr), 'only quotes with a source are offered'); assert.strictEqual(more.o.purpose, 'wallwords');
   assert.match(more.box, /belonging, and they kept returning/, 'no dash reaches the draft'); assert.match(more.box, /A checked quote that fits/); assert.match(more.box, /Rachel Carson/);
   await s.p.click('[data-wsmoreuse="under"]'); await s.p.waitForTimeout(1500);
   assert.strictEqual(await s.p.locator('[data-wsw="under"]').inputValue(), 'Children were asking big questions about belonging, and they kept returning to them.');
