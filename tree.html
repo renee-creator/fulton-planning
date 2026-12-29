@@ -3930,8 +3930,12 @@ async function motmPrint(ym,ids){const picks=ids.map(id=>children.get(id)).filte
       if(picks[i+1]){dash();if(land)doc.line(14,ph/2,pw-14,ph/2);else doc.line(pw/2,14,pw/2,ph-14);undash()}}}
   else{const byRoom=new Map();picks.forEach((r,i)=>{const k=r.c.classroom||"";if(!byRoom.has(k))byRoom.set(k,[]);byRoom.get(k).push(i)});let first=true;
     for(const [room,ix] of byRoom){if(!first)doc.addPage(sheet,land?"landscape":"portrait");first=false;const m=big?26:20,ts=big?30:20;
-      pfont(doc,"bs",ts);doc.setTextColor(...D_INK);doc.text(clean((room?room+" class, ":"")+month),pw/2,m+ts*0.7,{align:"center"});
+      const O=motmOpt||{};pfont(doc,"bs",ts);doc.setTextColor(...D_INK);doc.text(clean(O.title||((room?room+" class, ":"")+month)),pw/2,m+ts*0.7,{align:"center"});
       const top=m+ts*1.7,aw=pw-2*m,ah=ph-top-m,lab=big?32:24;
+      // on a wall the photos take the whole sheet, each cut wider or taller as the sheet allows, close on the face (December 29, 2026)
+      if(O.fill){let B=null;for(let c=1;c<=ix.length;c++){const rows=Math.ceil(ix.length/c);let w=aw/c-10,h=ah/rows-lab-8;if(h<30)continue;if(w/h>1.4)w=h*1.4;if(w/h<.75)h=w/.75;if(!B||w*h>B.w*B.h)B={c,rows,w,h}}
+        const cw=B.w+10,chh=B.h+lab+8,gx=m+(aw-B.c*cw)/2,gy=top+Math.max(0,(ah-B.rows*chh)/2),fs=Math.max(11,Math.min(17,B.w/8));
+        ix.forEach((i,j)=>{const r=Math.floor(j/B.c),inRow=r===B.rows-1?ix.length-r*B.c:B.c,x=gx+(B.c-inRow)*cw/2+(j%B.c)*cw+5,y=gy+r*chh;put(ims[i],x,y,B.w,B.h);const nm=credit(picks[i].c.first);if(nm){pfont(doc,"bs",fs);doc.setTextColor(...D_INK);doc.text(clean(nm),x+B.w/2,y+B.h+fs+3,{align:"center"})}});continue}
       // the number of columns that gives the largest photos, with the grid centred on the sheet
       let cols=1,tw=0;for(let c=1;c<=12;c++){const rows=Math.ceil(ix.length/c),w=Math.min(aw/c,(ah/rows-lab)*4/5+8);if(w>tw){tw=w;cols=c}}
       const th=(tw-8)*5/4+lab,rows=Math.ceil(ix.length/cols),gx=m+(aw-cols*tw)/2,gy=top+Math.max(0,(ah-rows*th)/2);
@@ -3969,18 +3973,33 @@ async function motmYearPrint(ym,ids){const months=motmYearMonths(ym);
    already holds, a thread, the lens, a Project Wall, slides, Moments of the month, or a class's plans and their
    observations. Any holder can be exchanged, and the set prints as letter sheets and 11 by 17 sheets, each marked with its
    holder. Nothing new is written. Child height holders in the hallway, on doors and at the entry always carry a photo. */
-const WS_SZ={P:[11,17],Q:[17,11],L:[11,8.5],U:[8.5,11],C:[8.5,11],H:[5.5,8.5]};
-const WS_KIND={P:"11 by 17, upright",Q:"11 by 17, landscape",L:"Letter, landscape",U:"Letter, upright",C:"Letter, on a clipboard",H:"Half of a Two per page sheet"};
+const WS_SZ={P:[11,17],Q:[17,11],L:[11,8.5],U:[8.5,11],C:[8.5,11],H:[5.5,8.5],S:[11,3],M:[12,36]};
+const WS_KIND={P:"11 by 17, upright",Q:"11 by 17, landscape",L:"Letter, landscape",U:"Letter, upright",C:"Letter, on a clipboard",H:"Half of a Two per page sheet",S:"Small sign, cut from a letter sheet",M:"Mirrors, three 12 inch squares in one frame"};
 function wsSection(n,poster){const s=[],mid=(n-1)/2;let t=0,m=0,c=0;for(let j=0;j<n;j++){const x=(j-mid)*14;
     if(poster&&j===Math.floor(n/2))s.push({id:"p",k:"P",x,top:60.5,row:"Center, 11 by 17",lead:true});
     else{s.push({id:"t"+(++t),k:"L",x,top:60.5,row:"Top row, "+t});s.push({id:"m"+(++m),k:"L",x,top:49,row:"Middle row, "+m})}
     s.push({id:"c"+(++c),k:"U",x,top:37.5,row:"Children's row, "+c,child:true})}return s}
 function wsDoor(q){const s=q?[{id:"p",k:"Q",x:0,top:60.5,row:"Door, 11 by 17",lead:true}]:[];return s.concat([-1,1].map((d,i)=>({id:"c"+(i+1),k:"U",x:d*5.75,top:37.5,row:"Door, child height "+(i+1),child:true})))}
 function wsCarts(){return [0,1,2,3].map(j=>({id:"p"+(j+1),k:"Q",x:(j-1.5)*20,top:60.5,row:"Sheet "+(j+1),lead:j===0}))}
-function wsEntry(){const s=[{id:"head",k:"L",x:0,top:81.5,row:"Heading",role:"heading"},{id:"lens",k:"P",x:0,top:68.5,row:"The Lens",role:"lens"}];
-  [[-13,70],[13,70],[-13,58.5],[13,58.5]].forEach(([x,top],i)=>s.push({id:"s"+(i+1),k:"L",x,top,row:"Single moment "+(i+1),role:"kid"}));
-  [-13,0,13].forEach((x,i)=>s.push({id:"cl"+(i+1),k:"P",x,top:47,row:"Class sheet "+(i+1),role:"class",i}));
-  [-13,0,13].forEach((x,i)=>[-1,1].forEach((d,j)=>s.push({id:"t"+(i+1)+(j?"b":"a"),k:"H",x:x+d*2.75,top:27,row:"Two per page "+(i+1)+(j?", right":", left"),role:"kid",child:true,pair:i})));return s}
+/* The entry wall as one piece (December 29, 2026). The heading on two holders, the Lens sideways on 11 by 17 with a single
+   moment on each side, a small sign over a mirror at child height, and every child on eight letter sheets beside the mirror,
+   the oldest class at the top. No sheet with faces is taped, so no seam crosses a face. 35.5 inches wide, 14 to 75.5 inches. */
+function wsEntry(){const s=[-6,6].map((x,i)=>({id:"head"+(i+1),k:"L",x,top:75.5,row:"Heading "+(i+1),role:"heading",i}));
+  s.push({id:"lens",k:"Q",x:0,top:65.5,row:"The Lens",role:"lens"});
+  [-13.5,13.5].forEach((x,i)=>s.push({id:"s"+(i+1),k:"U",x,top:65.5,row:"Single moment "+(i+1),role:"kid"}));
+  s.push({id:"sign",k:"S",x:0,top:53.5,row:"Small sign",role:"sign"},{id:"mirror",k:"M",x:0,top:50,row:"Mirror",role:"mirror"});
+  [50,40.75,31.5,22.25].forEach((top,r)=>[-12.25,12.25].forEach((x,j)=>s.push({id:"cl"+(r*2+j+1),k:"L",x,top,row:"Class sheet "+(r*2+j+1),role:"class",i:r*2+j})));return s}
+// the heading's words shared between its holders, as evenly as their letters allow
+function wsHeadParts(c,n){const h=wsHeading(c),w=h.split(/\s+/).filter(Boolean);if(n<2||w.length<2)return [h];let best=1,d=1e9;
+  for(let i=1;i<w.length;i++){const x=Math.abs(w.slice(0,i).join(" ").length-w.slice(i).join(" ").length);if(x<d){d=x;best=i}}return [w.slice(0,best).join(" "),w.slice(best).join(" ")]}
+// every child on the class sheets. The sheets are shared by class size, the oldest class first, so its sheets hang highest,
+// and a class's children are spread evenly across its sheets by first name
+function wsEntrySheets(kids,n){const by=new Map();kids.forEach(r=>{const k=r.c.classroom||"";if(!by.has(k))by.set(k,[]);by.get(k).push(r)});
+  const age=l=>{const m=l.map(r=>kidMonths(r.c)).filter(x=>x!=null);return m.length?m.reduce((a,b)=>a+b,0)/m.length:null};
+  const rooms=[...by.keys()].map(k=>({k,l:by.get(k).slice().sort((a,b)=>a.c.first.localeCompare(b.c.first)),a:age(by.get(k)),n:1}))
+    .sort((x,y)=>x.a!=null&&y.a!=null&&x.a!==y.a?y.a-x.a:CLASSROOMS.indexOf(x.k)-CLASSROOMS.indexOf(y.k)).slice(0,n);
+  for(let t=rooms.length;t<n;t++){const r=rooms.slice().sort((x,y)=>y.l.length/y.n-x.l.length/x.n)[0];if(!r||r.l.length/r.n<=4)break;r.n++}
+  const out=[];rooms.forEach(r=>{let at=0;for(let i=0;i<r.n;i++){const m=Math.ceil((r.l.length-at)/(r.n-i));out.push({room:r.k,ids:r.l.slice(at,at+m).map(x=>x.c.id)});at+=m}});return out}
 function wsRoom(){const s=[{id:"cp",k:"Q",x:0,top:67,row:"Classroom plan",role:"cplan"}];
   [0,1,2].forEach(j=>{const x=(j-1)*21;s.push({id:"b"+(j+1),k:"C",x,top:53,row:"Clipboard "+(j+1),role:"plan",g:j});
     [[-4.75,37.5],[4.75,37.5],[-4.75,24],[4.75,24]].forEach(([dx,top],i)=>s.push({id:"e"+(j+1)+(i+1),k:"U",x:x+dx,top,row:"Evidence "+(j+1)+", "+(i+1),role:"ev",g:j}))});return s}
@@ -3992,7 +4011,7 @@ function wsPlaces(){const H=[["O2","Hallway, office door",wsDoor(1)],["O3","Hall
   const JOB={O1:["One project told in four parts, the first thing seen from the piazza.","project"],O3:["A school-wide project.","project"],O5:["Open, for a thread or studio documentation.","thread"],O7:["Open, for a thread or studio documentation.","thread"],
     K1:["The Lens opens the hallway.","lens"],K3:["Open since Farm to School moved to the piazza. A thread fits here.","thread"],K5:["A class's Project Wall, by the classroom doors.","project"],K8:["A class's thread, between the classroom doors.","thread"],K10:["A school-wide thread.","thread"]};
   const job=id=>JOB[id]||(/door/.test((H.find(h=>h[0]===id)||[])[1]||"")?["A door slide, one moment large, with two photos at child height.","slides"]:["",""]);
-  return [{id:"entry",name:"Entry wall",type:"entry",slots:wsEntry(),job:"We belong here. The Lens, every child on the class sheets, and single moments."},
+  return [{id:"entry",name:"Entry wall",type:"entry",slots:wsEntry(),job:"Our community. A mirror at child height, every child on the class sheets beside it, the Lens and single moments."},
     {id:"O1",name:"Hallway, above the lunch carts",type:"wall",slots:wsCarts(),job:job("O1")[0],prefer:job("O1")[1]},...H.map(([id,name,slots])=>({id,name,type:"wall",slots,job:job(id)[0],prefer:job(id)[1]})),
     ...CLASSROOMS.map(r=>({id:"room-"+r.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name:r+" classroom display",type:"room",room:r,slots:wsRoom(),job:"The week's Classroom plan, three plans on clipboards, and each plan's observations as evidence."}))]}
 // every lens the school keeps can fill a spot, each read with its own closer reading
@@ -4301,17 +4320,24 @@ async function wsItemDoc(it,slot){const k=it.key;let d=null;
   return Object.assign({},d,land&&slot.k==="L"?{tsize:"l"}:{},land&&ph?{sideHead:true}:{},{sq:false,flow:false,onePage:true,land:false,lp:land,pos:land?(ph?(d.pos==="right"?"right":"left"):"top"):(d.pos==="left"||d.pos==="right"||!d.pos?"top":d.pos)})}
 async function wsCapture(fn){const real=window.saveFile;let got=null;window.saveFile=async b=>{got=b};try{await fn()}finally{window.saveFile=real}return got}
 async function wsDocBlob(d,k){if(!d)return null;d=Object.assign({},d,{noFoot:true});if(k==="P"||k==="Q")return wsCapture(()=>wallPoster([d],"sheet"));if((d.photos||[]).length)await loadPhotos([d],true);return (await makePdf([d],"",'quiet'))||null}
-async function wsMotm(ym,ids,size,land){const s0=motmSize,l0=motmLand;motmSize=size;motmLand=land;try{return await wsCapture(()=>motmPrint(ym,ids))}finally{motmSize=s0;motmLand=l0}}
-const wsHeading=c=>String(c.heading==null?"We belong here":c.heading).trim();
+let motmOpt=null;
+async function wsMotm(ym,ids,size,land,opt){const s0=motmSize,l0=motmLand;motmSize=size;motmLand=land;motmOpt=opt||null;try{return await wsCapture(()=>motmPrint(ym,ids))}finally{motmSize=s0;motmLand=l0;motmOpt=null}}
+const wsHeading=c=>String(c.heading==null?"Our community":c.heading).trim(),wsSign=c=>String(c.sign==null?"We belong here":c.sign).trim();
+// the small sign over the mirror, 11 by 3 inches, at the top of a letter sheet with a line to cut along
+async function wsSignPdf(words){if(!window.jspdf)await TREE_KIT.loadScript(TREE_KIT.LIB.jspdf,"jspdf").catch(()=>{});if(!window.jspdf)return null;await loadPrintFonts();
+  const doc=TREE_KIT.pdf({unit:"pt",format:"letter",orientation:"landscape"}),W=792,H=216;let fs=120;pfont(doc,"bs",fs);while(fs>24&&doc.getTextWidth(clean(words))>W-90){fs-=2;pfont(doc,"bs",fs)}
+  doc.setTextColor(...D_INK);doc.text(clean(words),W/2,H/2+fs*.34,{align:"center"});doc.setDrawColor(160,168,163);doc.setLineWidth(.5);doc.setLineDashPattern([3,3],0);doc.line(14,H,W-14,H);doc.setLineDashPattern([],0);
+  pfont(doc,"fr",9);doc.setTextColor(...D_MUTED);doc.text("Cut along the dashed line. The sign is 11 by 3 inches.",W/2,H+16,{align:"center"});return doc.output("blob")}
 async function wsJobs(place,c){const jobs=[],add=(s,blob,x)=>{if(blob)jobs.push(Object.assign({k:s.k,row:s.row,blob},x||{}))};
   if(place.type==="wall"){const F=wsFillWall(place,c);for(const s of wsOrder(place.slots)){const it=F.out[s.id];if(it)add(s,await wsDocBlob(await wsItemDoc(it,s),s.k))}}
-  else if(place.type==="entry"){const F=wsFillEntry(place,c),ym=F.ym;
+  else if(place.type==="entry"){const F=wsFillEntry(place,c),ym=F.ym,heads=wsHeadParts(c,place.slots.filter(s=>s.role==="heading").length),sheets=wsEntrySheets(F.kids,place.slots.filter(s=>s.role==="class").length);
     for(const s of place.slots){
-      if(s.role==="heading"){const h=wsHeading(c);if(h)add(s,await makePdf([{centered:true,display:true,noFoot:true,type:"report",acc:"story",pos:"top",lp:true,tsize:"l",heading:true,title:h,details:[],photos:[],blocks:[]}],"",'quiet'))}
-      else if(s.role==="lens"){const d=await wsLensRun(c.lens||wsYearLens(),()=>lensPosterDoc("All"));if(d)add(s,await wsCapture(()=>wallPoster([d],"sheet")))}
-      else if(s.role==="class"){const room=CLASSROOMS[s.i],ids=room?F.kids.filter(r=>r.c.classroom===room).map(r=>r.c.id):[];if(ids.length)add(s,await wsMotm(ym,ids,"poster",s.k==="Q"),{row:room+" class sheet"})}
-      else if(s.k==="L"&&F.out[s.id])add(s,await wsMotm(ym,[F.out[s.id].c.id],"letter",true))}
-    for(let i=0;i<3;i++){const ids=place.slots.filter(s=>s.pair===i).map(s=>F.out[s.id]).filter(Boolean).map(r=>r.c.id);if(ids.length)add({k:"L",row:"Two per page "+(i+1)},await wsMotm(ym,ids,"half",false))}}
+      if(s.role==="heading"){const h=heads[s.i];if(h)add(s,await makePdf([{centered:true,display:true,noFoot:true,type:"report",acc:"story",pos:"top",lp:true,tsize:"l",heading:true,title:h,details:[],photos:[],blocks:[]}],"",'quiet'))}
+      // the Lens sideways, its photo kept to the left half and its words to the right, so the join of two letter sheets falls between them
+      else if(s.role==="lens"){const d=await wsLensRun(c.lens||wsYearLens(),()=>lensPosterDoc("All"));if(d)add(s,await wsCapture(()=>wallPoster([s.k==="Q"?Object.assign({},d,{sq:false,flow:false,land:false,lp:true,pos:"left",sideHead:true,half:true}):d],"sheet")))}
+      else if(s.role==="sign"){const w=wsSign(c);if(w)add(s,await wsSignPdf(w),{k:"L"})}
+      else if(s.role==="class"){const sh=sheets[s.i];if(sh)add(s,await wsMotm(ym,sh.ids,"class",true,{title:(sh.room?sh.room+" class":"Our children"),fill:true}),{row:(sh.room?sh.room+" class sheet":s.row)})}
+      else if(s.role==="kid"&&F.out[s.id])add(s,await wsMotm(ym,[F.out[s.id].c.id],"letter",s.k==="L"))}}
   else{const F=wsFillRoom(place,c);for(const s of place.slots){const v=F.out[s.id];if(!v)continue;
       if(s.role==="cplan")add(s,await wsCapture(()=>planPoster(v)));
       else if(s.role==="plan")add(s,await makePdf([v],"",'quiet'),{all:true,row:s.row+", "+planTitle(v)});
@@ -4370,17 +4396,19 @@ function renderWallsec(){const m=$("#main");if(!m)return;
       tray=`<label class="fld-label" style="display:grid;gap:4px;margin-top:10px;max-width:420px">Find a moment by a word<input data-wsfind="1" type="search" placeholder="such as cooking, goats or bridge" autocomplete="off"></label><div id="wsfound"></div>`+(list.length?grid(list.map(i=>pickBtn(i.key,i.thumb,i.label,(i.tier===1?"Related, ":i.tier===2&&!String(c.src).startsWith("mix:")?"From the year, ":"")+(i.at>1e9?shortDate(i.at):""),i.ids)).join("")):`<div class="cnt" style="margin-top:8px">Nothing else from ${c.src2?"these sources":"this source"} fits this holder${open.child?", since child height holders take photos of children only":""}. Widen the dates or add a second source.</div>`)+acts}}
   else if(place.type==="entry"){const t=new Date(),months=[];for(let i=0;i<13;i++)months.push(motmYm(new Date(t.getFullYear(),t.getMonth()-i,1)));if(!c.month)c.month=motmDefault();if(!LENSES.some(l=>l.id===c.lens))c.lens=wsYearLens();
     motmWatch(c.month);motmYearMonths(c.month).forEach(motmWatch);F=wsFillEntry(place,c);
-    for(const s of place.slots){if(s.role==="heading")tiles[s.id]=wsHeading(c)?{label:wsHeading(c),fixed:true}:null;
+    const heads=wsHeadParts(c,place.slots.filter(s=>s.role==="heading").length),sheets=wsEntrySheets(F.kids,place.slots.filter(s=>s.role==="class").length);
+    for(const s of place.slots){if(s.role==="heading")tiles[s.id]=heads[s.i]?{label:heads[s.i],fixed:true}:null;
+      else if(s.role==="sign")tiles[s.id]=wsSign(c)?{label:wsSign(c),fixed:true}:null;
+      else if(s.role==="mirror")tiles[s.id]={label:"Mirror",fixed:true};
       else if(s.role==="lens")tiles[s.id]=wsLensRun(c.lens,()=>LENS&&(has(LENS.description)||lensWallMoment("All"))?{label:"The Lens, "+(LENS.name||""),fixed:true}:null);
-      else if(s.role==="class"){const room=CLASSROOMS[s.i],n=room?F.kids.filter(r=>r.c.classroom===room).length:0;tiles[s.id]=n?{label:`${room} class sheet, ${n} children`,fixed:true}:null}
+      else if(s.role==="class"){const sh=sheets[s.i];tiles[s.id]=sh?{label:`${sh.room?sh.room+" class":"Our children"}, ${sh.ids.map(id=>(children.get(id)||{}).first||"").join(", ")}`,fixed:true}:null}
       else{const r=F.out[s.id];tiles[s.id]=r?{thumb:photoThumb(r.p.n),label:r.c.first}:null}}
-    ctl=fld("Month",`<select data-ws="month">${opt(months.map(x=>[x,motmName(x)]),c.month)}</select>`)+fld("Lens",`<select data-ws="lens">${opt(LENSES.filter(l=>l&&has(l.name)).map(l=>[l.id,l.name]),c.lens)}</select>`)+fld("Heading",`<input data-ws="heading" value="${esc(wsHeading(c))}">`);
-    {const one=place.slots.filter(s=>s.role==="kid"&&s.k==="L").length,two=new Set(place.slots.filter(s=>s.pair!=null).map(s=>s.pair)).size;
-      notes.push(`The landscape letter sheets are the heading${one?`, ${one} single moments`:""} and ${two} Two per page sheets with two children each, at child height.`)}
-    notes.push("The class sheets and the Lens come as they are. Change a child's moment on Moments of the month.");
+    ctl=fld("Month",`<select data-ws="month">${opt(months.map(x=>[x,motmName(x)]),c.month)}</select>`)+fld("Lens",`<select data-ws="lens">${opt(LENSES.filter(l=>l&&has(l.name)).map(l=>[l.id,l.name]),c.lens)}</select>`)+fld("Heading",`<input data-ws="heading" value="${esc(wsHeading(c))}">`)+fld("Small sign",`<input data-ws="sign" value="${esc(wsSign(c))}">`);
+    notes.push(`Every child is on a class sheet, ${sheets.map(x=>x.ids.length).join(", ")} to a sheet, the oldest class at the top. The mirror hangs from 14 to 50 inches off the floor.`);
+    notes.push("The Lens prints sideways on 11 by 17, its photo on the left half and its words on the right, so the join falls between them. Change a child's moment on Moments of the month.");
     if(open){if(open.role==="kid"){const list=F.kids.filter(r=>!F.used.has(r.c.id)).sort((a,b)=>String(a.c.classroom||"").localeCompare(String(b.c.classroom||""))||a.c.first.localeCompare(b.c.first)).map(r=>Object.assign(F.as(r),{r}));
         tray=grid(F.ch.sort(list).slice(0,80).map(x=>x.r).map(r=>pickBtn(r.c.id,photoThumb(r.p.n),r.c.first,r.c.classroom||"",[r.p.n.id])).join(""))+acts}
-      else tray=`<div class="cnt" style="margin-top:8px">${open.role==="heading"?"Type the heading above. Leave it blank for no heading sheet.":open.role==="lens"?"This is the Lens on 11 by 17 for display, as the Lens page prints it.":"This is the class sheet from Moments of the month for this month."}</div>`}}
+      else tray=`<div class="cnt" style="margin-top:8px">${open.role==="heading"?"Type the heading above. Its words are shared between the two holders. Leave it blank for no heading sheets.":open.role==="sign"?"Type the small sign above. It prints 11 by 3 inches at the top of a letter sheet, with a line to cut along.":open.role==="mirror"?"Three 12 inch mirrors stacked in one frame, from 14 to 50 inches off the floor. Nothing prints here.":open.role==="lens"?"This is the Lens sideways on 11 by 17, the photo on the left half and the words on the right.":"This class sheet shows each child\u2019s moment for this month, from Moments of the month."}</div>`}}
   else{F=wsFillRoom(place,c);c.week=F.week;
     for(const s of place.slots){const v=F.out[s.id];tiles[s.id]=!v?null:s.role==="cplan"?{label:"Classroom plan, week of "+shortDate(parseIso(F.week).getTime()),fixed:true}:s.role==="plan"?{label:planTitle(v)}:{thumb:v.thumb,label:v.label}}
     ctl=fld("Week",F.weeks.length?`<select data-ws="week">${opt(F.weeks.map(w=>[w,"Week of "+longDate(w)]),F.week)}</select>`:`<span class="cnt">No plans for this class yet.</span>`);
@@ -4390,7 +4418,7 @@ function renderWallsec(){const m=$("#main");if(!m)return;
         tray=(list.length?grid(list.map(i=>pickBtn(i.key,i.thumb,i.label,(i.linked?"":"From the class that week, ")+shortDate(i.at))).join("")):`<div class="cnt" style="margin-top:8px">No other observation for this plan or this class that week.</div>`)+acts}
       else tray=`<div class="cnt" style="margin-top:8px">This is the Classroom plan for the week, on 11 by 17 with both pages side by side.</div>`}}
   const filled=place.slots.filter(s=>tiles[s.id]).length,empty=place.slots.length-filled;
-  const count=k=>place.slots.filter(s=>k.includes(s.k)).length,shape=[[count("P"),"upright 11 by 17"],[count("Q"),"landscape 11 by 17"],[count("L")+count("H")/2,"landscape letter"],[count("U"),"upright letter"],[count("C"),"clipboards"]].filter(x=>x[0]).map(x=>x[0]+" "+x[1]).join(", ");
+  const count=k=>place.slots.filter(s=>k.includes(s.k)).length,shape=[[count("P"),"upright 11 by 17"],[count("Q"),"landscape 11 by 17"],[count("L")+count("H")/2,"landscape letter"],[count("U"),"upright letter"],[count("C"),"clipboards"],[count("S"),"small sign"]].filter(x=>x[0]).map(x=>x[0]+" "+x[1]).join(", ");
   const bx=place.slots.map(s=>{const [w,h]=WS_SZ[s.k];return [s.x-w/2,s.x+w/2,s.top,s.top-h]}),x0=Math.min(...bx.map(a=>a[0]))-2,x1=Math.max(...bx.map(a=>a[1]))+2,y1=Math.max(...bx.map(a=>a[2]))+2,y0=Math.min(...bx.map(a=>a[3]))-2,W=x1-x0,H=y1-y0;
   // a Two per page sheet is one landscape letter sheet with two children, so its two halves sit inside one sheet outline
   const frames=[...new Set(place.slots.filter(s=>s.pair!=null).map(s=>s.pair))].map(i=>{const ps=place.slots.filter(s=>s.pair===i),cx=ps.reduce((n,s)=>n+s.x,0)/ps.length,top=ps[0].top;
@@ -4398,7 +4426,7 @@ function renderWallsec(){const m=$("#main");if(!m)return;
   const marks={};for(const s of place.slots){const it=wsPieceAt(place,c,s,F);if(it)marks[s.id]=!!wsShown()[wsMarkId(place,s,it)]}
   const can=Object.keys(marks).length,up=Object.values(marks).filter(Boolean).length;
   const tile=s=>{const [w,h]=WS_SZ[s.k],t=tiles[s.id],on=!wsMarking&&wsOpen===s.id,mk=marks[s.id];
-    return `<button data-wsslot="${esc(s.id)}" aria-pressed="${wsMarking?!!mk:on}" ${wsMarking&&mk==null?"disabled":""} aria-label="${esc(s.row+", "+WS_KIND[s.k]+(t?", "+t.label:", empty")+(mk?", marked as up":""))}" title="${esc(s.row+(t?", "+t.label:", empty"))}" style="position:absolute;left:${((s.x-w/2-x0)/W*100).toFixed(2)}%;top:${((y1-s.top)/H*100).toFixed(2)}%;width:${(w/W*100).toFixed(2)}%;height:${(h/H*100).toFixed(2)}%;padding:0;overflow:hidden;background:#fff;border-radius:4px;cursor:pointer;border:${on?"3px solid var(--accent,#8c4632)":t?"1px solid #9aa09d":"1px dashed #b9bfbc"};${s.k==="C"?"border-top:6px solid #a9805c;":""}">
+    return `<button data-wsslot="${esc(s.id)}" aria-pressed="${wsMarking?!!mk:on}" ${wsMarking&&mk==null?"disabled":""} aria-label="${esc(s.row+", "+WS_KIND[s.k]+(t?", "+t.label:", empty")+(mk?", marked as up":""))}" title="${esc(s.row+(t?", "+t.label:", empty"))}" style="position:absolute;left:${((s.x-w/2-x0)/W*100).toFixed(2)}%;top:${((y1-s.top)/H*100).toFixed(2)}%;width:${(w/W*100).toFixed(2)}%;height:${(h/H*100).toFixed(2)}%;padding:0;overflow:hidden;background:#fff;border-radius:4px;cursor:pointer;border:${on?"3px solid var(--accent,#8c4632)":s.k==="M"?"4px solid #a9805c":t?"1px solid #9aa09d":"1px dashed #b9bfbc"};${s.k==="C"?"border-top:6px solid #a9805c;":""}${s.k==="M"?"background:linear-gradient(135deg,#eef4f7 0 40%,#dbe7ee 40% 60%,#eef4f7 60%);":""}">
       ${t&&t.thumb?`<img src="${esc(t.thumb)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`:`<span style="display:block;padding:4px;font-size:${t&&t.label.length>170?8:t&&t.label.length>100?9.5:11}px;line-height:1.25;color:${t?"var(--ink)":"#8a908d"};overflow:hidden">${esc(t?t.label:"Empty")}</span>`}${mk!=null&&(mk||wsMarking)?`<span aria-hidden="true" style="position:absolute;right:4px;bottom:4px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;line-height:1;border:2px solid #2b5b42;background:${mk?"#2b5b42":"#fff"};color:#fff">${mk?"✓":""}</span>`:""}</button>`};
   const main=open?wsMain(place,c,open,F):null,mainAt=main?main.key+"@"+main.moment:"";
   m.innerHTML=`<div class="head"><span class="eyebrow">Documentation</span><h2 style="margin-top:4px">Wall sections</h2>
@@ -6513,7 +6541,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="3df103d624b4";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="9b26ee3f16c2";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -17796,14 +17824,14 @@ function cLayout(doc,md,A){
       return k&&k>=min?{l,x0,pw,ww,h,s:k,area:l.items.reduce((n,o)=>n+o.w*o.h,0)}:null};
     // on a wall the photo takes as much of the sheet as the words allow at a readable size. A wide photo often prints larger
     // across the sheet, with its words beneath, so both are measured and the larger photo is used (December 27, 2026)
-    let best=null;if(wall){for(const min of [1.5,1.2,1]){for(const f of [.8,.76,.72,.68,.64,.6,.55]){const c=side(f,min);if(c&&(!best||c.area>best.area+1))best=c}
+    let best=null;if(wall){for(const min of [1.5,1.2,1]){for(const f of md.half?[.5,.46,.42]:[.8,.76,.72,.68,.64,.6,.55]){const c=side(f,min);if(c&&(!best||c.area>best.area+1))best=c}
         const ww=W*.94,h=headFor(ww),k0=grow.slice().reverse().find(k=>k>=min),wh0=meas(k0,ww),ph0=H-h.hh-wh0-10;
-        if(ph0>H*.4){const l=cPhotos(ps,CM,top,W,ph0),area=l.items.reduce((n,o)=>n+o.w*o.h,0);if(!best||area>best.area*1.05)best={under:true,l,h,ww,area,s:k0}}
+        if(ph0>H*.4&&!md.half){const l=cPhotos(ps,CM,top,W,ph0),area=l.items.reduce((n,o)=>n+o.w*o.h,0);if(!best||area>best.area*1.05)best={under:true,l,h,ww,area,s:k0}}
         if(best)break}}
     if(best&&best.under){const {l,h,ww}=best,room=H-l.h-10-h.hh;s=grow.find(k=>whole(k,ww)&&meas(k,ww)<=room)||best.s;const wh=meas(s,ww),y0=top+l.h+10+Math.max(0,(room-wh)/2);
       l.items.forEach(o=>ops.push({t:"img",x:o.x,y:o.y,w:o.w,h:o.h,key:o.p.key,src:o.p.src}));h.head.forEach(o=>ops.push({t:"text",x:PWd/2,y:y0+o.dy,k:o.k,s:o.s,c:o.c,txt:o.txt}));
       ops.push({t:"line",x1:PWd/2-ww*.2,y1:y0+h.rule,x2:PWd/2+ww*.2,y2:y0+h.rule,c:A.c,w:1});cWords(doc,md,A,s,PWd/2,ww,y0+h.hh,ops);return {ops,s,over,PW:PWd,PH:PHd,land,sq,pos}}
-    if(!best){const l=cPhotos(ps,0,top,W*.64,H),x0=Math.min(...l.items.map(o=>o.x)),pw=Math.max(...l.items.map(o=>o.x+o.w))-x0,ww=W-pw-gp,h=headFor(ww);let k=grow.find(k=>meas(k,ww*.92)<=(H-h.hh)*.9);if(!k){k=.8;over=true}best={l,x0,pw,ww,h,s:k}}
+    if(!best){const l=cPhotos(ps,0,top,W*(md.half?.5:.64),H),x0=Math.min(...l.items.map(o=>o.x)),pw=Math.max(...l.items.map(o=>o.x+o.w))-x0,ww=W-pw-gp,h=headFor(ww);let k=grow.find(k=>meas(k,ww*.92)<=(H-h.hh)*.9);if(!k){k=.8;over=true}best={l,x0,pw,ww,h,s:k}}
     // a few words grow to fill their column, so a short line is read from across the hall
     s=best.s;const {l:lay0,x0,pw,ww,h}=best,tw=ww*(wall?1:.92),px=pos==="right"?CM+ww+gp:CM,cx=(pos==="right"?CM:CM+pw+gp)+ww/2;
     const wh=meas(s,tw),y0=top+Math.max(0,(H-h.hh-wh)/2),py=top+(H-lay0.h)/2;

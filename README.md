@@ -1446,3 +1446,15 @@ After the technical audit of December 18, 2026 the director authorized a set of 
   - fixture. A signed-in test page tells the school hours rule that it is a Saturday at noon, so the tests give the same result at any hour. s99-background sets its own times.
   - s98-opening. It read the clock twice and failed when a millisecond passed between the readings. It now reads it once.
 - **Two tests fail now and then**, the books test in s49-books and one Educators pages check in ui. The books test does so on the earlier code as well. The causes are not found.
+
+## The entry wall as one piece (December 29, 2026)
+
+The Entry wall in Wall sections is now one composed piece, 35.5 inches wide, from 14 to 75.5 inches off the floor.
+
+- The heading, "Our community" unless another is typed, is shared between two landscape letter holders at the top.
+- The Lens prints sideways on 11 by 17. Its photo keeps to the left half and its words to the right, so the join of two letter sheets falls between them. An upright letter single moment sits on each side.
+- A small sign, "We belong here" unless another is typed, prints 11 by 3 inches at the top of a letter sheet with a line to cut along. It hangs just above the mirror.
+- The mirror is three 12 inch squares in one frame, from 14 to 50 inches off the floor. Nothing prints for it.
+- Every child is on a class sheet. Eight landscape letter sheets hang beside the mirror, four on each side. The sheets are shared by class size, and the oldest class hangs highest. Each photo is cut close on the child's face and fills its sheet.
+
+Nothing with faces is taped from two sheets. The Two per page sheets and the 11 by 17 class sheets are no longer part of this wall. Both still print from Moments of the month.
