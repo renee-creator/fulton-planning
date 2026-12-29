@@ -3573,7 +3573,7 @@ function wsKidRecord(id){const names=new Map(wsPlaces().map(p=>[p.id,p.name])),c
     return `<label style="display:grid;grid-template-columns:22px 64px 1fr;gap:10px;align-items:center;cursor:pointer;font-size:14px"><input type="checkbox" data-wsup="${esc(k)}" data-kid="${esc(id)}" ${on?"checked":""} style="width:20px;height:20px;margin:0">${src?`<img src="${esc(src)}" alt="" loading="lazy" style="width:64px;height:52px;object-fit:cover;border-radius:6px;display:block;${on?"":"opacity:.4"}">`:`<span></span>`}<span style="min-width:0"><span style="display:block">${esc(x.key.startsWith("kid:")?"Moment of the month":x.key.startsWith("n:")&&notices.get(x.key.slice(2))&&obsLabel(notices.get(x.key.slice(2)))||x.label||"A display piece")}</span><span class="cnt">${esc(names.get(x.place)||"Display")} · ${shortDate(x.at)}${on?"":" · Not displayed"}</span></span></label>`}).join("")}</div>`}
 function wsShownCard(){const n=wsShownCounts(),kids=kidsAt(),rooms=[...new Set(kids.map(c=>c.classroom||""))].sort(),top=Math.max(4,...kids.map(c=>n[c.id]||0)),none=kids.filter(c=>!n[c.id]).length;
   return `<section class="card"><div class="secthead"><h3 style="font-size:17px">Children on display this school year</h3><span class="cnt">${none?`${none} of ${kids.length} not shown yet`:"Every child has been shown"}</span></div>
-    <div class="cnt" style="margin-top:4px">Counts the pieces marked as up. Tap a name to see each piece and take off any that did not go up. Class sheets and plans are left out, since they are the whole class.</div>
+    <div class="cnt" style="margin-top:4px">TREE chooses from this record, so children shown least come first each time a display changes. Counts the pieces marked as up. Tap a name to see each piece and take off any that did not go up. Class sheets and plans are left out, since they are the whole class.</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 28px;margin-top:12px">${rooms.map(r=>`<div><div class="lbl" style="margin-bottom:6px">${esc(r?r+" class":"No class yet")}</div>${kids.filter(c=>(c.classroom||"")===r).sort((a,b)=>(n[a.id]||0)-(n[b.id]||0)||a.first.localeCompare(b.first)).map(c=>{const v=n[c.id]||0;
       const op=wsKidOpen===c.id;return `<div><button class="linkbtn" data-wskid="${esc(c.id)}" aria-expanded="${op}" style="width:100%;text-align:left;text-decoration:none;color:var(--ink);display:grid;grid-template-columns:minmax(80px,1fr) 1.2fr 5.6em;gap:8px;align-items:center;padding:3px 0;font-size:14px"><span style="text-decoration:underline;text-underline-offset:3px">${esc(c.first+(c.last?" "+c.last[0]:""))}</span><span aria-hidden="true" style="height:8px;border-radius:4px;background:#e8ebe9;overflow:hidden"><span style="display:block;height:100%;width:${Math.round(v/top*100)}%;background:#2b5b42"></span></span><span class="cnt" style="white-space:nowrap">${v||"Not yet"}</span></button>${op?wsKidRecord(c.id):""}</div>`}).join("")}</div>`).join("")}</div></section>`}
 /* Fresh photos first, and the children varied (December 27, 2026). A photo marked as up this school year, or printed or chosen
@@ -3595,7 +3595,7 @@ function wsChooser(c){const used=new Set(),now=new Set(),year=wsShownCounts(),he
     if(ks.some(([,k])=>up.has(k)))continue;for(const [sl,k] of ks){const pin=(d.pins||{})[sl];for(const i of pin&&pin.key===k?pin.ids||[]:/^(n|s|w):/.test(k)?wsPieceIds({key:k}):[])now.add(wsMoment(i))}}
   // the places before this one, as they stand, and the children they show
   for(const p of wsPlaces()){if(p.id===self)break;if(p.type==="room")continue;const up=items.some(x=>x.place===p.id);for(const x of wsHallOf(p.id)){x.ids.forEach(i=>now.add(wsMoment(i)));if(!up)x.kids.forEach(k=>{year[k]=(year[k]||0)+1})}}
-  const memo=new Map(),of=it=>{const k=it.key+"|"+(it.moment||"");if(!memo.has(k)){const ids=wsPieceIds(it);memo.set(k,{ids,ms:ids.map(wsMoment),kids:wsPieceKids(it),room:ids.length?(notices.get(ids[0])||{}).classroom||"":""})}return memo.get(k)};
+  let level=null;const memo=new Map(),of=it=>{const k=it.key+"|"+(it.moment||"");if(!memo.has(k)){const ids=wsPieceIds(it);memo.set(k,{ids,ms:ids.map(wsMoment),kids:wsPieceKids(it),room:ids.length?(notices.get(ids[0])||{}).classroom||"":""})}return memo.get(k)};
   const other=it=>of(it).ms.some(i=>now.has(i)),was=it=>other(it)||of(it).ms.some(i=>used.has(i)),again=it=>of(it).ms.some(i=>taken.has(i));
   // the children on display least, then a child and a class not yet in this section. One child already here counts for the
   // whole photo, so a group photo does not hide a repeat
@@ -3605,6 +3605,9 @@ function wsChooser(c){const used=new Set(),now=new Set(),year=wsShownCounts(),he
     // among pieces close in turn it goes first. A moment in another place now, or already in this section, is left for a
     // person to choose, unless any is asked for
     best:(l,up,any)=>{let b=null,bs=null;for(const it of l){if(!any&&(other(it)||again(it)))continue;let off=0;if(up!=null){const n=notices.get(of(it).ids[0]),r=n&&n.photo&&n.photo.w?n.photo.h/n.photo.w:0;if(r&&(up?r<.95:r>1.05))off=.6}const v=[was(it)?1:0,score(it)+off];if(!b||v[0]<bs[0]||(v[0]===bs[0]&&v[1]<bs[1]-1e-9)){b=it;bs=v}}return b},
+    // a child on display more than most this school year. The year's count is every piece marked as up, and what the other
+    // places show now. More than most is over the average for all children, by more than one piece
+    ahead:it=>{if(level==null){const ks=kidsAt();level=Math.floor(ks.reduce((n,c)=>n+(year[c.id]||0),0)/Math.max(1,ks.length))+1}return of(it).kids.some(k=>(year[k]||0)+(here[k]||0)>level)},
     // how many times the child most seen in this section is already in it
     rep:it=>Math.max(0,...of(it).kids.map(k=>here[k]||0)),
     sort:l=>l.map((it,i)=>[it,was(it)||again(it)?1:0,score(it),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]||a[3]-b[3]).map(x=>x[0]),again}}
@@ -3714,10 +3717,11 @@ function wsFillWall(place,c){const pool=[],seen=new Set();for(const s of [c.src,
   const by=new Map(pool.map(i=>[i.key,i])),out={},used=new Set(),tiers=(f,fn)=>{const T=[f.filter(i=>!i.tier),f.filter(i=>i.tier===1&&i.rank<36),f.filter(i=>i.tier===1),f.filter(i=>i.tier===2)],cap=(n,l)=>fn(l.filter(i=>ch.rep(i)<=n));
     // a child is in a section once before anyone is in it twice, and twice at most while any other moment is left. The
     // source's own moments and the related ones are tried first each time, then the mix (December 29, 2026)
-    // a photo not yet on a wall always goes before one that has been
-    const U=T.map(l=>l.filter(i=>!ch.was(i)));
-    return cap(0,U[0])||cap(0,U[1])||cap(0,U[2])||cap(1,U[0])||cap(1,U[1])||cap(1,U[2])||cap(0,U[3])||cap(1,U[3])||fn(U[0])||fn(U[1])||fn(U[2])||fn(U[3])
-      ||cap(0,T[0])||cap(0,T[1])||cap(0,T[2])||cap(1,T[0])||cap(1,T[1])||cap(1,T[2])||cap(0,T[3])||cap(1,T[3])||fn(T[0])||fn(T[1])||fn(T[2])||fn(T[3])};
+    // a photo not yet on a wall goes before one that has been, and a child already on display more than most this school
+    // year waits for the others. Displays change one at a time, so the year's record decides, not what hangs today
+    const chain=X=>cap(0,X[0])||cap(0,X[1])||cap(0,X[2])||cap(1,X[0])||cap(1,X[1])||cap(1,X[2])||cap(0,X[3])||cap(1,X[3])||fn(X[0])||fn(X[1])||fn(X[2])||fn(X[3]);
+    const U=T.map(l=>l.filter(i=>!ch.was(i))),due=X=>X.map(l=>l.filter(i=>!ch.ahead(i)));
+    return chain(due(U))||chain(U)||chain(due(T))||chain(T)};
   for(const s of place.slots){const p=c.picks[s.id];if(p==="empty")out[s.id]=null;else if(p&&by.has(p)&&!used.has(p)&&(!s.child||by.get(p).childOk)&&(s.lead||!by.get(p).open)){out[s.id]=by.get(p);used.add(p)}}
   const ch=wsChooser(c),free=()=>pool.filter(i=>!used.has(i.key)),take=(s,it)=>{out[s.id]=it||null;if(it){used.add(it.key);ch.add(it)}};
   for(const it of Object.values(out))ch.add(it);

@@ -1409,6 +1409,7 @@ When Wall sections fills a spot, a photo that is already on a wall is offered af
 - A title that is only the start of a longer sentence becomes the whole sentence when it is short, or comes off when the words are printed below. Long titles shrink and are never cut. See wholeTitle.
 - Exchanging one holder changes that holder alone. The rest of the set is held in place first (wsKeepSet), and Shuffle lets go of what was held that way.
 - In a hallway section a child appears once before anyone appears twice, and twice at most while any other moment is left. When a source's own moments are all of the same few children, related moments of other children fill the rest, then the mix.
+- The school year's record decides, since displays change one at a time. A child whose count of marked pieces, with what the other places show now, is over the average for all children by more than one piece waits until the others catch up.
 - See wsChooser and wsPin.
 
 ## Tour flyer (December 21, 2026)
