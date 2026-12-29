@@ -105,6 +105,23 @@ test('the director writes the words on a main sheet, and the project, thread and
   await s.p.evaluate(() => { window.__b = document.querySelector('[data-wsw="exp"]'); renderWallsec(); });
   assert.ok(await s.p.evaluate(() => window.__b === document.querySelector('[data-wsw="exp"]') && document.activeElement === window.__b), 'the box is never replaced while she writes');
   await s.p.locator('[data-wsw="t"]').fill('A community of kindness'); await s.p.locator('[data-wsw="intent"]').fill(''); await s.p.evaluate(() => document.activeElement.blur()); await s.p.waitForTimeout(1600);
+  // Write more with TREE drafts one passage, and nothing changes until she chooses Use this
+  await s.p.evaluate(() => { window.__asked = []; window.askRead = async (pr, o) => { window.__asked.push({ pr, o }); return { text: 'Children were asking big questions about belonging \u2014 and they kept returning to them.', enough: true, quote: 3, note: 'Added what the children returned to.' }; }; });
+  await s.p.click('[data-wsmore="under"]'); await s.p.locator('[data-wsmoreq="under"]').fill('say why it matters'); await s.p.evaluate(() => renderWallsec());
+  assert.strictEqual(await s.p.locator('[data-wsmoreq="under"]').inputValue(), 'say why it matters', 'the page stays still while she asks');
+  const before = await s.p.locator('[data-wsw="under"]').inputValue(); await s.p.click('[data-wsmorego="under"]'); await s.p.locator('[data-wsmoreuse="under"]').waitFor();
+  assert.strictEqual(await s.p.locator('[data-wsw="under"]').inputValue(), before, 'a draft changes nothing by itself');
+  const more = await s.p.evaluate(() => ({ pr: window.__asked[0].pr, o: window.__asked[0].o, box: document.querySelector('[data-wsmorebox="under"]').textContent }));
+  assert.match(more.pr, /say why it matters/); assert.match(more.pr, /Checked quotations/); assert.match(more.pr, /Rachel Carson, The Sense of Wonder, 1965/); assert.strictEqual(more.o.purpose, 'wallwords');
+  assert.match(more.box, /belonging, and they kept returning/, 'no dash reaches the draft'); assert.match(more.box, /A checked quote that fits/); assert.match(more.box, /Rachel Carson/);
+  await s.p.click('[data-wsmoreuse="under"]'); await s.p.waitForTimeout(1500);
+  assert.strictEqual(await s.p.locator('[data-wsw="under"]').inputValue(), 'Children were asking big questions about belonging, and they kept returning to them.');
+  await s.p.locator('[data-wsw="under"]').fill('Perhaps children are working out belonging.'); await s.p.evaluate(() => document.activeElement.blur()); await s.p.waitForTimeout(1500);
+  // an observation sheet with words can be written for the wall too, and a photo sheet at child height cannot
+  const any = await s.p.evaluate(async () => { const place = wsPlaces().find(p => p.id === wsPlaceId), c = wsCfg(wsPlaceId), F = wsFillWall(place, c), sl = place.slots.find(x => !x.child && !x.lead && F.out[x.id] && F.out[x.id].key.startsWith('n:')), kid = place.slots.find(x => x.child && F.out[x.id]);
+    if (!sl) return { none: true }; const M = wsMain(place, c, sl, F), raw = await M.make(true), part = dispParts(raw, '').find(x => x.f === 'text' || x.f === 'words'); dispItems()[M.key] = { [part.k]: { v: 'Written for the wall.' } };
+    const fin = await wsItemDoc(F.out[sl.id], sl), txt = JSON.stringify(fin.blocks); delete dispItems()[M.key]; return { key: M.key, hit: /Written for the wall\./.test(txt), kid: kid ? !!wsMain(place, c, kid, F) : false, orig: notices.get(M.key.slice(7)).noticed }; });
+  if (!any.none) { assert.match(any.key, /^item:n:/); assert.ok(any.hit, 'the sheet prints the wall wording'); assert.strictEqual(any.kid, false); assert.ok(!/Written for the wall/.test(any.orig), 'the observation keeps its own words'); }
   if (process.env.SHOT) await s.p.screenshot({ path: process.env.SHOT, fullPage: true });
   const r = await s.p.evaluate(async () => {
     const x = projects.get('p1'), d = wsOpening(x), wall = wallOpeningDoc(Object.assign({}, x, { wall: Object.assign({}, x.wall, { opening: true }) }));

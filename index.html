@@ -4044,13 +4044,17 @@ function dispApply(key,d,moment){const mine=dispItems()[key];if(!d||!mine)return
     if(x.k==="t"){if(v)out.title=v}else if(x.k==="i")out.intro=v;else if(!v)drop.add(x.i);else out.blocks[x.i]=Object.assign({},out.blocks[x.i],{[x.f]:v})}
   out.blocks=out.blocks.filter((b,i)=>!drop.has(i));return out}
 // the main sheet in an open holder, its key, its moment, and how to make it with and without the director's words
-function wsMain(place,c,slot,F){if(!slot)return null;const k=slot.role==="lens"?"lens:"+c.lens+"|All":place.type==="wall"&&F.out[slot.id]?F.out[slot.id].key:"";
+function wsMain(place,c,slot,F){if(!slot)return null;const k=slot.role==="lens"?"lens:"+c.lens+"|All":(place.type==="wall"||slot.role==="ev")&&F.out[slot.id]?F.out[slot.id].key||"":"";
   if(k.startsWith("lens:")){const [lid,room]=k.slice(5).split("|"),r=room||"All";return {key:"lens:"+lid,moment:wsLensRun(lid,()=>{const m=lensWallMoment(r);return m?m.planId:""}),make:raw=>wsLensRun(lid,()=>lensPosterDoc(r,raw))}}
   if(k.startsWith("w:open:")){const id=k.slice(7);return {key:"project:"+id,moment:"",make:async raw=>wsOpening(projects.get(id),raw)}}
   if(k.startsWith("tc:")){const id=k.slice(3),mo=F.out[slot.id].moment||"";return {key:"thread:"+id,moment:mo,make:async raw=>threadCenterDoc(threads.get(id),mo?notices.get(mo):null,raw)}}
+  // every other sheet that carries words, an observation, a slide, a project wall sheet or a closer reading (December 29, 2026).
+  // A photo sheet at child height has no words to write
+  if(wsWordy(k,slot)){const it=F.out[slot.id];return {key:"item:"+k,moment:"",make:async raw=>wsItemDoc(it,slot,raw)}}
   return null}
+const wsWordy=(k,slot)=>!slot.child&&(/^(lm|s):/.test(k)||(k.startsWith("w:")&&!k.startsWith("w:open:"))||(k.startsWith("n:")&&(slot.role==="ev"||!slot.lead)));
 let wsWordsOpen="",wsLater=false,wsFindCtx=null,wsFindT=0;
-const wsTyping=()=>{const a=document.activeElement;return !!(a&&a.dataset&&(a.dataset.wsw!=null||(a.dataset.wsfind!=null&&a.value))&&a.closest("#main"))};
+const wsTyping=()=>{const a=document.activeElement;return !!(a&&a.dataset&&(a.dataset.wsw!=null||(a.dataset.wsfind!=null&&a.value))&&a.closest("#main"))||[...document.querySelectorAll("#main [data-wsmorebox]")].some(b=>b.firstChild)};
 // the find box fills its own list as a word is typed, and the page around it stays still
 document.addEventListener("input",e=>{const t=e.target;if(view!=="wallsec"||!t.dataset||t.dataset.wsfind==null)return;clearTimeout(wsFindT);wsFindT=setTimeout(()=>{const box=document.getElementById("wsfound"),X=wsFindCtx;if(!box||!X)return;
     const q=t.value.trim();if(q.length<2){box.innerHTML="";return}const all=wsFind(q).filter(i=>!X.F.used.has(i.key)),l=X.F.ch.sort(all).slice(0,60);
@@ -4059,11 +4063,78 @@ async function wsWordsDraw(M){const at=M.key+"@"+M.moment,raw=await M.make(true)
   if(!box||box.dataset.at!==at||wsTyping())return;if(!raw){box.innerHTML=`<div class="cnt">This sheet has no words yet.</div>`;return}
   const mine=dispItems()[M.key]||{},now=new Map(dispParts(fin&&fin.src?Object.assign({},fin.src,{title:fin.title,intro:fin.intro}):fin||raw,M.moment).map(x=>[x.k,x])),shown=new Set((fin?fin.blocks:[]).map(b=>b.label||""));
   const lens=M.key.startsWith("lens:");
-  box.innerHTML=`<div class="cnt">Write these for the wall. The ${lens?"lens":M.key.startsWith("project:")?"project":"thread"} itself stays as the team wrote it. Leave a passage blank to take it off the sheet.</div>
+  wsWordsM={M,raw};
+  box.innerHTML=`<div class="cnt">Write these for the wall. The ${lens?"lens":M.key.startsWith("project:")?"project":M.key.startsWith("thread:")?"thread":M.key.startsWith("item:n:")?"observation":M.key.startsWith("item:s:")?"slide":"record"} itself stays as the team wrote it. Leave a passage blank to take it off the sheet.</div>
     <div style="display:grid;gap:12px;margin-top:10px">${dispParts(raw,M.moment).map(x=>{const e=mine[x.k],own=e&&e.v!=null,n=now.get(x.k),v=own?e.v:n?n.text:x.text,off=lens&&x.f==="text"&&!(own&&!String(v).trim())&&!shown.has(x.label);
       return `<div><label class="fld-label" style="display:grid;gap:4px">${esc(x.label)}<textarea data-wsw="${esc(x.k)}" data-key="${esc(M.key)}" data-was="${esc(x.text)}" rows="${Math.min(7,Math.max(x.title?1:2,Math.ceil(String(v).length/85)))}" style="width:100%">${esc(v)}</textarea></label>
+        <div class="cnt"><button class="linkbtn" data-wsmore="${esc(x.k)}">Write more with TREE</button></div><div data-wsmorebox="${esc(x.k)}"></div>
         ${off?`<div class="cnt">Left off for now, since the sheet is full. Shorten another passage to make room.</div>`:""}
         ${own?`<div class="cnt" style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center"><button class="linkbtn" data-wswback="${esc(x.k)}" data-key="${esc(M.key)}">Use the original words</button><span>${e.was&&e.was!==x.text?"The original has changed since you wrote this. It now reads, ":"The original reads, "}“${esc(firstLine(x.text,240))}”</span></div>`:""}</div>`}).join("")}</div>`}
+/* Write more with TREE (December 29, 2026). Beside each passage of a wall sheet the director asks for more, and TREE drafts
+   that one passage from the school's own records, with a sentence or two on why the learning matters. Nothing changes on
+   the sheet until she chooses Use this. A quotation is only ever offered from the checked list below, never written by the
+   model. Each was read in its source before it went in. Malaguzzi, as the lens quotes above. Carson, The Sense of Wonder,
+   Harper & Row 1965. Dewey, My Pedagogic Creed, The School Journal, January 1897. Vygotsky, Mind in Society, Harvard 1978. */
+let wsWordsM=null;
+const wallQuotes=()=>[...LENS_QUOTES.map(q=>({text:q.text,by:q.by})),
+  {text:"\u2026he needs the companionship of at least one adult who can share it\u2026",by:"Rachel Carson, The Sense of Wonder, 1965"},
+  {text:"\u2026education, therefore, is a process of living and not a preparation for future living.",by:"John Dewey, My Pedagogic Creed, 1897"},
+  {text:"\u2026what a child can do with assistance today she will be able to do by herself tomorrow.",by:"Lev Vygotsky, Mind in Society, 1978"}];
+function wsMoreRecords(M){const k=M.key,out=[];if(M.moment&&notices.get(M.moment))out.push(notices.get(M.moment));
+  if(k.startsWith("item:n:")){const n=notices.get(k.slice(7));if(n)out.push(n)}
+  if(k.startsWith("thread:")){const th=threads.get(k.slice(7));if(th)wsThreadMoments(th).slice(0,12).forEach(n=>out.push(n))}
+  return [...new Set(out)].filter(n=>n&&!n.deleted)}
+function wsMorePrompt(M,raw,part,cur,ask){const mode=PRINT.names,words=t=>String(t||"").trim().split(/\s+/).filter(Boolean).length,cap=Math.min(110,Math.max(60,words(cur)+50));
+  const rest=dispParts(raw,M.moment).filter(x=>x.k!==part.k&&has(x.text)).map(x=>x.label+"\n"+x.text),det=(raw.details||[]).filter(has).join(", ");
+  const recs=wsMoreRecords(M).map(n=>[longDate(iso(new Date(n.at||Date.now()))),n.classroom?n.classroom+" class":"",displayText(String(n.noticed||"").slice(0,900),mode)].filter(has).join(". "));
+  return STYLE+`
+
+You are helping the director write the words on a sheet that hangs on our documentation wall. Families, visitors and educators read it. Rewrite one passage of the sheet so it says more, following the director's request.
+
+Rules for this passage.
+- Use only what the school's records below say happened. Add no event, child, material, date or spoken words that are missing from them.
+- You may add one or two sentences of general early childhood understanding that explain why this learning matters. Name no study, author, book or statistic, and write no quotation.
+- When you use a professional term, give the plain everyday words first and the term in parentheses after them.
+- Describe what children did and thought. Do not label a child or a group. Never reduce dysregulation to being overwhelmed or needing to calm down.
+- Do not use the words promise, teepee or daycare.
+- Keep names exactly as they appear in the records.
+- ${part.title?"This passage is the sheet's title. Write a whole title of at most nine words.":`Write at most ${cap} words, in short sentences, as one paragraph.`}
+- If the records hold nothing more to say for this request, return the passage unchanged and set "enough" to false.
+
+Checked quotations. If one of these fits this passage closely, give its number in "quote". Otherwise give 0. Never write a quotation into the passage yourself.
+${wallQuotes().map((q,i)=>`${i+1}. ${q.text} ${q.by}`).join("\n")}
+
+The passage to rewrite, named "${part.label}".
+${cur||"(empty)"}
+
+The director's request.
+${ask||"Say more about what happened and why it matters."}
+
+The rest of the sheet.
+${[det,...rest].filter(has).join("\n\n")||"(nothing else)"}
+
+The school's records.
+${recs.join("\n\n")||"(only the sheet above)"}
+
+Return only JSON {"text": string, "enough": boolean, "quote": number, "note": string}. In "note", write one short sentence saying what you added, or what the records lacked.`}
+const wsMoreTidy=t=>String(t||"").replace(/\s*[\u2014\u2013]\s*/g,", ").replace(/(\D):\s+(\S)/g,(m,a,b)=>a+". "+b.toUpperCase()).replace(/\s+/g," ").trim();
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-wsmore],[data-wsmorego],[data-wsmoreuse],[data-wsmorequote],[data-wsmoreshut]");if(!t||view!=="wallsec")return;if(!isDirector()||VIEW_AS||!wsWordsM)return;
+  const d=t.dataset,k=d.wsmore||d.wsmorego||d.wsmoreuse||d.wsmorequote||d.wsmoreshut,find=(a,v)=>[...document.querySelectorAll("#wswords ["+a+"]")].find(x=>x.getAttribute(a)===v),box=find("data-wsmorebox",k),ta=find("data-wsw",k);if(!box||!ta)return;
+  const {M,raw}=wsWordsM,part=dispParts(raw,M.moment).find(x=>x.k===k);if(!part)return;
+  const shut=()=>{box.innerHTML="";box._d=null;if(wsLater&&!wsTyping())renderWallsec()},put=v=>{ta.value=v;ta.rows=Math.min(9,Math.max(2,Math.ceil(v.length/85)));ta.dispatchEvent(new Event("input",{bubbles:true}))};
+  const ask=q=>`<div style="display:grid;gap:6px;margin:6px 0 4px;padding:10px;border:1px solid var(--line,#d6dbd8);border-radius:8px"><label class="fld-label" style="display:grid;gap:4px">What should TREE add or change here?<textarea data-wsmoreq="${esc(k)}" rows="2" style="width:100%" placeholder="such as, add what the children discovered, or say why this matters for families">${esc(q||"")}</textarea></label>
+    <div class="actions" style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn small" data-wsmorego="${esc(k)}">Draft it</button><button class="btn small ghost" data-wsmoreshut="${esc(k)}">Close</button></div></div>`;
+  if(d.wsmoreshut!=null){shut();return}
+  if(d.wsmore!=null){if(box.firstChild&&!d.again){shut();return}box.innerHTML=ask("");const q=box.querySelector("textarea");if(q)q.focus();return}
+  if(d.wsmoreuse!=null){if(box._d){put(box._d.text);toast("The new words are on the sheet. You can still edit them.")}shut();return}
+  if(d.wsmorequote!=null){const q=box._d&&box._d.q;if(q){put((ta.value.trim()+" \u201c"+q.text+"\u201d "+q.by+".").trim());t.disabled=true;t.textContent="Quote added"}return}
+  const qa=box.querySelector("textarea"),want=qa?qa.value.replace(/\s+/g," ").trim():"";box.innerHTML=`<div class="cnt" style="margin:6px 0">TREE is drafting. This takes a few seconds.</div>`;
+  try{const out=await askRead(wsMorePrompt(M,raw,part,ta.value.trim(),want),{modelTier:"complex",cache:false,purpose:"wallwords"});if(!box.isConnected)return;
+    const text=displayText(wsMoreTidy(out&&out.text),PRINT.names),qs=wallQuotes(),q=!part.title&&out&&out.quote>0?qs[Math.round(out.quote)-1]:null,same=!text||text===ta.value.trim()||(out&&out.enough===false);box._d={text,q};
+    box.innerHTML=`<div style="display:grid;gap:8px;margin:6px 0 4px;padding:10px;border:1px solid var(--accent,#8c4632);border-radius:8px">${same?`<div class="cnt">Our records have nothing more to add for this. ${esc(wsMoreTidy(out&&out.note))}</div>`:`<div class="fld-label">TREE\u2019s draft</div><div style="white-space:pre-wrap;line-height:1.5">${esc(text)}</div>${out&&has(out.note)?`<div class="cnt">${esc(wsMoreTidy(out.note))}</div>`:""}`}
+      ${q?`<div class="cnt" style="display:grid;gap:6px"><span>A checked quote that fits.</span><span style="color:var(--ink)">\u201c${esc(q.text)}\u201d ${esc(q.by)}</span><span><button class="linkbtn" data-wsmorequote="${esc(k)}">Add this quote to the passage</button></span></div>`:""}
+      <div class="actions" style="display:flex;flex-wrap:wrap;gap:8px">${same?"":`<button class="btn small" data-wsmoreuse="${esc(k)}">Use this</button>`}<button class="btn small ghost" data-wsmore="${esc(k)}" data-again="1">Ask again</button><button class="btn small ghost" data-wsmoreshut="${esc(k)}">Close</button></div></div>`}
+  catch(err){if(box.isConnected)box.innerHTML=`<div class="cnt" style="margin:6px 0">TREE could not draft this just now. ${esc(readError(err))}</div>`+ask(want)}});
 document.addEventListener("input",e=>{const t=e.target;if(view!=="wallsec"||!isDirector()||VIEW_AS||!t.dataset||t.dataset.wsw==null)return;if(!wsGot.has("words")){toast("Still opening the kept words. Try again in a moment.");return}const I=dispItems(),m=I[t.dataset.key]||(I[t.dataset.key]={}),v=t.value.replace(/\s+/g," ").trim();
   if(v===t.dataset.was)delete m[t.dataset.wsw];else m[t.dataset.wsw]={v,was:t.dataset.was,at:Date.now()};wsLater=true;wsSave("words")});
 document.addEventListener("focusout",e=>{if(view!=="wallsec"||!e.target.dataset||e.target.dataset.wsw==null)return;setTimeout(()=>{if(view==="wallsec"&&wsLater&&!wsTyping())renderWallsec()},250)});
@@ -4302,7 +4373,7 @@ function wsFillRoom(place,c){const weeks=wsRoomWeeks(place.room),week=weeks.incl
   for(const s of evs){if(s.id in out)continue;const l=pools[s.g].filter(i=>i.linked&&!usedN.has(i.key)),it=ch.best(l.filter(i=>i.photo),true,true)||ch.best(l,null,true);out[s.id]=it;if(it){usedN.add(it.key);ch.add(it)}}
   return {weeks,week,others,out,pools,usedN,usedP,ch}}
 // the sheet for a holder, from the print the source already has, turned upright or sideways to suit the holder
-async function wsItemDoc(it,slot){const k=it.key;let d=null;
+async function wsItemDoc(it,slot,raw){const k=it.key;let d=null;
   if(k.startsWith("lens:")){const [lid,room]=k.slice(5).split("|");return await wsLensRun(lid,()=>lensPosterDoc(room||"All"))}
   if(k.startsWith("n:")){const n=notices.get(k.slice(2));if(!n)return null;d=slot.role==="ev"||(!slot.child&&!slot.lead)?momentDoc(n):threadKidDoc(n,"");
     // an observation with no heading of its own prints without a title here. Its first words, cut short, read as a
@@ -4316,7 +4387,7 @@ async function wsItemDoc(it,slot){const k=it.key;let d=null;
   else if(k.startsWith("tc:")){const th=threads.get(k.slice(3));d=threadCenterDoc(th,it.moment?notices.get(it.moment):null)}
   else if(k.startsWith("w:")){const j=k.indexOf(":",2);d=wallDocs(projects.get(k.slice(j+1))||{})[+k.slice(2,j)]}
   else if(k.startsWith("s:")){const s=slides.get(k.slice(2));d=s?slideDoc(s):null}
-  if(!d)return null;d=wholeDoc(d);const land=slot.k==="L"||slot.k==="Q",ph=(d.photos||[]).length;
+  d=await d;if(!d)return null;if(!raw&&wsWordy(k,slot))d=dispApply("item:"+k,d,"");d=wholeDoc(d);const land=slot.k==="L"||slot.k==="Q",ph=(d.photos||[]).length;
   return Object.assign({},d,land&&slot.k==="L"?{tsize:"l"}:{},land&&ph?{sideHead:true}:{},{sq:false,flow:false,onePage:true,land:false,lp:land,pos:land?(ph?(d.pos==="right"?"right":"left"):"top"):(d.pos==="left"||d.pos==="right"||!d.pos?"top":d.pos)})}
 async function wsCapture(fn){const real=window.saveFile;let got=null;window.saveFile=async b=>{got=b};try{await fn()}finally{window.saveFile=real}return got}
 async function wsDocBlob(d,k){if(!d)return null;d=Object.assign({},d,{noFoot:true});if(k==="P"||k==="Q")return wsCapture(()=>wallPoster([d],"sheet"));if((d.photos||[]).length)await loadPhotos([d],true);return (await makePdf([d],"",'quiet'))||null}
@@ -4453,7 +4524,7 @@ document.addEventListener("click",e=>{if(view!=="wallsec")return;const t=e.targe
     const place=wsPlaces().find(p=>p.id===wsPlaceId),c=wsCfg(wsPlaceId),F=wsFillAt(place,c);for(const s of place.slots){if(!v&&s.id!==t.dataset.wsslot)continue;const it=wsPieceAt(place,c,s,F);if(it)wsMark(place,s,it,v==="all"||(!v&&!wsShown()[wsMarkId(place,s,it)]))}
     wsSave(wsShownId());renderWallsec();return}
   if(t.dataset.wswords!=null){const b=document.getElementById("wswords");if(b){wsWordsOpen="";renderWallsec();return}
-    const place=wsPlaces().find(p=>p.id===wsPlaceId),c=wsCfg(wsPlaceId),s=place&&place.slots.find(x=>x.id===wsOpen),M=s?wsMain(place,c,s,place.type==="wall"?wsFillWall(place,c):{out:{}}):null;wsWordsOpen=M?M.key+"@"+M.moment:"";renderWallsec();return}
+    const place=wsPlaces().find(p=>p.id===wsPlaceId),c=wsCfg(wsPlaceId),s=place&&place.slots.find(x=>x.id===wsOpen),M=s?wsMain(place,c,s,place.type==="wall"?wsFillWall(place,c):place.type==="room"?wsFillRoom(place,c):{out:{}}):null;wsWordsOpen=M?M.key+"@"+M.moment:"";renderWallsec();return}
   if(t.dataset.wswback!=null){if(VIEW_AS||!isDirector())return;const m=dispItems()[t.dataset.key];if(m)delete m[t.dataset.wswback];wsSave("words");renderWallsec();return}
   if(t.dataset.wsslot!=null){wsOpen=wsOpen===t.dataset.wsslot?"":t.dataset.wsslot;renderWallsec();return}
   const c=wsCfg(wsPlaceId);
@@ -6541,7 +6612,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="9b26ee3f16c2";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="fcb70b98dfd6";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");

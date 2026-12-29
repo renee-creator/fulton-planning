@@ -1458,3 +1458,13 @@ The Entry wall in Wall sections is now one composed piece, 35.5 inches wide, fro
 - Every child is on a class sheet. Eight landscape letter sheets hang beside the mirror, four on each side. The sheets are shared by class size, and the oldest class hangs highest. Each photo is cut close on the child's face and fills its sheet.
 
 Nothing with faces is taped from two sheets. The Two per page sheets and the 11 by 17 class sheets are no longer part of this wall. Both still print from Moments of the month.
+
+## Write more with TREE, and wall wording on every sheet (December 29, 2026)
+
+Wall sections, for the director.
+
+- **Every sheet with words.** Edit the words now opens on any wall sheet that carries words. That covers an observation, a slide, a Project Wall sheet, a closer reading and the evidence sheets in a classroom display, as well as the main sheets. The wording is kept for the wall only. The observation, slide or project keeps its own words. A photo sheet at child height has no words to write.
+- **Write more with TREE.** Under each passage is Write more with TREE. The director types what to add, and TREE drafts that one passage. The draft shows beside her words with Use this, Ask again and Close. Nothing on the sheet changes until she chooses Use this, and she can still edit it afterward.
+- **What a draft may draw on.** The sheet, its linked observations, and one or two sentences of general early childhood understanding on why the learning matters. It names no study, author or statistic. When the records have nothing more to say, it says so.
+- **Checked quotes.** A draft never writes a quotation. It may point to one from a short checked list, shown with its source, and Add this quote to the passage puts it in. The list holds Malaguzzi (two), Rachel Carson, John Dewey and Lev Vygotsky. Each was read in its source before it went in. Add to the list only after reading the source.
+- **Cost.** Each draft is one request through TREE's writing help. It runs only when Draft it is pressed.
