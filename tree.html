@@ -3786,7 +3786,7 @@ function renderSlides(){
       <div class="cnt">Tap slides in the order they should go. Tap again to take one out.</div>
       <label class="radio"><input type="checkbox" data-deckopt="numbers" ${deck.numbers!==false?"checked":""}><span>Number the slides at the foot</span></label>
       <label class="radio"><input type="checkbox" data-deckopt="drdp" ${deck.drdp?"checked":""}><span>Add each slide's DRDP evidence page after it</span></label>
-      <label class="fld-label">End with a quote<select data-deckquote="1"><option value="">No closing quote</option><option value="r" ${deck.quote==="r"?"selected":""}>A different one each time</option>${SLIDE_QUOTES.map((q,i)=>q?`<option value="${i}" ${String(deck.quote)===String(i)?"selected":""}>${esc(q[0])}, ${esc(q[1])}</option>`:"").join("")}</select></label>
+      <label class="fld-label">End with a quote<select data-deckquote="1"><option value="">No closing quote</option><option value="r" ${deck.quote==="r"?"selected":""}>A different one each time</option>${SLIDE_QUOTES.map((q,i)=>q?`<option value="${i}" ${String(deck.quote)===String(i)?"selected":""}>${esc(q[0])}, ${esc(q[1])}${q[2]?esc(". Checked, "+q[2]):""}</option>`:"").join("")}</select></label>
       <div class="actions"><button class="btn small" data-deckout="pdf" ${deck.ids.length?"":"disabled"}>Deck PDF</button><button class="btn small ghost" data-deckout="docx" ${deck.ids.length?"":"disabled"}>Word</button><button class="btn small ghost" data-deckout="jpg" ${deck.ids.length?"":"disabled"}>A JPG of each slide</button><button class="linkbtn" data-deckend="1">Done</button></div></section>`:"";
   $("#main").innerHTML=`<div class="head"><div class="head-row"><div><span class="eyebrow">Documentation</span><h2 style="margin-top:4px">Slides</h2><div class="sub">Documentation slides for the classroom walls, made from observations. The photo is large and sharp, and every word comes from the children or the educators.</div></div>
     <span class="actions"><button class="btn" data-slidenew="1">Make a slide</button>${ss.length>1&&!deck?`<button class="btn ghost" data-deckstart="1">Make a deck</button>`:""}</span></div><div class="cnt">Or open an observation and choose Make a slide.</div></div>
@@ -6609,7 +6609,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="659850764d35";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="c44b68d63cad";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
