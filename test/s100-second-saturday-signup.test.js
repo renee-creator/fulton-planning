@@ -107,12 +107,31 @@ test('the Second Saturday page shows the mornings marked ready and keeps each si
     assert.strictEqual(pg.status, 200); assert.match(JSON.stringify(pg.body), /Come when you can and stay as long as you like/);
   });
 
+  await t.test('the director chooses the photos, kept only when no face was found, and the page shows them', async () => {
+    const jpg = fs.readFileSync(path.join(__dirname, 'fixtures-standin.jpg')).toString('base64');
+    const kept = await fx.as(dee, '/api/original', { name: 'second-saturday.jpg', data: jpg }); assert.strictEqual(kept.status, 200); assert.match(kept.body.id, /^[a-z0-9]{12}-second-saturday\.jpg$/);
+    assert.strictEqual((await fx.as(gia, '/api/staff/secondsat/photo', { slot: 'top', id: kept.body.id, noFace: true })).status, 403);
+    assert.strictEqual((await fx.as(dee, '/api/staff/secondsat/photo', { slot: 'top', id: kept.body.id })).status, 400);
+    assert.strictEqual((await fx.as(dee, '/api/staff/secondsat/photo', { slot: 'it-nope', id: kept.body.id, noFace: true })).status, 404);
+    for (const slot of ['top', 'it-a', 'it-c']) assert.strictEqual((await fx.as(dee, '/api/staff/secondsat/photo', { slot, id: kept.body.id, noFace: true })).status, 200);
+    const p = (await fx.as('', '/public/secondsaturday', {})).body;
+    assert.strictEqual(p.photo, true); assert.strictEqual(p.mornings[0].photo, true); assert.strictEqual(p.mornings[1].photo, false);
+    const img = async slot => { const r = await fetch(fx.api + '/public/secondsaturday/img', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:' + fx.web }, body: JSON.stringify({ slot }) }); return { status: r.status, type: r.headers.get('content-type'), size: (await r.arrayBuffer()).byteLength }; };
+    const top = await img('top'); assert.strictEqual(top.status, 200); assert.strictEqual(top.type, 'image/jpeg'); assert.ok(top.size > 500);
+    assert.strictEqual((await img('it-a')).status, 200);
+    // a morning that is not ready shows no photo to the public, and neither does a slot that does not exist
+    assert.strictEqual((await img('it-c')).status, 404); assert.strictEqual((await img('it-b')).status, 404);
+    await fx.as(dee, '/api/staff/secondsat/photo', { slot: 'it-a', remove: true });
+    assert.strictEqual((await fx.as('', '/public/secondsaturday', {})).body.mornings[0].photo, false); assert.strictEqual((await img('it-a')).status, 404);
+  });
+
   await t.test('the public page signs a family up in a browser, and the director sees it on the gathering', async () => {
     const b = await browser(); if (!b) { t.skip('Playwright is not installed here'); return; }
     const br = await b.launch(); t.after(() => br.close());
     const p = await (await br.newContext({ viewport: { width: 390, height: 800 } })).newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
     await p.goto(`http://localhost:${fx.web}/secondsaturday.html?server=${fx.api}`); await p.waitForSelector('#ssf');
-    assert.match(await p.textContent('#app'), /The Communal Table/); assert.ok(!(await p.textContent('#app')).includes('Colors of the Garden'));
+    assert.match(await p.textContent('#app'), /The Communal Table/);
+    await p.waitForFunction(() => { const im = document.querySelector('img.hero'); return im && !im.hidden && im.naturalWidth > 0; }, null, { timeout: 15000 }); assert.ok(!(await p.textContent('#app')).includes('Colors of the Garden'));
     assert.ok(await p.isDisabled('input[name=morning][value="it-b"]'), 'a full morning cannot be chosen');
     await p.check('input[name=morning][value="it-a"]'); await p.fill('input[name=name]', 'Pia Test'); await p.fill('input[name=email]', 'pia@example.test');
     assert.ok(await p.isHidden('#helperbox')); await p.check('input[name=family][value=current]'); assert.ok(await p.isVisible('#helperbox'));
@@ -123,7 +142,7 @@ test('the Second Saturday page shows the mornings marked ready and keeps each si
     const d = await signedIn(fx, b.launch ? br : b, 'Dee', 'director-pass-1', 1100); t.after(() => d.close());
     await d.p.evaluate(() => goView('gatherings')); await d.p.waitForFunction(() => /Signed up on the public page/.test(document.querySelector('#main').textContent), null, { timeout: 15000 });
     const main = await d.p.textContent('#main');
-    assert.match(main, /The public sign up page/); assert.match(main, /Pia Test/); assert.match(main, /Turn the page off/);
+    assert.match(main, /The public sign up page/); assert.match(main, /The photo at the top of the page/); assert.match(main, /Change the photo/); assert.match(main, /Pia Test/); assert.match(main, /Turn the page off/);
     assert.deepStrictEqual(d.errors, []);
   });
 

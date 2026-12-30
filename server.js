@@ -3380,7 +3380,7 @@ async function handle(req, res) {
   catch (e) { log('Request refused', path, e.message); if (e.message === 'too_big') json(req, res, 413, { error: 'That upload is too large. Use fewer or smaller pages.', up: Math.round(process.uptime()) }); else err(req, res, 400, 'The request could not be read.'); return; }
 
   // the Family page. A family's sign-in never reaches the staff side, and the staff side never takes one
-  if (path.startsWith('/family/') || path === '/public/menu' || path === '/public/community' || path === '/public/handbook' || path === '/public/handbook/img' || path === '/public/playgarden' || path === '/public/playgarden/apply' || path === '/public/secondsaturday' || path === '/public/secondsaturday/signup') {
+  if (path.startsWith('/family/') || path === '/public/menu' || path === '/public/community' || path === '/public/handbook' || path === '/public/handbook/img' || path === '/public/playgarden' || path === '/public/playgarden/apply' || path === '/public/secondsaturday' || path === '/public/secondsaturday/signup' || path === '/public/secondsaturday/img') {
     if (!store.ready) { await loadAll(); if (!store.ready) { err(req, res, 503, 'The school records are still loading. Try again in a moment.'); return; } }
     const ip = who(req);
     if (path === '/public/menu') { json(req, res, 200, familyPage.publicMenu(body.month)); return; }
@@ -3409,6 +3409,7 @@ async function handle(req, res) {
     if (path.startsWith('/public/secondsaturday')) {
       try { await staff.handbook.ready(); } catch (e) { err(req, res, 503, 'The page is still loading. Try again in a moment.'); return; }
       if (path === '/public/secondsaturday') { json(req, res, 200, staff.secondsat.forPublic()); return; }
+      if (path === '/public/secondsaturday/img') { try { const im = await staff.secondsat.image(body.slot); send(req, res, 200, { 'Content-Type': im.type, 'Cache-Control': 'public, max-age=3600' }, im.buf); } catch (e) { err(req, res, 404, 'That picture is not here.'); } return; }
       const r = staff.secondsat.apply(body.signup || {}, ip); if (r.error) { err(req, res, 400, r.error); return; }
       const m = r.mail; delete r.mail; if (m) mailText(m.to, m.subject, m.body).catch(e => log('Second Saturday confirmation not sent,', e.message));
       json(req, res, 200, r); return;

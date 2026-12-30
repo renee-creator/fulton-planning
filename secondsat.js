@@ -29,9 +29,13 @@ const startPage = () => ['<!--', 'wording: second saturday page', 'The words on 
   'If your plans change, please reply to this email and we will take your name off the list.', ''].join('\n');
 
 module.exports = function secondsat(o) {
-  const { S, get, put, log, wordingDoc, parse, items, today } = o;
+  const { S, get, put, log, wordingDoc, parse, items, today, readOriginal } = o;
   const SET = 'staff/secondsat/settings.json';
   const settings = () => Object.assign({ on: false }, get(SET) || {});
+  /* The photos on the page, one above the words and one beside each morning, chosen by the director. Each is kept only
+     once the face check on her device finds no face, since the page is public and shows hands, materials and places. */
+  const photos = () => Object.assign({}, settings().photos || {});
+  const PHOTO_ID = /^[a-z0-9]{12}-second-saturday\.(jpe?g|png)$/i;
   const rid = () => 'ss' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const FAMILY = { current: 'A current family', former: 'A former family', new: 'New to our school' };
   // the page's words, the director's once she has edited them and the starting words until then
@@ -58,12 +62,20 @@ module.exports = function secondsat(o) {
       const jobs = all.filter(j => j.kind === 'item' && j.gatheringId === g.id && j.open !== false);
       const C = coming(g.id, subs), spots = Number(g.spots) || 0, taken = people(C) + (g.signups || []).length;
       const hSpots = jobs.reduce((n, j) => n + (Number(j.spots) || 0), 0), hTaken = jobs.reduce((n, j) => n + (j.signups || []).length, 0) + C.filter(s => s.helper).length;
-      return { id: g.id, title: String(g.title || 'Second Saturday').replace(/^Second Saturday[,.]?\s+(?=\S)/i, ''), date: g.date, start: g.start || '', end: g.end || '', note: g.note || '', gardenDay: !!g.gardenDay,
+      return { id: g.id, title: String(g.title || 'Second Saturday').replace(/^Second Saturday[,.]?\s+(?=\S)/i, ''), date: g.date, start: g.start || '', end: g.end || '', note: g.note || '', gardenDay: !!g.gardenDay, photo: !!photos()[g.id],
         full: spots > 0 && taken >= spots, left: spots > 0 ? Math.max(0, spots - taken) : null, helperLeft: jobs.length ? Math.max(0, hSpots - hTaken) : 0 };
     });
   }
   // what the public page receives
-  function forPublic() { const s = settings(); if (!s.on) return { open: false }; const w = words(); return { open: true, title: w.title, lead: w.lead, about: w.about, know: w.know, helpers: w.helpers, mornings: mornings(), family: FAMILY }; }
+  function forPublic() { const s = settings(); if (!s.on) return { open: false }; const w = words(); return { open: true, photo: !!photos().top, title: w.title, lead: w.lead, about: w.about, know: w.know, helpers: w.helpers, mornings: mornings(), family: FAMILY }; }
+  // a photo's bytes for the public page, only while the page is on, and only the top photo or a morning that shows
+  async function image(slot) { slot = String(slot || ''); const id = photos()[slot]; if (!settings().on || !id || !PHOTO_ID.test(id)) throw new Error('not here');
+    if (slot !== 'top' && !mornings().some(m => m.id === slot)) throw new Error('not here'); if (small.has(id)) return small.get(id);
+    // the page gets a copy no wider than 1400 pixels, made once and kept while the server runs, so a phone loads it quickly
+    let buf = await readOriginal(id), type = /\.png$/i.test(id) ? 'image/png' : 'image/jpeg';
+    try { buf = await require('sharp')(buf).rotate().resize({ width: 1400, height: 1400, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer(); type = 'image/jpeg'; } catch (e) { log('Second Saturday photo sent as kept,', e.message); }
+    if (small.size > 40) small.clear(); const out = { buf, type }; small.set(id, out); return out; }
+  const small = new Map();
   // the counts each gathering card shows to every educator, never the families' names
   function counts(gid) { const C = coming(gid); return { households: C.length, people: people(C), helpers: C.filter(s => s.helper).length }; }
   const fmtDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -115,11 +127,18 @@ module.exports = function secondsat(o) {
     if (P === 'secondsat') { json(req, res, 200, out()); return; }
     if (P === 'secondsat/switch') { if (!dir) { err(req, res, 403, 'The director turns the sign up page on and off.'); return; }
       put(SET, Object.assign(settings(), { on: !!body.on, at: Date.now(), by: me })); log('Second Saturday sign up page turned', body.on ? 'on' : 'off', 'by', me); json(req, res, 200, out()); return; }
+    // the director chooses, replaces or takes away a photo, for the top of the page or for one Second Saturday
+    if (P === 'secondsat/photo') { if (!dir) { err(req, res, 403, 'The director chooses the photos on the page.'); return; }
+      const slot = String(body.slot || ''); if (slot !== 'top' && !items().some(x => x.id === slot && x.kind === 'item' && x.gathering === 'second-saturday')) { err(req, res, 404, 'That Second Saturday is not here.'); return; }
+      const all = photos();
+      if (body.remove) delete all[slot];
+      else { const id = String(body.id || ''); if (!PHOTO_ID.test(id) || body.noFace !== true) { err(req, res, 400, 'A photo is kept only once the face check finds no face.'); return; } all[slot] = id; }
+      put(SET, Object.assign(settings(), { photos: all })); log('Second Saturday page photo', body.remove ? 'taken away' : 'chosen', 'for', slot, 'by', me); json(req, res, 200, out()); return; }
     // taking a family off one morning, or putting them back, keeps the sign up itself
     if (P === 'secondsat/off') { const id = String(body.id || ''); if (!/^ss[a-z0-9]+$/.test(id)) { err(req, res, 404, 'That sign up is not here.'); return; } const p = `staff/secondsat/${id}.json`; const a = get(p); if (!a) { err(req, res, 404, 'That sign up is not here.'); return; }
       const gid = String(body.morning || ''); put(p, Object.assign({}, a, { mornings: (a.mornings || []).map(m => m.id === gid ? Object.assign({}, m, { off: !!body.off }) : m), by: me, updatedAt: Date.now() })); json(req, res, 200, out()); return; }
     err(req, res, 404, 'Not found');
   }
-  return { forPublic, apply, handle, settings, counts, PAGE, startPage };
+  return { forPublic, apply, handle, settings, counts, image, PAGE, startPage };
 };
 module.exports.PAGE = PAGE; module.exports.startPage = startPage;
