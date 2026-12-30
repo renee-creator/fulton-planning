@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Second Saturday at Fulton Community School</title>
+<meta name="description" content="Second Saturday mornings in our garden, farm and piazza at Fulton Community School in Santa Rosa. See the dates and sign up.">
+<link rel="icon" href="tree-icons/favicon-32.png" type="image/png">
+<style>
+@font-face{font-family:Andika;src:url(fonts/Andika-Regular.ttf);font-display:swap}
+@font-face{font-family:Andika;font-weight:700;src:url(fonts/Andika-Bold.ttf);font-display:swap}
+:root{--bg:#fff;--paper:#fff;--ink:#1b2920;--muted:#46564c;--line:#d5dcd3;--moss:#2b5a40;--moss-soft:#e6f0e8;--clay:#a3402b;color-scheme:light}
+*{box-sizing:border-box}
+html{text-wrap:pretty}h1,h2,h3,summary,button,legend{text-wrap:balance}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Andika,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+.eyebrow{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+h1{font-size:34px;line-height:1.2;margin:4px 0 10px;color:var(--moss)}
+h2{font-size:22px;line-height:1.3;margin:30px 0 10px;color:var(--moss)}
+h3{font-size:19px;line-height:1.3;margin:0 0 2px}
+p{margin:8px 0}.muted{color:var(--muted)}.small{font-size:15px}
+a{color:var(--moss)}
+.top{border-bottom:3px solid var(--moss);padding-bottom:14px}
+.morning{border:1px solid var(--line);border-left:5px solid var(--moss);border-radius:10px;padding:14px 16px;margin:0 0 12px}
+.morning .when{font-weight:700;color:var(--moss)}
+.tag{display:inline-block;font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;color:var(--muted);white-space:nowrap}
+ul.know{margin:6px 0;padding-left:22px}ul.know li{margin:4px 0}
+form{border:1px solid var(--line);border-radius:12px;padding:6px 16px 18px}
+fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;margin-bottom:4px}
+label.f{display:grid;gap:4px;margin:14px 0 0;font-weight:700}
+label.f span.h{font-weight:400}
+input[type=text],input[type=email],input[type=tel],input[type=number],textarea{font:inherit;padding:11px;border:1px solid #8b998f;border-radius:8px;background:#fff;color:var(--ink);width:100%}
+input[type=number]{max-width:120px}
+.row{display:flex;gap:18px;flex-wrap:wrap}
+.pick{display:flex;gap:12px;align-items:flex-start;padding:8px 0;font-weight:400;min-height:44px;cursor:pointer}
+.pick input{flex:none;width:24px;height:24px;margin:3px 0 0;accent-color:var(--moss)}
+.pick.is-full{color:var(--muted);cursor:default}
+.helper{background:var(--moss-soft);border-radius:10px;padding:6px 14px 10px;margin-top:14px}
+.btn{font:inherit;font-weight:700;background:var(--moss);color:#fff;border:0;border-radius:10px;padding:13px 22px;cursor:pointer;min-height:48px;margin-top:8px}
+.btn[disabled]{opacity:.6;cursor:default}
+.err{color:var(--clay);font-weight:700;min-height:1.3em;margin:12px 0 0}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.done{border:1px solid var(--line);border-left:5px solid var(--moss);border-radius:10px;padding:16px}
+footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+:focus-visible{outline:3px solid var(--moss);outline-offset:2px}
+@media (max-width:480px){h1{font-size:29px}body{font-size:16px}}
+</style>
+</head>
+<body>
+<!-- Second Saturday's public page. It shows the mornings the director has marked ready and the sign up, and only while
+     she has the page turned on. Its words and its dates come from the school's records through the server. -->
+<main class="wrap" id="app"><p class="muted">Opening</p></main>
+<script>
+(function(){
+  const qs=new URLSearchParams(location.search);const want=qs.get("server")||"";const local=/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(want);
+  const SERVER=local?want:"https://fulton-planning.onrender.com";
+  const post=(p,b)=>fetch(SERVER+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});
+  const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const $=s=>document.querySelector(s),app=$("#app");
+  const day=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",weekday:"long",month:"long",day:"numeric"});
+  const clock=t=>{const m=String(t||"").match(/^(\d{2}):(\d{2})$/);if(!m)return"";const h=+m[1];return((h+11)%12+1)+":"+m[2]+(h<12?" am":" pm")};
+  const hours=m=>m.start?clock(m.start)+(m.end?" to "+clock(m.end):""):"";
+  const foot=`<footer>© ${new Date().getFullYear()} Fulton Community School &amp; Farm, 1225 Fulton Road, Santa Rosa, California</footer>`;
+  const head=d=>`<div class="top"><span class="eyebrow">Fulton Community School</span><h1>${esc(d&&d.title||"Second Saturday")}</h1>${d&&d.lead?`<p>${esc(d.lead)}</p>`:""}${d&&d.about?`<p>${esc(d.about)}</p>`:""}</div>`;
+  async function load(){let d;try{const r=await post("/public/secondsaturday",{});d=await r.json();if(!r.ok)throw new Error(d.error||"")}catch(e){app.innerHTML=`${head()}<p>The page could not open. Please try again in a few minutes.</p>${foot}`;return}
+    if(!d.open){app.innerHTML=`${head()}<p>Sign up for Second Saturday is not open just now. Please check back soon.</p>${foot}`;return}
+    const M=d.mornings||[];
+    if(!M.length){app.innerHTML=`${head(d)}<h2>The mornings</h2><p>The next dates are on their way. Please check back soon.</p>${know(d)}${foot}`;return}
+    app.innerHTML=`${head(d)}
+      <h2>The mornings</h2>
+      ${M.map(m=>`<div class="morning"><div class="when">${esc(day(m.date))}${hours(m)?`, ${esc(hours(m))}`:""}${m.full?`<span class="tag">Full</span>`:""}</div><h3>${esc(m.title)}</h3>${m.note?`<p>${esc(m.note)}</p>`:""}</div>`).join("")}
+      ${know(d)}
+      <h2>Sign up</h2>
+      <form id="ssf" novalidate>
+        <fieldset><legend>Which mornings are you coming to?</legend>
+          ${M.map(m=>`<label class="pick ${m.full?"is-full":""}"><input type="checkbox" name="morning" value="${esc(m.id)}" ${m.full?"disabled":""}><span><b>${esc(day(m.date))}</b>, ${esc(m.title)}${m.full?` <span class="tag">Full</span>`:""}</span></label>`).join("")}</fieldset>
+        <label class="f">Your name<input type="text" name="name" autocomplete="name" maxlength="120"></label>
+        <label class="f">Email<input type="email" name="email" autocomplete="email" maxlength="200"></label>
+        <label class="f">Phone <span class="h muted small">(if you like)</span><input type="tel" name="phone" autocomplete="tel" maxlength="40"></label>
+        <div class="row"><label class="f">Adults coming<input type="number" name="adults" min="1" max="10" value="1" inputmode="numeric"></label>
+          <label class="f">Children coming<input type="number" name="children" min="0" max="12" value="1" inputmode="numeric"></label></div>
+        <label class="f">The children's ages <span class="h muted small">(if you like)</span><input type="text" name="ages" maxlength="200"></label>
+        <fieldset><legend>Your family and our school</legend>
+          ${Object.entries(d.family||{}).map(([k,v])=>`<label class="pick"><input type="radio" name="family" value="${esc(k)}"><span>${esc(v)}</span></label>`).join("")}</fieldset>
+        <div class="helper" id="helperbox" hidden><label class="pick"><input type="checkbox" name="helper"><span><b>I would like to come as a helper</b></span></label>
+          ${d.helpers?`<p class="small" style="margin-top:0">${esc(d.helpers)}</p>`:""}<p class="small" id="helpernote" style="margin-bottom:0"></p></div>
+        <label class="f">Allergies, or anything we should know <span class="h muted small">(if you like)</span><textarea name="notes" rows="3" maxlength="1000"></textarea></label>
+        <div class="hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+        <p class="err" id="err" role="alert" aria-live="polite"></p>
+        <button class="btn" id="go">Sign up</button>
+      </form>${foot}`;
+    const f=$("#ssf"),picked=()=>[...f.querySelectorAll("input[name=morning]:checked")].map(x=>x.value);
+    // the helper box shows for a current family, and names any chosen morning whose helper spots are taken
+    const helper=()=>{const cur=(f.elements.family.value||"")==="current";$("#helperbox").hidden=!cur;if(!cur)f.elements.helper.checked=false;
+      const none=M.filter(m=>picked().includes(m.id)&&!(m.helperLeft>0)).map(m=>m.title);
+      $("#helpernote").textContent=cur&&none.length?"The helper spots are taken for "+none.join(" and ")+". You are still welcome to come as a family that morning.":""};
+    f.addEventListener("change",helper);helper();
+    f.onsubmit=async e=>{e.preventDefault();const v=n=>(f.elements[n]&&f.elements[n].value||"").trim(),E=$("#err"),go=$("#go");E.textContent="";
+      const signup={mornings:picked(),name:v("name"),email:v("email"),phone:v("phone"),adults:v("adults"),children:v("children"),ages:v("ages"),family:f.elements.family.value||"",helper:!!f.elements.helper.checked,notes:v("notes"),website:v("website")};
+      go.disabled=true;go.textContent="Sending";
+      try{const r=await post("/public/secondsaturday/signup",{signup});const j=await r.json();if(!r.ok)throw new Error(j.error||"It did not send. Please try again.");
+        app.innerHTML=`${head(d)}<h2>Thank you</h2><div class="done">${j.thanks?`<p style="margin-top:0">${esc(j.thanks)}</p>`:""}
+          ${(j.mornings||[]).length?`<ul class="know">${j.mornings.map(m=>`<li><b>${esc(day(m.date))}</b>, ${esc(m.title)}${hours(m)?`, ${esc(hours(m))}`:""}${m.helper?", as a helper, arriving at 8:30 am":""}</li>`).join("")}</ul>`:""}
+          ${(j.helperFull||[]).length?`<p>The helper spots are taken for ${esc(j.helperFull.join(" and "))}, so we have you coming as a family that morning.</p>`:""}
+          <p style="margin-bottom:0">A confirmation is on its way to ${esc(signup.email)}.</p></div>${know(d)}${foot}`;window.scrollTo(0,0)}
+      catch(er){E.textContent=er.message;go.disabled=false;go.textContent="Sign up"}}}
+  function know(d){return (d.know||[]).length?`<h2>Good to know</h2><ul class="know">${d.know.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
+  load();
+})();
+</script>
+</body>
+</html>

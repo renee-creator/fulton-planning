@@ -88,7 +88,7 @@ module.exports = function staffModule(o) {
   // pages of the school's own words that start from the words TREE first showed, until the director writes them
   const ST = require('./staff-text.js');
   const edDefs = () => ({ items: ITEMS, papers: PAPERS, checklist: CHECKLIST, modules: (typeof G !== 'undefined' && G && G.MODULE_LIST) || [] });
-  const STARTERS = { [require('./family-text.js').PAGE]: require('./family-text.js').startPage, [ST.PAGE]: () => ST.startPage(edDefs()), [require('./quotes-text.js').PAGE]: require('./quotes-text.js').startPage };
+  const STARTERS = { [require('./family-text.js').PAGE]: require('./family-text.js').startPage, [ST.PAGE]: () => ST.startPage(edDefs()), [require('./quotes-text.js').PAGE]: require('./quotes-text.js').startPage, [require('./secondsat.js').PAGE]: require('./secondsat.js').startPage };
   // the Educators pages' own words, as the director wrote them, each part as it first read until she writes it
   function edTexts() { const out = ST.defaults(edDefs()); let W = {}; try { W = require('./wording.js').map(wordingDoc('educator-pages-text')); } catch (e) {}
     for (const [k, v] of Object.entries(W)) if (String(v || '').trim() && k in out) out[k] = String(v).trim(); return out; }
@@ -531,6 +531,8 @@ module.exports = function staffModule(o) {
     }
     if (P === 'ideabank' || P.startsWith('ideabank/')) { await IB.handle(P, body, me, req, res, { json, err }, saveRecord); return; }
     if (P === 'playgarden' || P.startsWith('playgarden/')) { await PGA.handle(P, body, me, dir, req, res, { json, err }); return; }
+    // the Second Saturday sign ups, read by the director and the office, and the page's switch, the director's
+    if (P === 'secondsat' || P.startsWith('secondsat/')) { await SSA.handle(P, body, me, dir || isOffice(me), dir, req, res, { json, err }); return; }
     if (P.startsWith('g/')) { await G.handle(P.slice(2), body, me, req, res, { json, err }); return; }
     // PD paths and assignments, in paths.js, for every sign-in with records of its own. The kitchen never reaches them.
     if (P === 'paths' || P.startsWith('paths/')) { if (!hasOwn(me)) return deny(); await PA.handle(P, body, me, req, res, { json, err }); return; }
@@ -1100,6 +1102,9 @@ module.exports = function staffModule(o) {
   const IB = require('./ideabank.js')({ S, get, put, log, isDirector, isKitchen, nameKey, isNewHire }); RECORD_EDIT.push(IB.SPEC);
   const LIB = require('./library.js')({ S, get, put, putText, log, isDirector, isKitchen, isOffice, keepOriginal, readImage: p => readImage(p), pdShown: slug => { try { return !!G.published(slug); } catch (e) { return false; } } });
   const PGA = require('./playgarden.js')({ S, get, put, log, wordingDoc: id => wordingDoc(id), agreements: () => { const A = (get('staff/garden/setup.json') || {}).agreements || {}; return { guiding: A.guiding || [], families: A.families || null }; } });
+  // Second Saturday's public page and its sign ups. It reads the gatherings the director marked ready and never writes to them
+  const SSA = require('./secondsat.js')({ S, get, put, log, wordingDoc: id => wordingDoc(id), parse: WD.parse, today: () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }),
+    items: () => { const out = []; for (const [id, r] of store.recs.participation) if (r && !r.deleted && r.doc) out.push(Object.assign({ id }, r.doc)); return out; } });
   const GD = require('./garden.js')({ ask: o.ask, hasAsk: o.hasAsk, recipeFor: id => recipeForFamily(id), get, put, getText: p => { const r = S.files.get(p); return r && typeof r.text === 'string' ? r.text : ''; }, libraryPaths: dir => [...S.files.keys()].filter(k => k.startsWith(dir)), log, isDirector, isKitchen, nameKey, roomOf, classrooms, today, mondayOf, staffNames, addDays: (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); } });
   const G = require('./growth.js')({ edWords: () => edTexts(), get, put, S, log, person, profileOf, pPath, pidOf, staffNames, isDirector, isKitchen, nameKey, classrooms, school, opened, today, addMonths, daysBetween,
     mondayOf, roomOf, pieces, checkPasscode, nameBlocked, calendarEvents, reminders, store, lensNow, isNewHire, inNewEd, isFormerEducator, ledBy: n => PR.ledBy(n), presTitle: (me, id) => PR.visibleTitle(me, id), putText, piecesChanged: () => { pieceCache = null; } });
@@ -1421,7 +1426,7 @@ module.exports = function staffModule(o) {
       const pp = pageParts(r.text); if (pp) out.push({ id: m[1], path: p, title: pp.title, lead: pp.lead, parts: pp.parts }); }
     const at = id => { const i = TOOLKIT_ORDER.indexOf(id); return i < 0 ? 99 : i; };
     return out.sort((x, y) => at(x.id) - at(y.id) || x.title.localeCompare(y.title)); }
-  return { toolkits, ideabank: { forFamily: () => (S.ready ? IB.forFamily() : null), familyOn: () => (S.ready ? IB.familyOn() : false), canOpen: (b, r) => (S.ready ? IB.canOpen(b, r) : false), behaviorFor: id => (S.ready ? IB.behaviorFor(id) : null), fill: IB.fill, NEEDS: IB.NEEDS, SUPPORTS: IB.SUPPORTS, US: IB.US }, dumpImages, imageList: () => [...S.imgs.entries()], readImageAt: p => readImage(p), isReady: () => !!S.ready, useRecsEdit: f => { RECS_EDIT = f; }, playgarden: PGA, recipeForFamily, library: LIB, gardenEducators, wordingDoc, wordingAll, walksForFamily, familyPiecesForFamily, // the museums and the plants on our site for the whole community, each part only once the director turns its switch on
+  return { toolkits, ideabank: { forFamily: () => (S.ready ? IB.forFamily() : null), familyOn: () => (S.ready ? IB.familyOn() : false), canOpen: (b, r) => (S.ready ? IB.canOpen(b, r) : false), behaviorFor: id => (S.ready ? IB.behaviorFor(id) : null), fill: IB.fill, NEEDS: IB.NEEDS, SUPPORTS: IB.SUPPORTS, US: IB.US }, dumpImages, imageList: () => [...S.imgs.entries()], readImageAt: p => readImage(p), isReady: () => !!S.ready, useRecsEdit: f => { RECS_EDIT = f; }, playgarden: PGA, secondsat: SSA, recipeForFamily, library: LIB, gardenEducators, wordingDoc, wordingAll, walksForFamily, familyPiecesForFamily, // the museums and the plants on our site for the whole community, each part only once the director turns its switch on
     community: who => { if (!S.ready) return null; const sw = LIB.placeSwitches(); const fam = who === 'family';
       const places = (fam ? sw.family : sw.public) ? LIB.placesOut() : null; const parks = (fam ? sw.family : sw.public) ? LIB.parksOut() : null; const plants = (fam ? sw.plantsFamily : sw.public) ? GD.community() : null;
       return places || parks || plants ? { places, parks, plants } : null; },

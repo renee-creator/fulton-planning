@@ -2971,7 +2971,7 @@ function gatheringsFor(who) {
   const jobs = all.filter(x => x.kind === 'item' && x.gatheringId);
   const list = all.filter(x => x.kind === 'item' && GATHERING_KINDS.includes(x.gathering) && (planner || gthReleased(x, conf))).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))
     .map(x => ({ id: x.id, gathering: x.gathering, title: x.title || '', date: x.date || '', start: x.start || '', end: x.end || '', gardenDay: !!x.gardenDay, ready: x.open !== false, plan: x.plan || '', toolkit: x.toolkit || '', documentation: x.documentation || '', docLink: x.docLink || '',
-      coming: (x.signups || []).length, released: gthReleased(x, conf), jobs: jobs.filter(j => j.gatheringId === x.id).map(j => ({ title: j.title || '', spots: Number(j.spots) || 0, taken: (j.signups || []).length, pointPerson: j.pointPerson || '' })) }));
+      coming: (x.signups || []).length, signedUp: x.gathering === 'second-saturday' ? staff.secondsat.counts(x.id) : null, spots: Number(x.spots) || 0, released: gthReleased(x, conf), jobs: jobs.filter(j => j.gatheringId === x.id).map(j => ({ title: j.title || '', spots: Number(j.spots) || 0, taken: (j.signups || []).length, pointPerson: j.pointPerson || '' })) }));
   return { toolkits: Object.assign({ 'second-saturday': '', 'play-garden': '', 'garden-visit': '', 'work-day': '' }, conf.toolkits || {}), toolkitPages: staff.toolkits(), list, page: !!(conf.release || {}).page, open: planner || !!(conf.release || {}).page || list.length > 0 };
 }
 async function displayFeed() {
@@ -3380,7 +3380,7 @@ async function handle(req, res) {
   catch (e) { log('Request refused', path, e.message); if (e.message === 'too_big') json(req, res, 413, { error: 'That upload is too large. Use fewer or smaller pages.', up: Math.round(process.uptime()) }); else err(req, res, 400, 'The request could not be read.'); return; }
 
   // the Family page. A family's sign-in never reaches the staff side, and the staff side never takes one
-  if (path.startsWith('/family/') || path === '/public/menu' || path === '/public/community' || path === '/public/handbook' || path === '/public/handbook/img' || path === '/public/playgarden' || path === '/public/playgarden/apply') {
+  if (path.startsWith('/family/') || path === '/public/menu' || path === '/public/community' || path === '/public/handbook' || path === '/public/handbook/img' || path === '/public/playgarden' || path === '/public/playgarden/apply' || path === '/public/secondsaturday' || path === '/public/secondsaturday/signup') {
     if (!store.ready) { await loadAll(); if (!store.ready) { err(req, res, 503, 'The school records are still loading. Try again in a moment.'); return; } }
     const ip = who(req);
     if (path === '/public/menu') { json(req, res, 200, familyPage.publicMenu(body.month)); return; }
@@ -3403,6 +3403,15 @@ async function handle(req, res) {
       try { await staff.handbook.ready(); } catch (e) { err(req, res, 503, 'The application is still loading. Try again in a moment.'); return; }
       if (path === '/public/playgarden') { json(req, res, 200, staff.playgarden.forPublic()); return; }
       const r = staff.playgarden.apply(body.answers || {}, ip); if (r.error) { err(req, res, 400, r.error); return; } json(req, res, 200, r); return;
+    }
+    // Second Saturday's public page, the mornings the director marked ready and the sign up, once she turns the page on.
+    // A confirmation goes to the address given, and a sign up is kept whether or not the email could be sent.
+    if (path.startsWith('/public/secondsaturday')) {
+      try { await staff.handbook.ready(); } catch (e) { err(req, res, 503, 'The page is still loading. Try again in a moment.'); return; }
+      if (path === '/public/secondsaturday') { json(req, res, 200, staff.secondsat.forPublic()); return; }
+      const r = staff.secondsat.apply(body.signup || {}, ip); if (r.error) { err(req, res, 400, r.error); return; }
+      const m = r.mail; delete r.mail; if (m) mailText(m.to, m.subject, m.body).catch(e => log('Second Saturday confirmation not sent,', e.message));
+      json(req, res, 200, r); return;
     }
     if (path === '/family/code') { const r = await familyPage.sendCode(body.email, ip); if (r.error) { err(req, res, 400, r.error); return; } json(req, res, 200, r); return; }
     if (path === '/family/login') { const r = familyPage.signIn(body.email, body.code, ip); if (r.error) { err(req, res, 403, r.error); return; } json(req, res, 200, r); return; }
