@@ -107,6 +107,12 @@ ${obs.map(o=>`${o.ref}. ${o.room||"No class"}, ${o.date}${o.photos.length?", wit
   nlBusy.topics=false;if(view==="newsletter")renderNewsletter();
 }
 
+/* What earlier newsletters this school year, and the other topic in this one, already gave families as the reason and
+   the school skill (December 30, 2026). The writing help is told to give a different one, so no month repeats another. */
+function nlPastWhy(x){const yr=nlSchoolYear(x.month),cut=t=>{t=String(t||"").replace(/\s+/g," ").trim();return t.length>220?t.slice(0,220)+"…":t};
+  const said=[...newsletters.values()].filter(d=>d&&d.month&&!nlIsMid(d)&&nlSchoolYear(d.month)===yr&&d.month<=x.month).sort((a,b)=>a.month<b.month?1:-1)
+    .flatMap(d=>(d.topics||[]).flatMap(t=>[t.why,t.bonus])).map(cut).filter(Boolean).slice(0,12);
+  return said.length?`\n\nNewsletters this school year already gave families the reasons and school skills below. Give a different reason and a different school skill this time, in different words, so no month repeats another.\n${said.map(t=>"- "+t).join("\n")}`:""}
 async function nlUseTopic(x,s,btn){
   if((x.topics||[]).length>=2){toast("Two topics fit a newsletter best. Remove one to use this one.");return}
   await loadDrdpTxt();
@@ -119,9 +125,9 @@ The director chose this topic for the ${nlName(x.month)} newsletter. ${s.title}.
 Write the family-facing part. Return a JSON object with these keys.
 "title" the topic title for families, 2 to 6 words.
 "happening" 2 or 3 sentences telling families what children did or what educators noticed this month, drawn only from the observations below.${s.behavior?" Speak of classes or age groups, never of one child.":" Name children by first name where the educators did."}
-"why" 2 or 3 sentences on why this matters for a young child's growth, in plain words.
+"why" 2 or 3 sentences on why this matters for a young child's growth, in plain words. Take the reason from what the educators observed for this topic, never a stock reason that could fit any month.
 "grows" an array of exactly 3 objects with "age" and "text", going from younger to older, using these ages "Twos", "Around three", "Fours and fives". Never use the word toddler. Each "text" is one sentence describing what this looks like at that age, written in plain words but keeping the meaning and order of the developmental descriptions below, so a family can see the steps.
-"bonus" 1 or 2 sentences naming how this connects to skills children use later in school, such as hand and shoulder strength for holding a pencil and writing, vocabulary, early math, following directions, or self-regulation.
+"bonus" 1 or 2 sentences naming how this connects to one skill children use later in school. Take the skill from what these observations show. Name holding a pencil or writing only when the observations are about drawing or writing.${nlPastWhy(x)}
 
 Developmental descriptions for this topic, for your reference only. Never repeat their codes or names.
 ${nlDrdpWords(s.drdp)||"None available."}
