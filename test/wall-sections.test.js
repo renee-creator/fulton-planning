@@ -69,6 +69,13 @@ test('the entry wall set and a classroom display print at their sizes', async t 
     const real = wsEntrySheets([...mk('West', 15, '2024-03-01'), ...mk('North', 22, '2023-03-01'), ...mk('South', 17, '2022-03-01')], 8).map(x => x.room[0] + x.ids.length);
     const bx = place.slots.map(s => [s.x - WS_SZ[s.k][0] / 2, s.x + WS_SZ[s.k][0] / 2, s.top, s.top - WS_SZ[s.k][1]]), span = [Math.min(...bx.map(a => a[3])), Math.max(...bx.map(a => a[2])), Math.max(...bx.map(a => a[1])) - Math.min(...bx.map(a => a[0]))];
     return { heads: wsHeadParts(wsCfg('entry'), 2), sign: wsSign(wsCfg('entry')), sheets: wsEntrySheets(F.kids, 8), real, span, kids, uniq: new Set(kids).size, plans: ['b1', 'b2', 'b3'].map(k => R.out[k] && R.out[k].id), cp: R.out.cp && R.out.cp.id, ev: rp.slots.filter(x => x.role === 'ev' && R.out[x.id]).map(x => x.g + ':' + R.out[x.id].key), got: window.__got.map(g => ({ name: g.name, b64: g.b64 })) }; });
+  // a class sheet shows its children's photos on the plan, and opening it lets a child's photo be changed
+  await s.p.evaluate(() => { wsPlaceId = 'entry'; wsOpen = ''; renderWallsec(); }); await s.p.waitForTimeout(400);
+  await s.p.click('[data-wsslot="cl1"]'); const cls = await s.p.evaluate(() => ({ imgs: document.querySelectorAll('[data-wsslot="cl1"] img').length, kids: [...document.querySelectorAll('[data-wsclasskid]')].map(b => b.dataset.wsclasskid) }));
+  assert.ok(cls.imgs >= 2, 'photos on the class sheet tile'); assert.strictEqual(cls.kids.length, cls.imgs, 'each child of the sheet in the tray');
+  await s.p.click(`[data-wsclasskid="${cls.kids[0]}"]`); const opts = await s.p.locator('[data-wsmotm]').count(); assert.ok(opts >= 1, 'the child\u2019s moments to choose from');
+  if (opts > 1) { const want = await s.p.locator('[data-wsmotm][aria-pressed="false"]').first().getAttribute('data-wsmotm'); await s.p.locator('[data-wsmotm][aria-pressed="false"]').first().click();
+    const now = await s.p.evaluate(([cid]) => { const pl = wsPlaces().find(p => p.id === 'entry'), F = wsFillEntry(pl, wsCfg('entry')); return F.kids.find(r => r.c.id === cid).p.n.id; }, want.split('|')); assert.strictEqual(now, want.split('|')[1], 'the chosen moment is on the sheet'); }
   assert.strictEqual(r.kids.length, 2, 'a single moment on each side of the Lens'); assert.strictEqual(r.uniq, 2);
   assert.deepStrictEqual(r.heads, ['Our', 'community'], 'the heading is shared between its two holders'); assert.strictEqual(r.sign, 'We belong here');
   assert.strictEqual(r.sheets.reduce((n, x) => n + x.ids.length, 0), 15, 'every child is on a class sheet'); assert.strictEqual(new Set(r.sheets.flatMap(x => x.ids)).size, 15); assert.strictEqual(r.sheets.length, 6, 'a class of five takes two sheets');

@@ -1472,3 +1472,7 @@ Wall sections, for the director.
 ## Checked quotes (December 29, 2026)
 
 A slide quote now carries its source as a third part once it has been read in that source. Write more with TREE offers only the lens quotes and the slide quotes that carry a source. `docs/quote-check.md` lists every slide quote with its status. Checked, removed, searched with no source found yet, or not yet checked. Add a source to a quote only after reading the quote there.
+
+## Entry class sheets show and change photos (December 30, 2026)
+
+On the Entry wall plan each class sheet tile shows its children's photos. Opening a class sheet lists each child with their photo. Choosing a child shows that child's other moments of the month, and choosing one puts it on the sheet. The choice is the same one Moments of the month keeps, so both pages agree.
