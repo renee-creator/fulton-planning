@@ -7352,11 +7352,16 @@ function gthSsHtml(){if(!gthEdit()||!window.FP_API)return"";gthSsLoad();const p=
   const shows=p?(p.mornings||[]).filter(m=>m.ready&&m.date&&m.date>=iso(new Date())).length:0;
   return `<div class="strow" style="margin-top:8px"><div class="lbl">The public sign up page</div><div class="hint">One page for the public, for social media and for current families. It shows each Second Saturday marked ready, with its note for families, and the sign up beneath. Nothing else of TREE shows on it.</div>
     ${!p?`<div class="cnt">Checking…</div>`:`<div class="actions">${dir?`<button class="btn small ${on?"ghost":""}" data-gthss="${on?"off":"on"}">${on?"Turn the page off":"Turn the page on"}</button>`:""}${on?`<a class="linkbtn" href="${esc(link)}" target="_blank" rel="noopener">Open the public page</a>`:""}${dir?`<button class="linkbtn" data-pageedit="staff/wording/second-saturday-page.md">Edit the words on the page</button>`:""}</div>
-      ${on?`<textarea rows="1" readonly aria-label="Second Saturday sign up link" style="font-size:13px">${esc(link)}</textarea><div class="cnt">${shows?`${shows} ${shows==1?"morning shows":"mornings show"} on it.`:"No morning shows on it yet. Mark a Second Saturday ready and it appears there."}</div>`:`<div class="cnt">It is off. The link says that sign up is not open.</div>`}`}</div>`}
+      ${on?`<textarea rows="1" readonly aria-label="Second Saturday sign up link" style="font-size:13px">${esc(link)}</textarea><div class="cnt">${shows?`${shows} ${shows==1?"morning shows":"mornings show"} on it.`:"No morning shows on it yet. Mark a Second Saturday ready and it appears there."}</div>`:`<div class="cnt">It is off. The link says that sign up is not open.</div>`}${gthSsPhoto("top","The photo at the top of the page")}`}</div>`}
+// the photo for the top of the public page or for one Second Saturday, chosen by the director and checked for faces on this device
+function gthSsPhoto(slot,label){const p=gthSs,dir=isDirector()&&!VIEW_AS;if(!p||!dir)return"";const id=((p.settings||{}).photos||{})[slot];
+  return `<div class="lbl" style="margin-top:8px">${esc(label)}</div>${id&&window.FP_ORIGINAL_URL?`<img src="${esc(window.FP_ORIGINAL_URL(id))}" alt="" loading="lazy" style="display:block;width:220px;max-width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;margin:4px 0">`:`<div class="cnt">No photo yet. The page shows the words alone.</div>`}
+    <div class="actions"><button class="btn small ghost" data-gthsspic="${esc(slot)}">${id?"Change the photo":"Add a photo"}</button>${id?`<button class="linkbtn" data-gthsspicdel="${esc(slot)}">Take the photo away</button>`:""}</div>
+    <div class="cnt">Hands, materials and places. A photo where a face may show is not used.</div>`}
 // who signed up for one Second Saturday on the public page. A family that signed up twice shows once, as its latest.
 function gthSsCard(g){if(g.gathering!=="second-saturday")return"";const n=(k,one,many)=>`${k} ${k==1?one:many}`;
   if(!gthEdit()){const c=g.signedUp;return c&&c.households?`<div class="cnt">Signed up on the public page, ${n(c.people,"person","people")} in ${n(c.households,"family","families")}${g.spots?`, of ${g.spots} spots`:""}${c.helpers?`, with ${n(c.helpers,"helper","helpers")}`:""}</div>`:""}
-  const p=gthSs;if(!p)return"";const seen=new Set(),L=[];
+  const p=gthSs;if(!p)return"";const seen=new Set(),L=[],pic=gthSsPhoto(g.id,"Its photo on the public page");
   for(const s of p.signups||[]){const m=(s.mornings||[]).find(x=>x.id===g.id);if(!m)continue;const k=String(s.email||"").toLowerCase();if(seen.has(k))continue;seen.add(k);L.push(Object.assign({},s,{helper:!!m.helper,off:!!m.off}))}
   const C=L.filter(s=>!s.off),ppl=C.reduce((t,s)=>t+(+s.adults||0)+(+s.children||0),0),h=C.filter(s=>s.helper).length,F=p.family||{};
   const row=s=>`<div class="strow"${s.off?` style="opacity:.6"`:""}><div><b>${esc(s.name)}</b>${s.helper?` <span class="status done">Helper</span>`:""}${s.off?` <span class="status ready">Taken off</span>`:""}</div>
@@ -7365,8 +7370,14 @@ function gthSsCard(g){if(g.gathering!=="second-saturday")return"";const n=(k,one
     <div class="cnt">${esc(s.email)}${has(s.phone)?` · ${esc(s.phone)}`:""} · Signed up ${esc(shortDate(Date.parse(s.at)))}</div>
     <div class="actions"><button class="linkbtn" data-gthssoff="${esc(s.id)}|${esc(g.id)}|${s.off?"0":"1"}">${s.off?"Put them back":"Take them off this morning"}</button></div></div>`;
   return `<div class="lbl" style="margin-top:8px">Signed up on the public page</div>${L.length?`<div class="cnt">${n(ppl,"person","people")} in ${n(C.length,"family","families")}${g.spots?`, of ${esc(g.spots)} spots`:""}${h?`, with ${n(h,"helper","helpers")}`:""}</div>
-    <details><summary><b>Who is coming</b></summary>${L.map(row).join("")}</details>`:`<div class="cnt">No one has signed up there yet.</div>`}`}
-document.addEventListener("click",async e=>{const t=e.target.closest("[data-gthss],[data-gthssoff]");if(!t||!window.FP_API)return;const d=t.dataset;
+    <details><summary><b>Who is coming</b></summary>${L.map(row).join("")}</details>`:`<div class="cnt">No one has signed up there yet.</div>`}${pic}`}
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-gthss],[data-gthssoff],[data-gthsspic],[data-gthsspicdel]");if(!t||!window.FP_API)return;const d=t.dataset;
+  if(d.gthsspic||d.gthsspicdel){if(VIEW_AS){toast("Nothing is saved while you see TREE as "+VIEW_AS.name+".");return}
+    try{if(d.gthsspicdel){gthSs=await window.FP_API("/api/staff/secondsat/photo",{slot:d.gthsspicdel,remove:true});toast("The photo is taken away.")}
+      else{const f=await new Promise(ok=>{const i=document.createElement("input");i.type="file";i.accept="image/*";i.onchange=()=>ok(i.files&&i.files[0]||null);i.click()});if(!f)return;
+        progress("Checking the photo for faces");const blob=await shrinkImage(f);if(!(await gdnFaceFree(blob))){toast("A face may show in this photo, so it is not used. Choose another.");return}
+        const id=await window.FP_KEEP_ORIGINAL(blob,"second-saturday.jpg");gthSs=await window.FP_API("/api/staff/secondsat/photo",{slot:d.gthsspic,id,noFace:true});toast("The photo is on the page.")}}
+    catch(er){toast(er&&er.message||"The photo could not be kept.")}renderMain();return}
   try{if(d.gthss){gthSs=await window.FP_API("/api/staff/secondsat/switch",{on:d.gthss==="on"});toast(d.gthss==="on"?"The sign up page is open.":"The sign up page is closed.")}
     else{const [id,morning,off]=d.gthssoff.split("|");gthSs=await window.FP_API("/api/staff/secondsat/off",{id,morning,off:off==="1"});toast("Saved.")}}catch(er){toast(er&&er.message||"That did not work.")}
   renderMain()});

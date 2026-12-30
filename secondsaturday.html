@@ -23,6 +23,10 @@ a{color:var(--moss)}
 .top{border-bottom:3px solid var(--moss);padding-bottom:14px}
 .morning{border:1px solid var(--line);border-left:5px solid var(--moss);border-radius:10px;padding:14px 16px;margin:0 0 12px}
 .morning .when{font-weight:700;color:var(--moss)}
+.morning.has-pic{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:start}
+.morning .pic{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--moss-soft);display:block}
+.hero{width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:12px;background:var(--moss-soft);display:block;margin:16px 0 0}
+@media (max-width:600px){.morning.has-pic{grid-template-columns:1fr}.morning .pic{aspect-ratio:16/9}.hero{aspect-ratio:4/3}}
 .tag{display:inline-block;font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-left:6px;color:var(--muted);white-space:nowrap}
 ul.know{margin:6px 0;padding-left:22px}ul.know li{margin:4px 0}
 form{border:1px solid var(--line);border-radius:12px;padding:6px 16px 18px}
@@ -61,14 +65,18 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-si
   const clock=t=>{const m=String(t||"").match(/^(\d{2}):(\d{2})$/);if(!m)return"";const h=+m[1];return((h+11)%12+1)+":"+m[2]+(h<12?" am":" pm")};
   const hours=m=>m.start?clock(m.start)+(m.end?" to "+clock(m.end):""):"";
   const foot=`<footer>© ${new Date().getFullYear()} Fulton Community School &amp; Farm, 1225 Fulton Road, Santa Rosa, California</footer>`;
-  const head=d=>`<div class="top"><span class="eyebrow">Fulton Community School</span><h1>${esc(d&&d.title||"Second Saturday")}</h1>${d&&d.lead?`<p>${esc(d.lead)}</p>`:""}${d&&d.about?`<p>${esc(d.about)}</p>`:""}</div>`;
+  const head=d=>`<div class="top"><span class="eyebrow">Fulton Community School</span><h1>${esc(d&&d.title||"Second Saturday")}</h1>${d&&d.lead?`<p>${esc(d.lead)}</p>`:""}${d&&d.about?`<p>${esc(d.about)}</p>`:""}</div>${d&&d.photo?`<img class="hero" data-slot="top" alt="Small hands and garden flowers at our school" hidden>`:""}`;
+  // each photo is asked for once and kept for the visit, so the thank you page shows the top photo without asking again
+  const pics=new Map();
+  function showPics(){for(const im of document.querySelectorAll("img[data-slot]")){const k=im.dataset.slot;if(!pics.has(k))pics.set(k,post("/public/secondsaturday/img",{slot:k}).then(r=>r.ok?r.blob():null).then(b=>b?URL.createObjectURL(b):"").catch(()=>""));
+    pics.get(k).then(u=>{if(u){im.src=u;im.hidden=false}else{const box=im.closest(".has-pic");if(box)box.classList.remove("has-pic");im.remove()}})}}
   async function load(){let d;try{const r=await post("/public/secondsaturday",{});d=await r.json();if(!r.ok)throw new Error(d.error||"")}catch(e){app.innerHTML=`${head()}<p>The page could not open. Please try again in a few minutes.</p>${foot}`;return}
     if(!d.open){app.innerHTML=`${head()}<p>Sign up for Second Saturday is not open just now. Please check back soon.</p>${foot}`;return}
     const M=d.mornings||[];
     if(!M.length){app.innerHTML=`${head(d)}<h2>The mornings</h2><p>The next dates are on their way. Please check back soon.</p>${know(d)}${foot}`;return}
     app.innerHTML=`${head(d)}
       <h2>The mornings</h2>
-      ${M.map(m=>`<div class="morning"><div class="when">${esc(day(m.date))}${hours(m)?`, ${esc(hours(m))}`:""}${m.full?`<span class="tag">Full</span>`:""}</div><h3>${esc(m.title)}</h3>${m.note?`<p>${esc(m.note)}</p>`:""}</div>`).join("")}
+      ${M.map(m=>`<div class="morning ${m.photo?"has-pic":""}">${m.photo?`<img class="pic" data-slot="${esc(m.id)}" alt="${esc(m.title)}" hidden>`:""}<div><div class="when">${esc(day(m.date))}${hours(m)?`, ${esc(hours(m))}`:""}${m.full?`<span class="tag">Full</span>`:""}</div><h3>${esc(m.title)}</h3>${m.note?`<p>${esc(m.note)}</p>`:""}</div></div>`).join("")}
       ${know(d)}
       <h2>Sign up</h2>
       <form id="ssf" novalidate>
@@ -89,6 +97,7 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-si
         <p class="err" id="err" role="alert" aria-live="polite"></p>
         <button class="btn" id="go">Sign up</button>
       </form>${foot}`;
+    showPics();
     const f=$("#ssf"),picked=()=>[...f.querySelectorAll("input[name=morning]:checked")].map(x=>x.value);
     // the helper box shows for a current family, and names any chosen morning whose helper spots are taken
     const helper=()=>{const cur=(f.elements.family.value||"")==="current";$("#helperbox").hidden=!cur;if(!cur)f.elements.helper.checked=false;
@@ -102,7 +111,7 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-si
         app.innerHTML=`${head(d)}<h2>Thank you</h2><div class="done">${j.thanks?`<p style="margin-top:0">${esc(j.thanks)}</p>`:""}
           ${(j.mornings||[]).length?`<ul class="know">${j.mornings.map(m=>`<li><b>${esc(day(m.date))}</b>, ${esc(m.title)}${hours(m)?`, ${esc(hours(m))}`:""}${m.helper?", as a helper, arriving at 8:30 am":""}</li>`).join("")}</ul>`:""}
           ${(j.helperFull||[]).length?`<p>The helper spots are taken for ${esc(j.helperFull.join(" and "))}, so we have you coming as a family that morning.</p>`:""}
-          <p style="margin-bottom:0">A confirmation is on its way to ${esc(signup.email)}.</p></div>${know(d)}${foot}`;window.scrollTo(0,0)}
+          <p style="margin-bottom:0">A confirmation is on its way to ${esc(signup.email)}.</p></div>${know(d)}${foot}`;showPics();window.scrollTo(0,0)}
       catch(er){E.textContent=er.message;go.disabled=false;go.textContent="Sign up"}}}
   function know(d){return (d.know||[]).length?`<h2>Good to know</h2><ul class="know">${d.know.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
   load();
