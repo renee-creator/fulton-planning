@@ -62,7 +62,7 @@ const forViewer = (kind, doc, director, office) => {
 };
 // the settings records kept from everyone but the director, in what each page receives and in the changes sent after
 // the three pantry records belong to Kitchen TREE (pantry.js) and reach a page only through /api/pantry/
-const DIRECTOR_SETTINGS = ['display', 'keeping', 'saves', 'readable', 'staffnotes', 'watch', 'backuppics', 'lulu', 'pantry', 'pantrylist', 'pantrytasks', 'learned'];
+const DIRECTOR_SETTINGS = ['display', 'keeping', 'saves', 'readable', 'staffnotes', 'watch', 'backuppics', 'lulu', 'pantry', 'pantrylist', 'pantrytasks', 'learned', 'mailfails'];
 // Moments of the month, settings/motm-YYYY-MM, hold each month's picks and photo checks, which any educator may change (December 20, 2026)
 // Moments of the month and Wall sections keep the team's choices in settings, so any educator may save them
 const MOTM_ID = /^(motm-\d{4}-\d{2}|wallsec-[a-z0-9-]{1,40})$/;
@@ -569,25 +569,22 @@ const closedTick = () => { if (store.ready && calendar.ready) closedWeeks.refres
 for (const t of [90e3, 5 * 60e3, 15 * 60e3]) setTimeout(closedTick, t).unref(); setInterval(closedTick, 60 * 60e3).unref();
 const reminders = require('./reminders.js')({ closed: closedWeeks, store, accounts, accountFor, isFormer: n => isFormerEducator(n), saveAccounts: n => saveAccounts(n), isDirector, isKitchen, log, noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id) });
 const signupSync = require('./signup-sync.js')({ oneLists: () => oneLists(), store, log, readFeed: l => readSignupFeed(l, true), noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id) });
-// a family's sign-in code goes out through the school's Google Workspace mailbox script, set as FAMILY_MAIL_URL and FAMILY_MAIL_KEY
-async function mailCode(to, code) {
+// the older mailbox script, set as FAMILY_MAIL_URL and FAMILY_MAIL_KEY, which the program watch's own email also uses
+const olderMail = { on: () => !!(process.env.FAMILY_MAIL_URL && process.env.FAMILY_MAIL_KEY), send: async (to, subject, body) => {
   const url = process.env.FAMILY_MAIL_URL, key = process.env.FAMILY_MAIL_KEY; if (!url || !key) throw new Error('Family email is not set up yet');
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, to, subject: 'Your Fulton Community School family page code', body: `Your code for our family page is ${code}. It works for 15 minutes.\n\nFulton Community School` }), redirect: 'follow' });
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, to, subject, body }), redirect: 'follow', signal: AbortSignal.timeout(45000) });
   if (!r.ok) throw new Error('The mailbox answered ' + r.status);
-}
-// a longer email to a family, such as the guide for a new PAC member, through the same mailbox script
-async function mailText(to, subject, body) {
-  const url = process.env.FAMILY_MAIL_URL, key = process.env.FAMILY_MAIL_KEY; if (!url || !key) throw new Error('Family email is not set up yet');
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, to, subject, body }), redirect: 'follow' });
-  if (!r.ok) throw new Error('The mailbox answered ' + r.status);
-}
-const familyPage = require('./family.js')({ mailText, community: () => communityOut('family'), volunteer: { forFamily: () => staff.volunteer.forFamily(), job: id => staff.volunteer.job(id), slotCard: (id, signed) => staff.volunteer.slotCard(id, signed) }, released: it => gthReleased(it), recipeOf: id => staff.recipeForFamily(id), addRecipe: (who, b) => staff.library.add(who, b, 'family'), wording: id => staff.wordingDoc(id), store, log, sign, photoSrc: id => photoSrc(id), noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id), mailCode, keepPhoto: (id, buf) => keepOriginal(id, buf, 'image/jpeg', 'All About Me photo from the Family page'), handbook: () => staff.handbook, walks: () => staff.walksForFamily(), garden: () => staff.garden.forFamily(), siteMap: () => staff.garden.siteMap(calendar.spaces(), false), pieces: () => staff.familyPiecesForFamily(), ideasOn: () => { try { return !!staff.ideabank.familyOn(); } catch (e) { return false; } } });
+} };
+// the single emails TREE sends by itself go through the TREE mailbox, with the older script as backup. See mail-out.js
+const mailOut = require('./mail-out.js')({ drive: photosDrive, older: olderMail, settingDoc: id => settingDoc(id), setSetting: (id, doc) => setSetting(id, doc), log });
+const mailCode = (to, code) => mailOut.send('Family page sign-in code', to, 'Your Fulton Community School family page code', `Your code for our family page is ${code}. It works for 15 minutes.\n\nFulton Community School`);
+const familyPage = require('./family.js')({ mailText: (to, subject, body) => mailOut.send('Parent Advisory Council welcome', to, subject, body), community: () => communityOut('family'), volunteer: { forFamily: () => staff.volunteer.forFamily(), job: id => staff.volunteer.job(id), slotCard: (id, signed) => staff.volunteer.slotCard(id, signed) }, released: it => gthReleased(it), recipeOf: id => staff.recipeForFamily(id), addRecipe: (who, b) => staff.library.add(who, b, 'family'), wording: id => staff.wordingDoc(id), store, log, sign, photoSrc: id => photoSrc(id), noteChange: (k, id) => noteChange(k, id), scheduleSave: (k, id) => scheduleSave(k, id), mailCode, keepPhoto: (id, buf) => keepOriginal(id, buf, 'image/jpeg', 'All About Me photo from the Family page'), handbook: () => staff.handbook, walks: () => staff.walksForFamily(), garden: () => staff.garden.forFamily(), siteMap: () => staff.garden.siteMap(calendar.spaces(), false), pieces: () => staff.familyPiecesForFamily(), ideasOn: () => { try { return !!staff.ideabank.familyOn(); } catch (e) { return false; } } });
 /* The program watch. It counts glitches, user errors, slow pages, failing jobs and a red server status, and each morning
    sends the director a plan of correction, by phone and, with WATCH_EMAIL set, by email. See watch.js. */
 const watch = require('./watch.js')({
   log, statusLines: () => statusLines(),
   notify: async msg => { for (const d of accounts.list.filter(a => isDirector(a.name)).map(a => a.name)) await reminders.sendTo(d, msg); },
-  mail: process.env.WATCH_EMAIL ? (subject, body) => mailText(process.env.WATCH_EMAIL, subject, body) : null,
+  mail: process.env.WATCH_EMAIL ? (subject, body) => olderMail.send(process.env.WATCH_EMAIL, subject, body) : null,
   save: doc => { const cur = store.recs.settings.get('watch'); store.recs.settings.set('watch', { doc: Object.assign({ id: 'watch' }, doc, { updatedByName: 'Program watch', savedAt: Date.now() }), sha: cur && cur.sha, path: 'settings/watch.json', local: true }); noteChange('settings', 'watch'); scheduleSave('settings', 'watch'); },
   scrub: text => watchScrub(text),
 });
@@ -1086,7 +1083,7 @@ staff.useRecsEdit(recsEdit);
 setInterval(() => { try { settleFormer(); } catch (e) { log('Former educators could not be settled', e.message); } }, 10 * 60e3).unref();
 // Kitchen TREE, the pantry, the weekly shopping list by store and the shared tasks, on its own page kitchen.html (pantry.js)
 const f2fWorksheet = require('./f2f-worksheet.js');
-const pantry = require('./pantry.js')({ store, log, setSetting, settingDoc: id => settingDoc(id), isDirector, isKitchen: n => isKitchen(n) || (isOffice(n) && !isDirector(n)), accountFor, accounts, saveAccounts: n => saveAccounts(n), nameKey, cleanName: n => cleanName(n), okName: n => okName(n), mailText,
+const pantry = require('./pantry.js')({ store, log, setSetting, settingDoc: id => settingDoc(id), isDirector, isKitchen: n => isKitchen(n) || (isOffice(n) && !isDirector(n)), accountFor, accounts, saveAccounts: n => saveAccounts(n), nameKey, cleanName: n => cleanName(n), okName: n => okName(n), mailText: (to, subject, body, kind) => mailOut.send(kind, to, subject, body),
   pushTo: (n, m) => reminders.sendTo(n, m), keepOriginal: (id, b, t, m) => keepOriginal(id, b, t, m), photoSrc: id => photoSrc(id),
   feedOrders: () => { const out = []; for (const r of store.recs.grant.values()) { const d = r && !r.deleted && r.doc; if (d && d.kind === 'order' && /feed cooperative/i.test(d.distributor || '') && d.fulfilled) out.push(d); } return out; },
   menuDays: d => { const r = store.recs.menus.get(d.slice(0, 7)); return r && !r.deleted && r.doc && r.doc.days ? r.doc.days[d] : null; } });
@@ -3405,13 +3402,16 @@ async function handle(req, res) {
       const r = staff.playgarden.apply(body.answers || {}, ip); if (r.error) { err(req, res, 400, r.error); return; } json(req, res, 200, r); return;
     }
     // Second Saturday's public page, the mornings the director marked ready and the sign up, once she turns the page on.
-    // A confirmation goes to the address given, and a sign up is kept whether or not the email could be sent.
+    // A confirmation goes to the address given, and a sign up is kept whether or not the email could be sent. The page is
+    // told the email is coming only once a mailbox has taken it, and waits at most 12 seconds to hear.
     if (path.startsWith('/public/secondsaturday')) {
       try { await staff.handbook.ready(); } catch (e) { err(req, res, 503, 'The page is still loading. Try again in a moment.'); return; }
       if (path === '/public/secondsaturday') { json(req, res, 200, staff.secondsat.forPublic()); return; }
       if (path === '/public/secondsaturday/img') { try { const im = await staff.secondsat.image(body.slot); send(req, res, 200, { 'Content-Type': im.type, 'Cache-Control': 'public, max-age=3600' }, im.buf); } catch (e) { err(req, res, 404, 'That picture is not here.'); } return; }
       const r = staff.secondsat.apply(body.signup || {}, ip); if (r.error) { err(req, res, 400, r.error); return; }
-      const m = r.mail; delete r.mail; if (m) mailText(m.to, m.subject, m.body).catch(e => log('Second Saturday confirmation not sent,', e.message));
+      const m = r.mail; delete r.mail;
+      if (m) { const sent = mailOut.send('Second Saturday confirmation', m.to, m.subject, m.body).then(() => true, e => { log('Second Saturday confirmation not sent,', e.message); return false; });
+        let tm; r.mailed = await Promise.race([sent, new Promise(ok => { tm = setTimeout(() => ok(false), 12000); })]); clearTimeout(tm); }
       json(req, res, 200, r); return;
     }
     if (path === '/family/code') { const r = await familyPage.sendCode(body.email, ip); if (r.error) { err(req, res, 400, r.error); return; } json(req, res, 200, r); return; }
@@ -4021,6 +4021,8 @@ async function handle(req, res) {
     if (weeklyHold.device && weeklyHold.device !== dev && now - weeklyHold.at < 6 * 60e3) { json(req, res, 200, { busy: true }); return; }
     weeklyHold = { device: dev, at: now }; json(req, res, 200, { ok: true }); return;
   }
+  // emails TREE could not send, for the director and the office, who write to the person another way and take it off
+  if (path === '/api/mail-fails') { if (!isOffice(me.name)) { err(req, res, 403, 'Only the director and the office read this.'); return; } json(req, res, 200, { list: body.done ? mailOut.done(String(body.done)) : mailOut.fails() }); return; }
   // the director runs the nightly pass now, for a check, and reads the cycle's health
   if (path === '/api/nightly') { if (!isDirector(me.name)) { err(req, res, 403, 'Only the director runs the nightly pass.'); return; } const r = await nightlyPass(true); json(req, res, 200, r ? { ok: true, counts: r.counts, lens: r.lens, sort: r.sort } : { busy: true }); return; }
   // the director asks for tonight's lens reading now. The answer carries the passages record, so the page shows it at once

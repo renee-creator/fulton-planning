@@ -6617,7 +6617,7 @@ const secOf=v=>v==="kitchen"&&isKitchenUser()?"kitchen":SECTION_OF[v]||"plans";
 let lastSub=LS.get("tree.sub",{})||{};
 /* A phone or iPad left open keeps the TREE it opened with. Every half hour, and when TREE comes back to the screen, it looks
    at the page on the web, and when a newer TREE is up it offers to reload, so it never runs old parts against new ones. */
-const TREE_BUILD="d83491a728a0";let treeNewer=false,treeBuildAt=0;
+const TREE_BUILD="077968c68acc";let treeNewer=false,treeBuildAt=0;
 async function treeBuildCheck(){if(treeNewer||!/^[0-9a-f]{12}$/.test(TREE_BUILD)||Date.now()-treeBuildAt<25*60e3||!navigator.onLine)return;treeBuildAt=Date.now();
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const TREE_BUILD="([0-9a-f]{12})"/);
     if(m&&m[1]!==TREE_BUILD){treeNewer=true;const b=document.createElement("div");b.id="treenewer";b.setAttribute("role","status");
@@ -7609,7 +7609,7 @@ function renderToday(){
   </div>
   ${askFam?askFamHtml(room):""}${dirPlanAsk?dirPlanHtml():""}
   ${keepTodayHtml()}${todayConfHtml()}${todayAttachedHtml()}${tidyTodayHtml()}
-  ${staffNotesHtml()}${meetTodayHtml()}${walkTodayHtml()}${gardenTodayHtml()}${setupTodayHtml()}${hardSavesHtml()}
+  ${staffNotesHtml()}${meetTodayHtml()}${walkTodayHtml()}${gardenTodayHtml()}${setupTodayHtml()}${hardSavesHtml()}${mailFailsHtml()}
   ${todayBinHtml()}
   ${wonderTodayHtml()}${sortTodayHtml()}${grewTodayHtml()}${cycleTodayHtml()}
   ${weeklyHtml()}${kitchenCardHtml(planWeekNow(),true)}
@@ -20679,6 +20679,17 @@ function hardSavesHtml(){if(!window.FP_HOSTED||!isDirector()||VIEW_AS||!savesInf
     <div class="tlist" style="margin-top:6px">${L.map(h=>`<div class="prow"><b>${esc(h.label||h.path)}</b><span class="cnt">${esc(h.tries)} tries, ${esc(longDate(iso(new Date(h.at))))}, ${esc(clockTime(new Date(h.at).getHours()*60+new Date(h.at).getMinutes()))}</span></div>`).join("")}</div>
     <div class="hint">Each one reached the records in the end. A save that needs many tries can mean GitHub is slow, so it is worth a look if this shows often.</div><div class="actions"><button class="btn small" data-hardseen>Seen</button></div></details>`}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-hardseen]");if(!b)return;LS.set("tree.hardseen",{day:iso(new Date()),at:Date.now()});const c=$("#hardsaves");if(c)c.remove()});
+/* Emails TREE could not send, on Today for the director and the office, so someone writes to the person another way.
+   Read from the server when Today opens, at most every five minutes. See mail-out.js */
+let mailFails=null,mailFailsAt=0;
+function mailFailsLoad(){if(!window.FP_HOSTED||!window.FP_API||Date.now()-mailFailsAt<5*60000)return;mailFailsAt=Date.now();
+  window.FP_API("/api/mail-fails",{}).then(r=>{const was=(mailFails||[]).length;mailFails=(r&&r.list)||[];if((mailFails.length||was)&&view==="today")renderMain()}).catch(()=>{})}
+function mailFailsHtml(){if(!isOffice())return"";mailFailsLoad();const L=mailFails||[];if(!L.length)return"";
+  return `<section class="card" id="mailfails" style="margin-top:14px"><div class="secthead"><h3 style="font-size:17px">Emails that did not go out</h3><span class="cnt">${L.length}</span></div>
+    <div class="hint">TREE could not send these. Write or call, then take each one off the list.</div>
+    <div class="tlist" style="margin-top:6px">${L.map(x=>`<div class="prow"><div><b>${esc(x.kind)}</b><div class="cnt">${esc(x.to)} · ${esc(shortDate(x.at))}</div></div><button class="btn small ghost" data-mailfaildone="${esc(x.id)}">Take off the list</button></div>`).join("")}</div></section>`}
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-mailfaildone]");if(!b)return;b.disabled=true;
+  try{const r=await window.FP_API("/api/mail-fails",{done:b.dataset.mailfaildone});mailFails=(r&&r.list)||[];toast("Taken off the list.")}catch(er){toast(er&&er.message||"That did not save. Try again.")}if(view==="today")renderMain()});
 function viewAsHtml(){
   const list=(signins.list||[]).filter(a=>!a.director&&!a.former).map(a=>({name:a.name,room:a.room||"",kitchen:!!a.kitchen}));
   const people=list.length?list:rosterNames().map(n=>({name:n,room:""}));

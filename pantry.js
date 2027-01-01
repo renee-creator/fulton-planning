@@ -204,7 +204,7 @@ module.exports = function createPantry(o) {
     const lines = Object.entries(byStore).map(([s, k]) => `${s}, ${k} item${k === 1 ? '' : 's'}`);
     for (const s of shoppers()) pushTo(s, { title: 'Kitchen TREE', body: `This week's shopping list is ready, ${total} item${total === 1 ? '' : 's'}.`, url: 'kitchen.html?go=list', tag: 'kitchen-list' }).catch(() => {});
     if (c.shopperEmail && total) {
-      try { await mailText(c.shopperEmail, "This week's shopping list is ready", `This week's shopping list is ready in Kitchen TREE.\n\n${lines.join('\n')}\n\nOpen it here.\nhttps://renee-creator.github.io/fulton-planning/kitchen.html\n\nFulton Community School`); }
+      try { await mailText(c.shopperEmail, "This week's shopping list is ready", `This week's shopping list is ready in Kitchen TREE.\n\n${lines.join('\n')}\n\nOpen it here.\nhttps://renee-creator.github.io/fulton-planning/kitchen.html\n\nFulton Community School`, "Shopper's weekly list"); }
       catch (e) { log('Kitchen TREE could not email the shopper', e.message); }
     }
     return total;
@@ -321,7 +321,7 @@ module.exports = function createPantry(o) {
         T.list.push({ id, title: name, notes: clip(b.note, 600), area: 'Facilities', who: 'Both', due: '', repeat: null, by: me, at: Date.now(), done: [], request: true, photo });
         saveTasks(T); log('Kitchen TREE facilities request from', me);
         for (const n of new Set([...shoppers(), ...directors()])) if (nameKey(n) !== nameKey(me)) pushTo(n, { title: 'Kitchen TREE', body: 'Facilities request from ' + me + '. ' + name, url: 'kitchen.html?go=tasks', tag: 'kitchen-fac-' + id }).catch(() => {});
-        if (c.shopperEmail && !isShopper(me)) mailText(c.shopperEmail, 'Facilities request from ' + me, `${me} sent a facilities request.\n\n${name}${clip(b.note, 600) ? '\n' + clip(b.note, 600) : ''}${photo ? '\n\nA photo is with it.' : ''}\n\nOpen it under Tasks.\nhttps://renee-creator.github.io/fulton-planning/kitchen.html?go=tasks\n\nFulton Community School`).catch(e => log('Kitchen TREE could not email the facilities request', e.message));
+        if (c.shopperEmail && !isShopper(me)) mailText(c.shopperEmail, 'Facilities request from ' + me, `${me} sent a facilities request.\n\n${name}${clip(b.note, 600) ? '\n' + clip(b.note, 600) : ''}${photo ? '\n\nA photo is with it.' : ''}\n\nOpen it under Tasks.\nhttps://renee-creator.github.io/fulton-planning/kitchen.html?go=tasks\n\nFulton Community School`, 'Facilities request').catch(e => log('Kitchen TREE could not email the facilities request', e.message));
         done(); return;
       }
       const section = SECTIONS[b.section] ? b.section : 'other';
@@ -378,7 +378,7 @@ module.exports = function createPantry(o) {
       const w = whole(c, L, dayOf(Date.now())), n = w.toBuy + w.joinCount, text = wholeText(w);
       if (!n || !text) { err(req, res, 400, 'Nothing is on the list to send yet.'); return; }
       const who = shoppers()[0] || '';
-      try { await mailText(c.shopperEmail, "This week's shopping list, " + n + ' item' + (n === 1 ? '' : 's'), `Hello${who ? ' ' + who : ''},\n\nHere is this week's shopping list, ${n} item${n === 1 ? '' : 's'}.\n\n${text}\n\nYou can also check items off in Kitchen TREE as you shop.\nhttps://renee-creator.github.io/fulton-planning/kitchen.html?go=list\n\nThank you,\nFulton Community School`); }
+      try { await mailText(c.shopperEmail, "This week's shopping list, " + n + ' item' + (n === 1 ? '' : 's'), `Hello${who ? ' ' + who : ''},\n\nHere is this week's shopping list, ${n} item${n === 1 ? '' : 's'}.\n\n${text}\n\nYou can also check items off in Kitchen TREE as you shop.\nhttps://renee-creator.github.io/fulton-planning/kitchen.html?go=list\n\nThank you,\nFulton Community School`, "Shopper's weekly list"); }
       catch (e) { log('Kitchen TREE could not email the list', e.message); err(req, res, 502, 'The email could not be sent. Try again.'); return; }
       log('Kitchen TREE emailed the whole list', n, 'items, asked by', me); json(req, res, 200, Object.assign(boot(me), { sent: true })); return; }
     if (P === 'close') { if (role !== 'director') return no('The director closes the list by hand.');

@@ -111,7 +111,7 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-si
         app.innerHTML=`${head(d)}<h2>Thank you</h2><div class="done">${j.thanks?`<p style="margin-top:0">${esc(j.thanks)}</p>`:""}
           ${(j.mornings||[]).length?`<ul class="know">${j.mornings.map(m=>`<li><b>${esc(day(m.date))}</b>, ${esc(m.title)}${hours(m)?`, ${esc(hours(m))}`:""}${m.helper?", as a helper, arriving at 8:30 am":""}</li>`).join("")}</ul>`:""}
           ${(j.helperFull||[]).length?`<p>The helper spots are taken for ${esc(j.helperFull.join(" and "))}, so we have you coming as a family that morning.</p>`:""}
-          <p style="margin-bottom:0">A confirmation is on its way to ${esc(signup.email)}.</p></div>${know(d)}${foot}`;showPics();window.scrollTo(0,0)}
+          <p style="margin-bottom:0">${j.mailed?`A confirmation is on its way to ${esc(signup.email)}.`:"Your place is saved. Please keep a note of the mornings you chose."}</p></div>${know(d)}${foot}`;showPics();window.scrollTo(0,0)}
       catch(er){E.textContent=er.message;go.disabled=false;go.textContent="Sign up"}}}
   function know(d){return (d.know||[]).length?`<h2>Good to know</h2><ul class="know">${d.know.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
   load();

@@ -829,6 +829,14 @@ The one-time step s14Wording, from once/s14-wording.json in the code, runs after
 
 The one-time step s15Materials, from once/s15-materials.json in the code, runs after s14Wording and gives every material card, and the four areas that are themselves a material, the block area, the sensory table, the mud kitchen and the log yard, a section named About this material, two to four plain sentences on what the material is, where it comes from and how people have used it, naming the Pomo, Coast Miwok and other peoples where that is known. The section goes first on the educator side, before Invitations, and the same words go first on the At home side, before What you need. The list uses the loader's insert change, which puts a section into a card's list of sections at a place only while no section of that heading is there, so a second run and a card the director has already given the section change nothing, and a card's history keeps its words. The seed once/ideabank.json carries the same sections, so a fresh seed matches. On screen the section shows at the top of the card, Print this card prints it with Invitations, The child's role and Wondering alongside, Print the whole card and the family page's print carry it with every other part.
 
+## Single emails TREE sends by itself
+
+The Second Saturday confirmation, the shopper's list, a facilities request, the Parent Advisory Council welcome and a Family page sign-in code go out through the TREE mailbox, the same one the newsletter uses (mail-out.js, January 2027). When that mailbox is off or does not send one, the older mailbox script is tried, set on Render as FAMILY_MAIL_URL and FAMILY_MAIL_KEY. A reply goes to the mailbox that sent the email. The program watch's own email still uses the older script alone.
+
+When neither sends an email, the kind of email, the address and the day are kept in settings/mailfails, which educators and families never receive. The words and any code are never kept. The director and the office see Emails that did not go out on Today, write to the person another way, and take it off the list. It comes off by itself when the same kind of email reaches that address later. The list keeps the newest 40.
+
+The Second Saturday page says a confirmation is on its way only once a mailbox has taken it, and waits at most 12 seconds to hear. Otherwise it says the place is saved. test/s101-mail-route.test.js checks all of this.
+
 ## Naming the school
 
 In sentences TREE writes we and our, such as How we do it and our own writing. Where a name is needed, in headers, titles and file names, it writes Fulton Community School, such as Fulton Community School plans week of 2026-10-19 North. The full name, Fulton Community School & Farm, stays on covers, the Family Handbook, licensing pieces, grant reports and anywhere the license number appears. TREE's writing help is told the same, and the words it copies or quotes keep their own. Fulton Road, the record files and folders, past saved prints, educators' and families' own words and quoted outside sources keep their names.
@@ -963,7 +971,7 @@ Ideas to try at home is its own tab, shown only once the director turns it on at
 
 The Family Handbook opens on the page itself, every part folded until opened, with earlier editions one tap away. A family new to our school, or re-enrolling, says they have read the current edition in their first steps.
 
-Test mode is on until the director turns it off. While it is on, only the testers listed on the Participation page sign in, each linked to real children, the code shows on the page, nothing is emailed, educators do not see the page, and everything made is marked Test and cleared with one button. Live sign-in codes are emailed through the school's Google Workspace mailbox script, set on Render as FAMILY_MAIL_URL and FAMILY_MAIL_KEY.
+Test mode is on until the director turns it off. While it is on, only the testers listed on the Participation page sign in, each linked to real children, the code shows on the page, nothing is emailed, educators do not see the page, and everything made is marked Test and cleared with one button. Live sign-in codes are emailed through the TREE mailbox, as Single emails TREE sends by itself describes.
 
 ## Volunteer Jobs
 
