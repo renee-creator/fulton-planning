@@ -61,6 +61,7 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-si
   const post=(p,b)=>fetch(SERVER+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});
   const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const $=s=>document.querySelector(s),app=$("#app");
+  const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
   const day=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",weekday:"long",month:"long",day:"numeric"});
   const clock=t=>{const m=String(t||"").match(/^(\d{2}):(\d{2})$/);if(!m)return"";const h=+m[1];return((h+11)%12+1)+":"+m[2]+(h<12?" am":" pm")};
   const hours=m=>m.start?clock(m.start)+(m.end?" to "+clock(m.end):""):"";
@@ -108,10 +109,14 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-si
       const signup={mornings:picked(),name:v("name"),email:v("email"),phone:v("phone"),adults:v("adults"),children:v("children"),ages:v("ages"),family:f.elements.family.value||"",helper:!!f.elements.helper.checked,notes:v("notes"),website:v("website")};
       go.disabled=true;go.textContent="Sending";
       try{const r=await post("/public/secondsaturday/signup",{signup});const j=await r.json();if(!r.ok)throw new Error(j.error||"It did not send. Please try again.");
-        app.innerHTML=`${head(d)}<h2>Thank you</h2><div class="done">${j.thanks?`<p style="margin-top:0">${esc(j.thanks)}</p>`:""}
+        const done=`<h2>Thank you</h2><div class="done">${j.thanks?`<p style="margin-top:0">${esc(j.thanks)}</p>`:""}
           ${(j.mornings||[]).length?`<ul class="know">${j.mornings.map(m=>`<li><b>${esc(day(m.date))}</b>, ${esc(m.title)}${hours(m)?`, ${esc(hours(m))}`:""}${m.helper?", as a helper, arriving at 8:30 am":""}</li>`).join("")}</ul>`:""}
           ${(j.helperFull||[]).length?`<p>The helper spots are taken for ${esc(j.helperFull.join(" and "))}, so we have you coming as a family that morning.</p>`:""}
-          <p style="margin-bottom:0">${j.mailed?`A confirmation is on its way to ${esc(signup.email)}.`:"Your place is saved. Please keep a note of the mornings you chose."}</p></div>${know(d)}${foot}`;showPics();window.scrollTo(0,0)}
+          <p style="margin-bottom:0">${j.mailed?`A confirmation is on its way to ${esc(signup.email)}.`:"Your place is saved. Please keep a note of the mornings you chose."}</p></div>`;
+        // inside a page on the school website the frame is as tall as the whole page and cannot move the reader, so the thank
+        // you takes the place of the Sign up button, right where the family is looking, and the answers above it are closed
+        if(framed){for(const x of f.elements)x.disabled=true;E.remove();go.outerHTML=`<div id="thanks">${done}</div>`;const t=$("#thanks");if(t&&t.scrollIntoView)t.scrollIntoView({block:"nearest"})}
+        else{app.innerHTML=`${head(d)}${done}${know(d)}${foot}`;showPics();window.scrollTo(0,0)}}
       catch(er){E.textContent=er.message;go.disabled=false;go.textContent="Sign up"}}}
   function know(d){return (d.know||[]).length?`<h2>Good to know</h2><ul class="know">${d.know.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
   load();

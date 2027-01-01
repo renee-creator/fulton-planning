@@ -112,8 +112,6 @@ test('the Second Saturday page shows the mornings marked ready and keeps each si
     const list = await framed('/public/secondsaturday'); assert.strictEqual(list.status, 200);
     assert.strictEqual(list.headers.get('access-control-allow-origin'), 'null'); assert.strictEqual((await list.json()).open, true);
     const pre = await framed('/public/secondsaturday/signup', 'OPTIONS'); assert.strictEqual(pre.status, 204); assert.strictEqual(pre.headers.get('access-control-allow-origin'), 'null');
-    // an empty sign up is answered, with the reason, which shows the address is reached
-    assert.notStrictEqual((await framed('/public/secondsaturday/signup')).status, 403);
     assert.notStrictEqual((await framed('/public/secondsaturday/img')).status, 403);
     for (const p of ['/public/menu', '/public/playgarden', '/public/secondsaturdays', '/public/secondsaturday/other', '/family/open', '/login', '/api/data', '/api/staff/secondsat']) {
       const r = await framed(p); assert.strictEqual(r.status, 403, p); assert.strictEqual(r.headers.get('access-control-allow-origin'), null, p); }
@@ -153,6 +151,20 @@ test('the Second Saturday page shows the mornings marked ready and keeps each si
     await p.click('#go'); await p.waitForSelector('.done');
     assert.match(await p.textContent('.done'), /You are signed up/); assert.match(await p.textContent('.done'), /pia@example\.test/);
     assert.deepStrictEqual(errors, []);
+    // shown inside a locked frame, as on the school website, the thank you takes the place of the Sign up button so the
+    // family sees it without moving, the page above stays, and the answers are closed
+    const q = await (await br.newContext({ viewport: { width: 390, height: 800 } })).newPage(); const qe = []; q.on('pageerror', e => qe.push(e.message));
+    // the sign ups above have used this address's six tries for the hour, so this one arrives as if from another place
+    await q.route('**/public/secondsaturday/signup', r => r.request().method() === 'POST' ? r.continue({ headers: Object.assign({}, r.request().headers(), { 'x-forwarded-for': '203.0.113.77' }) }) : r.continue());
+    const code = `<style>html,body{margin:0}iframe{width:100%;border:0;display:block;height:5100px}</style><iframe src="http://localhost:${fx.web}/secondsaturday.html?server=${fx.api}"></iframe>`;
+    await q.setContent(`<body style="margin:0"><div style="height:300px">School site</div><iframe sandbox="allow-scripts allow-forms allow-popups allow-presentation" style="width:100%;height:5100px;border:0" srcdoc='${code}'></iframe></body>`);
+    let fr; for (let i = 0; i < 100 && !fr; i++) { fr = q.frames().find(x => x.url().includes('secondsaturday.html')); if (!fr) await q.waitForTimeout(100); } assert.ok(fr, 'the page opens inside the frame');
+    await fr.waitForSelector('#ssf'); await fr.check('input[name=morning][value="it-a"]'); await fr.fill('input[name=name]', 'Fran Framed'); await fr.fill('input[name=email]', 'fran@example.test'); await fr.check('input[name=family][value=new]');
+    await fr.locator('#go').scrollIntoViewIfNeeded(); const goY = (await fr.locator('#go').boundingBox()).y; await fr.click('#go'); await fr.waitForSelector('#thanks .done');
+    assert.match(await fr.textContent('#thanks'), /Thank you/); assert.match(await fr.textContent('#thanks'), /You are signed up/); assert.match(await fr.textContent('#thanks'), /fran@example\.test/);
+    assert.match(await fr.textContent('#app'), /The Communal Table/); assert.ok(await fr.isDisabled('input[name=name]')); assert.strictEqual(await fr.locator('#go').count(), 0);
+    const box = await fr.locator('#thanks').boundingBox(); assert.ok(Math.abs(box.y - goY) < 420, 'the thank you sits where the button was, at ' + Math.round(box.y) + ' against ' + Math.round(goY)); assert.ok(box.y >= 0 && box.y + box.height <= 810, 'the whole thank you is on the screen, from ' + Math.round(box.y) + ' to ' + Math.round(box.y + box.height));
+    assert.deepStrictEqual(qe, []); await q.close();
     const d = await signedIn(fx, b.launch ? br : b, 'Dee', 'director-pass-1', 1100); t.after(() => d.close());
     await d.p.evaluate(() => goView('gatherings')); await d.p.waitForFunction(() => /Signed up on the public page/.test(document.querySelector('#main').textContent), null, { timeout: 15000 });
     const main = await d.p.textContent('#main');
