@@ -107,6 +107,20 @@ test('the Second Saturday page shows the mornings marked ready and keeps each si
     assert.strictEqual(pg.status, 200); assert.match(JSON.stringify(pg.body), /Come when you can and stay as long as you like/);
   });
 
+  await t.test('the page shown inside a locked frame on the school website reaches its three addresses and nothing else', async () => {
+    const framed = (p, method) => fetch(fx.api + p, { method: method || 'POST', headers: { 'Content-Type': 'application/json', Origin: 'null' }, body: method === 'OPTIONS' ? undefined : '{}' });
+    const list = await framed('/public/secondsaturday'); assert.strictEqual(list.status, 200);
+    assert.strictEqual(list.headers.get('access-control-allow-origin'), 'null'); assert.strictEqual((await list.json()).open, true);
+    const pre = await framed('/public/secondsaturday/signup', 'OPTIONS'); assert.strictEqual(pre.status, 204); assert.strictEqual(pre.headers.get('access-control-allow-origin'), 'null');
+    // an empty sign up is answered, with the reason, which shows the address is reached
+    assert.notStrictEqual((await framed('/public/secondsaturday/signup')).status, 403);
+    assert.notStrictEqual((await framed('/public/secondsaturday/img')).status, 403);
+    for (const p of ['/public/menu', '/public/playgarden', '/public/secondsaturdays', '/public/secondsaturday/other', '/family/open', '/login', '/api/data', '/api/staff/secondsat']) {
+      const r = await framed(p); assert.strictEqual(r.status, 403, p); assert.strictEqual(r.headers.get('access-control-allow-origin'), null, p); }
+    const pre2 = await framed('/api/data', 'OPTIONS'); assert.strictEqual(pre2.headers.get('access-control-allow-origin'), null);
+    const none = await fetch(fx.api + '/public/secondsaturday', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); assert.strictEqual(none.status, 403);
+  });
+
   await t.test('the director chooses the photos, kept only when no face was found, and the page shows them', async () => {
     const jpg = fs.readFileSync(path.join(__dirname, 'fixtures-standin.jpg')).toString('base64');
     const kept = await fx.as(dee, '/api/original', { name: 'second-saturday.jpg', data: jpg }); assert.strictEqual(kept.status, 200); assert.match(kept.body.id, /^[a-z0-9]{12}-second-saturday\.jpg$/);

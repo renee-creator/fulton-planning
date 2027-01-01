@@ -809,7 +809,7 @@ Each save from a draft carries a client id made once, and each photo one made fr
 - Add educator in Settings, Sign-ins, adds a new hire the same way as adding from Educators, through /api/staff/newhire, with a records page. The person sees only the New Educator section until the director turns on full access in Educators. Add everyone on the educators list adds each name on the list without a sign-in the same way.
 - Conferences has one row of tabs, TREE's own. It opens on the season's conferences, with Conference settings for the director. Each child's conferences and next year are on TREE's Children page, and only the director changes a child's Class, in Move children.
 - Plans that may be duplicates are listed once, at the top of All plans, for the director. Keep both clears the mark, and Remove this one asks once more before the plan is removed.
-- Sign-ins in Settings shows one short row for each person, with the name, Class and last sign-in. Tapping a row opens that person's choices.
+- Sign-ins in Settings shows one short row for each person, with the name, Class and last sign-in. Tapping a row opens that person's choices. The page can also be shown inside a page on the school's website. A website builder puts such a page in a locked frame, so the server answers a request from a locked frame on the three Second Saturday addresses only, the list, the sign up and the photos, and turns it away everywhere else.
 
 ## One list each for Classes, small groups and spaces
 

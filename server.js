@@ -2773,9 +2773,18 @@ const READING_SITES = ['developingchild.harvard.edu', 'earlychildhood.stanford.e
 
 /* ---------- HTTP ---------- */
 const ALLOWED_ORIGINS = ['https://renee-creator.github.io'].concat(String(process.env.ALLOWED_ORIGINS || '').split(',')).map(s => s.trim().replace(/\/+$/, '').toLowerCase()).filter(Boolean);
+/* The Second Saturday sign up page can be shown inside a page on the school's own website. The website builder puts it in
+   a locked frame, and a request from inside a locked frame gives its origin as the word null. Only the three Second
+   Saturday addresses below, which are open to the public with no sign in, answer such a request. Every other address
+   still turns it away. */
+const FRAMED_PUBLIC = new Set(['/public/secondsaturday', '/public/secondsaturday/signup', '/public/secondsaturday/img']);
+function framedPublic(req) {
+  if (String(req.headers.origin || '').toLowerCase() !== 'null') return false;
+  try { return FRAMED_PUBLIC.has(new URL(req.url || '/', 'http://x').pathname); } catch (e) { return false; }
+}
 function corsFor(req) {
   const o = String(req.headers.origin || '').replace(/\/+$/, '').toLowerCase();
-  return ALLOWED_ORIGINS.includes(o) ? { 'Access-Control-Allow-Origin': req.headers.origin, 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' } : {};
+  return ALLOWED_ORIGINS.includes(o) || framedPublic(req) ? { 'Access-Control-Allow-Origin': req.headers.origin, 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' } : {};
 }
 function send(req, res, status, headers, body) {
   try { if (res.headersSent) { res.end(); return; } res.writeHead(status, Object.assign({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }, corsFor(req), headers)); res.end(body); }
@@ -3360,7 +3369,7 @@ async function handle(req, res) {
     json(req, res, 200, { ok: true, queued: parts.length }); return;
   }
   const origin = String(req.headers.origin || '').replace(/\/+$/, '').toLowerCase();
-  if (!ALLOWED_ORIGINS.includes(origin)) { req.resume(); err(req, res, 403, 'This website is not allowed to use the TREE server. Origin received ' + (origin || 'none') + '.'); return; }
+  if (!ALLOWED_ORIGINS.includes(origin) && !framedPublic(req)) { req.resume(); err(req, res, 403, 'This website is not allowed to use the TREE server. Origin received ' + (origin || 'none') + '.'); return; }
 
   let body;
   // a request is read only up to what its page needs. The Family page and the public pages send small forms and one photo,
