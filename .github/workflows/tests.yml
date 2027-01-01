@@ -29,3 +29,27 @@ jobs:
           set -o pipefail
           npm run test:gate 2>&1 | tee gate.txt
           grep -E '^(# |ℹ )skipped 0$' gate.txt
+  # the pages families and educators open first, in Safari's engine
+  safari:
+    name: Safari's engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Install Safari's engine for the page tests
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps webkit
+      - name: Page tests in Safari's engine, with none skipped
+        shell: bash
+        env:
+          TREE_BROWSER: webkit
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=2 --test-timeout=300000 test/s98-opening.test.js test/s99-guard.test.js test/s99-draft-kept.test.js test/s100-second-saturday-signup.test.js test/s101-mail-route.test.js 2>&1 | tee safari.txt
+          grep -E '^(# |ℹ )skipped 0$' safari.txt
